@@ -173,7 +173,7 @@ See [Formatting Documentation](docs/formatting.md) for:
 - Conflict avoidance strategies
 - Troubleshooting
 
-The lint workflow runs Pint checks on pushes to and pull requests targeting `develop` or `main`; formatting violations fail the job. See the [validation guide](docs/validation.md) for additional checks.
+The lint workflow runs Pint checks on pushes to and pull requests targeting `develop` or `main`; formatting violations fail the job. The other [CI workflows](docs/ci.md) cover security and dependency audits and test the Docker images without publishing them. See the [validation guide](docs/validation.md) for local test commands.
 
 ## Contributing
 

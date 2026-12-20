@@ -16,30 +16,11 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    environment: Testing
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.5'
-          extensions: gd
+      - name: Build test image
+        run: docker build --target app-test -t project-lint .
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '26'
-
-      - uses: pnpm/action-setup@v4
-
-      - name: Add Flux Credentials Loaded From ENV
-        run: composer config http-basic.composer.fluxui.dev "${{ secrets.FLUX_USERNAME }}" "${{ secrets.FLUX_LICENSE_KEY }}"
-
-      - name: Install Dependencies
-        run: |
-          composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
-          pnpm install --frozen-lockfile
-
-      - name: Run Pint
-        run: composer test:lint
+      - name: Check PHP formatting
+        run: docker run --rm project-lint composer test:lint
