@@ -6,6 +6,8 @@ This repository contains an electronics store with a catalog, pickup orders, and
 
 Before changing the project, read the [README](README.md) for setup and deployment and the [architecture guide](docs/architecture.md) for existing flows and limitations. The [validation guide](docs/validation.md) maps changes to relevant tests.
 
+For the internal directory map and request flow, read [docs/project-structure.md](docs/project-structure.md).
+
 ## Repository map
 
 | Path | Responsibility |
@@ -32,6 +34,7 @@ Before changing the project, read the [README](README.md) for setup and deployme
 - Do not mistake existing behavior for an ideal business rule: consult the [architecture guide](docs/architecture.md), especially before changing the cart, inventory, or prices.
 - Do not edit `vendor/`, `node_modules/`, generated files, or `.env` as part of an ordinary change. Do not publish keys or credentials.
 - Add focused tests for changed behavior, run the relevant [validation](docs/validation.md), and update related documentation.
+- Write all internal documentation, Markdown files, and code comments in English. Preserve Catalan, Spanish, and English only for user-facing application translations and intentionally localized fixture content.
 - Explain what each code change does in the pull request description or a review comment. Add or update concise English code comments where the behavior or its rationale needs clarification; avoid comments that merely repeat obvious code.
 - Follow the branch and pull request naming conventions in [CONTRIBUTING.md](CONTRIBUTING.md).
 

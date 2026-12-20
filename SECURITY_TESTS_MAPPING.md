@@ -89,7 +89,7 @@ Detects: Missing admin authorization checks
 | `updatePost()` - no admin check | Line 223-230 | updatePost() | HIGH | ✅* |
 | `createProduct()` - no admin check | Line 235-241 | createProduct() | HIGH | ✅* |
 
-**Note:** All production controllers have proper authorization via `abort_unless(Auth::user()->isAdmin(), 403)`.
+**Note:** Administration routes use the `admin` middleware backed by `EnsureUserIsAdmin`, which returns 404 for guests and non-administrators. Order controllers also use explicit ownership checks.
 
 ---
 
@@ -175,7 +175,7 @@ Detects: Missing HTTP security headers
 | Security Header | Configured? | Purpose |
 |---|---|---|
 | `X-Content-Type-Options: nosniff` | ✅ | Prevents MIME sniffing |
-| `X-Frame-Options: DENY` | ✅ | Prevents clickjacking |
+| `X-Frame-Options: SAMEORIGIN` | ✅ | Prevents cross-origin framing |
 | `X-XSS-Protection: 1; mode=block` | ✅ | Prevents XSS |
 | `Strict-Transport-Security` | ✅ | Enforces HTTPS |
 | `Content-Security-Policy` | ✅ | Prevents injection attacks |
@@ -225,15 +225,12 @@ Detects: Queries without parameterized binding
 
 To run the security test suite:
 
-```bash
+```powershell
 # Using Docker
-docker compose --profile test run --rm --entrypoint php test artisan test tests/Security/StaticAnalysisTest.php
+docker compose --profile test run --build --rm test ./vendor/bin/pest tests/Security/StaticAnalysisTest.php
 
-# Using local PHP (if set up)
-php artisan test tests/Security/StaticAnalysisTest.php
-
-# Using pnpm/npm script (once configured)
-npm run test -- tests/Security/StaticAnalysisTest.php
+# Using local PHP
+./vendor/bin/pest tests/Security/StaticAnalysisTest.php
 ```
 
 Expected output:

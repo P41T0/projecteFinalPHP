@@ -8,7 +8,7 @@ PHP 8.5 or later requires the GD extension (`ext-gd` `^8.5`) with JPEG, PNG, GIF
 
 ## Project structure
 
-- See the [agent guide](AGENTS.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
+- See the [agent guide](AGENTS.md), [internal project organization](docs/project-structure.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
 - `app/Http/Controllers`, `app/Models`, and `app/Actions` contain the application's PHP code.
 - `resources/views/pages` contains full-page Livewire components and authentication views.
 - `resources/views/components` contains reusable Blade components and layouts.
