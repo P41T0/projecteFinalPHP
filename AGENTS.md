@@ -2,7 +2,7 @@
 
 ## Context
 
-This repository contains an electronics store with a catalog, pickup orders, and inventory administration. It uses PHP 8.5+, Laravel 13, Livewire 4, Fortify, Flux UI, Tailwind CSS 4, and Vite Plus. The frontend package manager is pnpm 12.21.0; supported Node versions are listed in `package.json`.
+This repository contains an electronics store with a catalog, pickup orders, and inventory administration. It uses PHP 8.5+, Laravel 13, Livewire 4, Fortify, Flux UI, Tailwind CSS 4, and Vite Plus. The frontend package manager is pnpm 12.30.1; supported Node versions are listed in `package.json`.
 
 Before changing the project, read the [README](README.md) for setup and deployment and the [architecture guide](docs/architecture.md) for existing flows and limitations. The [validation guide](docs/validation.md) maps changes to relevant tests.
 
