@@ -44,6 +44,7 @@ return new class extends Migration
         }
 
         try {
+            // Update each identifier and its foreign-key references together within one transaction.
             DB::transaction(function () use ($driver, $references) {
                 if ($driver === 'sqlite') {
                     DB::statement('PRAGMA defer_foreign_keys = ON');
@@ -59,6 +60,7 @@ return new class extends Migration
                         $newId = (string) Str::uuid7();
                         $updates = ['id' => $newId];
                         if ($table === 'users') {
+                            // Preserve the WebAuthn user handle so existing credentials remain usable.
                             $credential = DB::table('passkeys')->where('user_id', $id)->value('credential');
                             if ($credential !== null) {
                                 $record = json_decode($credential, true, flags: JSON_THROW_ON_ERROR);
@@ -90,6 +92,7 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Refuse rollback if it would discard passkey user handles preserved during conversion.
         if (DB::table('users')->whereNotNull('passkey_user_handle')->exists()) {
             throw new LogicException('Cannot remove preserved passkey user handles.');
         }

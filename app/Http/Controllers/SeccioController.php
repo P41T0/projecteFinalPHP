@@ -59,6 +59,7 @@ class SeccioController extends Controller
         $seccio->descripcio = $validated['descripcio'];
         $seccio->descripcio_es = $validated['descripcioEs'];
         $seccio->descripcio_en = $validated['descripcioEn'];
+        // New sections remain hidden until an administrator publishes them.
         $seccio->mostra_sec = false;
         $seccio->save();
         Session::flash('message', 'seccio modificada !');

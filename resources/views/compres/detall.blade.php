@@ -42,6 +42,7 @@
                         @endif
 
                         <td class="text-right">
+                            {{-- Zero removes the line; the input is limited to one through ten units. --}}
                             <input class="rounded-lg m-2 border-none text-right" type="number"
                                 name="productes[{{ $prod->id }}]"
                                 value="{{ old('productes.' . $prod->id, $prod->pivot->quantitat) }}" min="0"

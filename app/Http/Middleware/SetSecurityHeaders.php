@@ -21,13 +21,13 @@ class SetSecurityHeaders
         // Prevent clickjacking attacks
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
 
-        // Enable XSS protection in older browsers
+        // Retain the legacy header for older browsers; current protections come from CSP.
         $response->headers->set('X-XSS-Protection', '1; mode=block');
 
-        // Content Security Policy
+        // Inline scripts and eval remain allowed for existing frontend integrations.
         $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';");
 
-        // Referrer Policy
+        // Send a referrer only with details appropriate for the cross-origin policy.
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         // Feature Policy / Permissions Policy

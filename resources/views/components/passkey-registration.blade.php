@@ -2,6 +2,7 @@
 @vite('resources/js/passkeys.js')
 @endassets
 
+{{-- Browser support controls whether the add button and registration form are available. --}}
 <div
     x-data="{
         supported: false,
