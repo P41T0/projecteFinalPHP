@@ -17,6 +17,7 @@ use Webauthn\TrustPath\EmptyTrustPath;
 use Webauthn\U2FPublicKey;
 
 test('passkey id migration converts numeric ids while preserving credentials and users', function () {
+    // SQLite gets an isolated in-memory database; other drivers use the configured database with a unique table prefix.
     $originalConnection = DB::getDefaultConnection();
     $connectionConfig = config("database.connections.{$originalConnection}");
     $connectionConfig['prefix'] = 'uuid_migration_test_';
@@ -191,6 +192,7 @@ test('passkey id migration converts numeric ids while preserving credentials and
         DB::table('users')->where('id', $userId)->delete();
         expect(DB::table('passkeys')->count())->toBe(0);
     } finally {
+        // Always remove prefixed test tables and restore the connection, including after migration failures.
         Schema::dropIfExists('linia_comanda');
         Schema::dropIfExists('estoc_botiga');
         Schema::dropIfExists('comanda');

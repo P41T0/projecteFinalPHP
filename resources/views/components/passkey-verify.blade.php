@@ -10,6 +10,7 @@
 @vite('resources/js/passkeys.js')
 @endassets
 
+{{-- The bundle signals readiness after exposing the API used by this Alpine component. --}}
 <div
     x-data="{
         supported: false,

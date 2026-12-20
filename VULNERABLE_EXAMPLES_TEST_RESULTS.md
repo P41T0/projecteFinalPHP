@@ -101,9 +101,9 @@ All views correctly use `{{ }}` (escaped) instead of `{!! !!}` (unescaped) where
 
 **Status:** ✅ **PASS** - Admin routes properly protected
 
-All administrative controllers implement proper authorization checks:
-- `abort_unless(Auth::user()->isAdmin(), 403);`
-- Authorization is enforced before data modification
+Administrative routes use the `admin` middleware backed by `EnsureUserIsAdmin`:
+- Guests and non-administrators receive 404.
+- Authorization is enforced before data modification.
 
 ---
 
@@ -183,7 +183,7 @@ All HTML forms include CSRF tokens or use Livewire (which manages CSRF automatic
 
 The application includes critical security headers via middleware:
 - `X-Content-Type-Options: nosniff`
-- `X-Frame-Options: DENY`
+- `X-Frame-Options: SAMEORIGIN`
 - `X-XSS-Protection: 1; mode=block`
 - `Strict-Transport-Security: max-age=31536000`
 - `Content-Security-Policy` configured

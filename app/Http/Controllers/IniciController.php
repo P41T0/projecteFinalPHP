@@ -11,7 +11,7 @@ class IniciController extends Controller
     public function index(): View
     {
         $seccions = Seccio::all();
-        // Load visible products in the same query for each visible section.
+        // Eager-load visible products to avoid a query for each visible section.
         $seccions->where('mostra_sec', true)->load([
             'productes' => fn ($query) => $query->where('mostra_prod', true),
         ]);

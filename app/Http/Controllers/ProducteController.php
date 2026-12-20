@@ -75,7 +75,7 @@ class ProducteController extends Controller
         $producte->preu_unitari = (float) $validated['preu'];
         $producte->mostra_prod = false;
         $producte->save();
-        // Initialize stock to zero in every store before the product becomes visible.
+        // New products remain hidden and start with zero stock in every store.
         $botigues = Botiga::all();
         foreach ($botigues as $botiga) {
             $producte->botiga()->attach($botiga->id, ['quantitat' => 0]);
@@ -170,6 +170,7 @@ class ProducteController extends Controller
                     throw new RuntimeException('Unable to read the product image.');
                 }
 
+                // GD decoding verifies that the uploaded content can be rendered as an image.
                 $image = @imagecreatefromstring($contents);
                 if ($image === false) {
                     $fail((string) __('validation.image'));
@@ -180,6 +181,7 @@ class ProducteController extends Controller
 
     private function storeImage(UploadedFile $image): string
     {
+        // Store the original upload unchanged; validation does not re-encode or sanitize it.
         $path = $image->store('', 'public');
 
         if ($path === false) {

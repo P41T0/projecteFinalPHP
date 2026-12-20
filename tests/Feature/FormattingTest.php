@@ -35,7 +35,7 @@ class FormattingTest extends TestCase
         $output = [];
         $returnCode = 0;
 
-        // Check if pnpm is available, otherwise skip
+        // Prettier cannot run without pnpm; skip this check rather than fail the suite.
         exec('which pnpm 2>/dev/null || where pnpm 2>nul', $pnpmCheck, $pnpmCode);
 
         if ($pnpmCode !== 0) {

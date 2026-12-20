@@ -31,13 +31,14 @@ class ComandaController extends Controller
         }
         $liniaComanda = $comanda->productes()->where('producte_id', $producte->id)->first();
 
+        // Adding an already-listed product leaves its existing quantity unchanged.
         $novaQuantitat = 1;
 
         if (! $liniaComanda) {
             // A new product starts in the order with quantity one.
             $comanda->productes()->attach($producte->id, ['quantitat' => $novaQuantitat]);
         }
-        // Calculate the cart summary from the unit price and the pivot quantity.
+        // Count distinct product lines; quantities contribute only to the price total.
         $preuTotal = 0;
         $numProds = 0;
         foreach ($comanda->productes as $prods) {

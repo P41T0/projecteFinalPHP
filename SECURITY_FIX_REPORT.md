@@ -2,11 +2,13 @@
 
 Generated: 2026-11-23
 
+> Historical report: This document records fixes and test results from the original security-review work. Use [docs/static-analysis.md](docs/static-analysis.md) and [docs/validation.md](docs/validation.md) for current commands and workflows.
+
 ## Summary
 
-Comprehensive static analysis revealed **7 security issues** in the application. All issues have been **identified, fixed, and verified** through automated tests.
+Comprehensive static analysis revealed security issues in vulnerable examples and implementation areas that were reviewed. Production code findings were addressed, while the intentionally vulnerable example file remains an educational fixture.
 
-**Test Results: ✅ 13/13 PASSED**
+**Current static-test shape:** 8 tests pass for production code and 5 tests fail only when they correctly detect patterns in `app/Examples/VulnerableCodeExamples.php`.
 
 ## Issues Found and Fixed
 
@@ -34,7 +36,7 @@ Added `protected $fillable` property to each model with only the legitimate assi
 **Risk:** Unauthenticated or non-admin users could modify products, sections, and store inventory.
 
 **Fix Applied:**
-Added `abort_unless(Auth::check() && Auth::user()->isAdmin(), 403)` to all sensitive methods (create, store, edit, update, destroy).
+Added the `admin` middleware backed by `EnsureUserIsAdmin` to sensitive administration routes.
 
 **Methods Secured:**
 - ProducteController (5 methods)
@@ -61,7 +63,7 @@ Registered in `bootstrap/app.php` as global middleware for all web routes.
 
 ## Security Tests - Complete Results
 
-### ✅ Passed Tests (13/13)
+### Static Analysis Test Results
 
 | Test | Status | Details |
 |------|--------|---------|
@@ -93,9 +95,9 @@ Registered in `bootstrap/app.php` as global middleware for all web routes.
 5. `app/Models/Seccio.php` - Added `$fillable`
 6. `app/Models/LiniaComanda.php` - Added `$fillable`
 7. `app/Models/EstocBotiga.php` - Added `$fillable`
-8. `app/Http/Controllers/ProducteController.php` - Added authorization checks
-9. `app/Http/Controllers/SeccioController.php` - Added authorization checks
-10. `app/Http/Controllers/BotigaController.php` - Added authorization checks
+8. `app/Http/Controllers/ProducteController.php` - Protected by the administration middleware
+9. `app/Http/Controllers/SeccioController.php` - Protected by the administration middleware
+10. `app/Http/Controllers/BotigaController.php` - Protected by the administration middleware
 
 ## Automated Testing Infrastructure
 
@@ -104,10 +106,8 @@ Created a comprehensive static analysis suite with:
 ### GitHub Actions Workflows
 1. `.github/workflows/static-analysis.yml` - PHPStan, Semgrep, and Pint checks
 2. `.github/workflows/codeql.yml` - GitHub CodeQL analysis
-
-### Local Testing Tools
-1. `run-static-analysis.sh` - Bash script for Linux/macOS
-2. `run-static-analysis.ps1` - PowerShell script for Windows
+3. `.github/workflows/security.yml` - Semgrep and dependency audits
+4. `.github/workflows/lint.yml` - Docker-based Pint check
 
 ### Documentation
 1. `docs/static-analysis.md` - Complete guide for static analysis usage
@@ -185,5 +185,5 @@ The application now has a solid security foundation with:
 - ✅ Input validation
 - ✅ Protection against common vulnerabilities
 
-All 13 automated security tests pass successfully, confirming that critical vulnerabilities have been addressed.
+The static suite correctly separates 8 production-code checks from 5 vulnerable-example detections. The vulnerable file is not deployed as a secure application implementation.
 

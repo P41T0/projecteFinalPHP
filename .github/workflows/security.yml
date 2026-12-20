@@ -1,0 +1,62 @@
+name: Security
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+    branches:
+      - develop
+      - main
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep Security Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep
+        uses: returntocorp/semgrep-action@713efdd345f3035192eaa63f56867b88e63e4e5d # v1
+        with:
+          config: >-
+            p/security-audit
+            p/laravel
+            p/owasp-top-ten
+            p/php
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build PHP audit image
+        id: php_image
+        run: docker build --target app-test -t project-php-audit .
+
+      - name: Audit Composer dependencies
+        if: ${{ always() && steps.php_image.outcome == 'success' }}
+        run: docker run --rm project-php-audit composer audit
+
+      - name: Build frontend audit image
+        if: ${{ always() }}
+        id: frontend_image
+        run: docker build --target frontend-build -t project-frontend-audit .
+
+      - name: Audit pnpm dependencies
+        if: ${{ always() && steps.frontend_image.outcome == 'success' }}
+        run: docker run --rm project-frontend-audit pnpm audit

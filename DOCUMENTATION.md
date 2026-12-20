@@ -1,208 +1,125 @@
 # Documentation Index
 
-Complete reference for the Electronics Store project.
+This is the entry point for the Electronics Store project documentation. The README contains installation and deployment requirements; the architecture and validation guides describe the implementation and how to verify changes.
 
-## Core Documentation
+## Core documentation
 
-### Project Overview
-- **[README.md](README.md)** - Project introduction, setup, and running with Docker
-- **[CONTRIBUTING.md](CONTRIBUTING.md)** - Contribution guidelines and code quality requirements
+| Document | Purpose |
+| --- | --- |
+| [README.md](README.md) | Prerequisites, local setup, Docker, passkeys, identifiers, uploads, testing, and deployment notes |
+| [AGENTS.md](AGENTS.md) | Repository-specific guidance for contributors and AI assistants |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, pull requests, translations, tests, and code-quality expectations |
+| [docs/architecture.md](docs/architecture.md) | Current routes, catalog, administration, cart, data model, authentication, locale, and security behavior |
+| [docs/project-structure.md](docs/project-structure.md) | Detailed internal organization of directories, request flows, domains, views, tests, and change conventions |
+| [docs/validation.md](docs/validation.md) | Focused tests, dependency updates, Docker checks, audits, migrations, and test selection |
+| [docs/ci.md](docs/ci.md) | GitHub Actions workflows, Docker image targets, and audit behavior |
+| [docs/formatting.md](docs/formatting.md) | Pint and Prettier configuration and troubleshooting |
+| [docs/static-analysis.md](docs/static-analysis.md) | PHPStan, Larastan, Semgrep, CodeQL, and security-analysis workflows |
+| [SECURITY.md](SECURITY.md) | Vulnerability-reporting policy |
 
-### Architecture & Development
-- **[docs/architecture.md](docs/architecture.md)** - Application architecture, data flows, and security implementation
-- **[docs/validation.md](docs/validation.md)** - Testing and validation procedures
-- **[docs/formatting.md](docs/formatting.md)** - Code formatting with Pint and Prettier
-
-### Security & Quality
-- **[SECURITY.md](SECURITY.md)** - Security policy and vulnerability reporting
-- **[docs/static-analysis.md](docs/static-analysis.md)** - Security analysis tools and GitHub workflows
-- **[SECURITY_FIX_REPORT.md](SECURITY_FIX_REPORT.md)** - Detailed security vulnerabilities fixed
-
-## Security Testing
-
-### Test Suites
-- **[tests/Security/StaticAnalysisTest.php](tests/Security/StaticAnalysisTest.php)** - 13 comprehensive security tests
-- **[tests/Feature/FormattingTest.php](tests/Feature/FormattingTest.php)** - Code formatting validation tests
-
-### Security Reports
-- **[SECURITY_TESTS_MAPPING.md](SECURITY_TESTS_MAPPING.md)** - Detailed test-to-vulnerability mapping
-- **[VULNERABLE_EXAMPLES_TEST_RESULTS.md](VULNERABLE_EXAMPLES_TEST_RESULTS.md)** - Security test detection results
-
-### Code Examples
-- **[app/Examples/VulnerableCodeExamples.php](app/Examples/VulnerableCodeExamples.php)** - Intentionally vulnerable code examples for test validation
-
-## Code Formatting
-
-### Configuration
-- **[.prettierrc.json](.prettierrc.json)** - Prettier configuration (JavaScript/CSS)
-- **[.prettierignore](.prettierignore)** - Prettier exclusions
-- **[pint.json](pint.json)** - Pint configuration (PHP)
-
-### Setup Guides
-- **[PRETTIER_SETUP_SUMMARY.md](PRETTIER_SETUP_SUMMARY.md)** - Prettier integration with Pint
-
-## Repository Map
+## Repository map
 
 | Path | Responsibility |
-|------|---|
-| `app/Http/Controllers/` | HTTP logic for catalog, orders, stores, products, sections |
-| `app/Http/Middleware/` | Session locale, administrator checks, security headers |
-| `app/Models/` | Eloquent models, relationships, UUID identifiers |
-| `app/Actions/Fortify/` | Authentication, password, passkey registration |
-| `app/Concerns/` | Shared validation rules |
-| `app/Examples/` | Vulnerable code examples (for security testing only) |
-| `resources/views/` | Blade storefront and admin views |
-| `resources/views/pages/` | Full-page Livewire components |
-| `resources/views/components/` | Reusable Blade components |
-| `resources/css/` | Tailwind CSS configuration |
-| `resources/js/` | Frontend entry points and passkeys integration |
-| `routes/` | Web routes, API routes, settings pages |
-| `database/migrations/` | Schema and indexes |
-| `database/seeders/` | Demonstration data |
-| `tests/Feature/` | Pest feature tests |
-| `tests/Security/` | Security analysis tests |
-| `tests/Unit/` | Pest unit tests |
-| `docs/` | Additional documentation |
-| `.github/workflows/` | CI/CD automation (security, tests, formatting) |
+| --- | --- |
+| `routes/web.php` | Catalog, cart, language, store, product, section, and administration routes |
+| `routes/settings.php` | Livewire account settings routes |
+| `app/Http/Controllers/` | HTTP controllers for the catalog, cart, stores, products, sections, and orders |
+| `app/Http/Middleware/` | Locale and administrator middleware and security headers |
+| `app/Models/` | Eloquent models and UUIDv7 application relationships |
+| `app/Actions/Fortify/`, `app/Concerns/`, `app/Providers/` | Authentication actions, shared validation, and Fortify/passkey configuration |
+| `app/Examples/` | Intentionally vulnerable examples used only to exercise static security tests |
+| `resources/views/` | Blade storefront, administration pages, layouts, and Livewire page components |
+| `resources/css/`, `resources/js/`, `vite.config.js` | Tailwind CSS, Vite Plus, and passkey frontend integration |
+| `lang/` | Interface translations for Catalan, Spanish, and English |
+| `database/migrations/`, `database/seeders/` | Schema, indexes, UUID migrations, and demonstration data |
+| `tests/Feature/` | Pest feature tests, including administration, cart, auth, settings, locale, and migrations |
+| `tests/Security/` | Static security-analysis tests |
+| `.github/workflows/` | Lint, test, security, CodeQL, and optional browser CI |
+| `docs/` | Architecture, validation, CI, formatting, and static-analysis guides |
 
-## Quick Start Commands
+## Quick start
 
-### Setup
-```bash
-# Local setup (PHP + Node.js required)
+Read [README.md](README.md) before setup. It documents Docker persistence, MySQL upgrades, application identifiers, passkeys, and image uploads.
+
+```powershell
+# Local setup (PHP and Node.js required)
 composer setup
 
-# Docker setup
-docker compose up --build -d
-```
-
-### Development
-```bash
-# Run development server
+# Start the Laravel, queue, and Vite development processes
 composer dev
 
-# Format code
-composer lint:fix && pnpm run format
+# Docker application
+docker compose up --build -d
 
-# Run all tests
-composer test
+# Docker test suite
+docker compose --profile test run --build --rm test
 ```
 
-### Testing
-```bash
-# Run all tests (including security and formatting)
-docker compose --profile test run --build --rm test
+Do not run `composer setup`, migrations, seeders, or rollback operations against shared or production data without first understanding their consequences.
 
-# Security tests only
-./vendor/bin/pest tests/Security/StaticAnalysisTest.php
+## Key technologies
 
-# Formatting check only
+| Component | Technology |
+| --- | --- |
+| Backend | Laravel 13 |
+| Frontend | Livewire 4 and Flux UI |
+| Styling | Tailwind CSS 4 |
+| Authentication | Fortify 1.45+, passkeys 0.3.1+, optional two-factor authentication |
+| Frontend tooling | Vite Plus 1.11, pnpm 12.30.1 |
+| PHP | 8.5+ with GD support |
+| Node.js | 22.18.0, 24.11.0, or 26+ |
+| Database | MySQL 26.10 in Docker; SQLite in the default test environment |
+
+The exact constraints and supported ranges are defined in [composer.json](composer.json) and [package.json](package.json).
+
+## Development and validation
+
+```powershell
+# Test a focused feature file
+php artisan test tests/Feature/StoreEndpointsTest.php
+
+# PHP formatting check
+composer test:lint
+
+# PHP and frontend formatting checks
 composer test:format
 
-# Individual commands
-composer test:lint        # PHP formatting check
-pnpm run format:check     # JavaScript/CSS formatting check
-```
+# Static security tests
+./vendor/bin/pest tests/Security/StaticAnalysisTest.php
 
-### Deployment
-```bash
-# Build frontend
+# Clear configuration and run the complete Composer test suite
+composer test
+
+# Build frontend assets
 pnpm run build
-
-# Run migrations
-php artisan migrate --force
-
-# Clear cache
-php artisan config:clear
 ```
 
-## Testing & Quality
+Use [docs/validation.md](docs/validation.md) to select the right test file and to run disposable MySQL migration tests. The CI guide is [docs/ci.md](docs/ci.md).
 
-### Test Coverage
+## Security and implementation notes
 
-- **13 Security Tests** - Comprehensive vulnerability detection
-- **Formatting Tests** - PHP (Pint) and JavaScript/CSS (Prettier)
-- **Feature Tests** - User flows and business logic
-- **Unit Tests** - Individual component testing
+- Administrative routes require the `admin` middleware; administrators are identified with `EnsureUserIsAdmin`.
+- Cart operations verify order ownership and open-order state.
+- Input, associated records, quantities, and product/store references are validated.
+- Application entities and pivots use UUIDv7 identifiers; framework-owned internal tables retain their Laravel formats.
+- Passkeys require HTTPS or `localhost`, and `APP_KEY` must remain stable.
+- Product uploads accept JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 x 4096 pixels.
+- Original uploaded files are retained and are not re-encoded or sanitized.
+- Docker Compose persists MySQL data but does not persist `storage/app/public` uploads.
+- The current cart and order flow does not implement payment, inventory reservation, or stock deduction.
 
-### CI/CD Workflows
+Keep credentials, `.env`, and uploaded sensitive files out of source control. Review [SECURITY.md](SECURITY.md) for vulnerability reporting and [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes.
 
-Located in `.github/workflows/`:
-- **static-analysis.yml** - PHPStan, Semgrep, Pint, Prettier
-- **codeql.yml** - GitHub CodeQL security analysis
-- **tests.yml** - Full test suite on PHP 8.5 and 8.6
-- **lint.yml** - Code formatting checks
+## Security and formatting reports
 
-## Key Technologies
+- [SECURITY_FIX_REPORT.md](SECURITY_FIX_REPORT.md) describes previously identified security fixes and their validation.
+- [SECURITY_TESTS_MAPPING.md](SECURITY_TESTS_MAPPING.md) maps static tests to vulnerability categories.
+- [VULNERABLE_EXAMPLES_TEST_RESULTS.md](VULNERABLE_EXAMPLES_TEST_RESULTS.md) documents vulnerable-example test behavior.
+- [tests/Security/StaticAnalysisTest.php](tests/Security/StaticAnalysisTest.php) contains the static checks.
+- [tests/Feature/FormattingTest.php](tests/Feature/FormattingTest.php) contains formatting validation coverage.
+- [PRETTIER_SETUP_SUMMARY.md](PRETTIER_SETUP_SUMMARY.md) documents the Prettier integration.
 
-| Component | Technology | Version |
-|-----------|-----------|---------|
-| Backend | Laravel | 13.x |
-| Frontend | Livewire | 4.x |
-| Styling | Tailwind CSS | 4.x |
-| Components | Flux UI | 2.x |
-| Database | MySQL | 26.10 |
-| PHP | PHP | 8.5+ |
-| Node | Node.js | 22.18.0, 24.11.0, 26+ |
-| Package Manager | pnpm | 12.21.0 |
-| Authentication | Fortify | 1.43+ |
-| Passkeys | Laravel Passkeys | 0.3.0+ |
+## Status
 
-## Security Features
-
-✅ **Implemented:**
-- HTTP security headers (HSTS, CSP, X-Frame-Options, etc.)
-- Mass assignment protection via `$fillable`
-- Authorization checks (admin middleware, ownership verification)
-- Input validation on all controllers
-- SQL injection prevention via parameterized queries
-- CSRF protection via Livewire and @csrf tokens
-- Passkey/WebAuthn authentication
-- Two-factor authentication via Fortify
-- Security tests (13 comprehensive checks)
-
-📋 **In Development/Consideration:**
-- Payment processing (not yet implemented)
-- Inventory reservation on order confirmation
-- Stock deduction logic
-- File upload sanitization (original files retained as-is)
-
-## Important Notes
-
-⚠️ **Never**
-- Run `composer setup` against production or shared databases
-- Commit credentials or `.env` files
-- Deploy the vulnerable code examples file to production
-- Disable security headers or authorization checks
-
-🔐 **Security**
-- Keep `APP_KEY` stable (used for encryption and passkeys)
-- Use HTTPS in production (required for WebAuthn)
-- Run security tests before deploying changes
-- Review all code changes for security implications
-
-📱 **Deployment**
-- Configure persistent storage for product image uploads
-- Back up database before major version upgrades
-- Test migrations against disposable databases first
-- Keep dependencies updated
-
-## Support & Reporting
-
-- **Issues**: Use GitHub issues for bug reports
-- **Security**: See [SECURITY.md](SECURITY.md) for vulnerability reporting
-- **Contributions**: Follow [CONTRIBUTING.md](CONTRIBUTING.md)
-
-## Related Documents
-
-- [Architecture Guide](docs/architecture.md) - Detailed application flows
-- [Validation Guide](docs/validation.md) - Testing procedures
-- [Formatting Guide](docs/formatting.md) - Code quality tools
-- [Static Analysis Guide](docs/static-analysis.md) - Security testing tools
-- [Agent Guide](AGENTS.md) - AI assistant integration
-
----
-
-**Last Updated:** November 2024
-**Project Status:** Active Development
-**Security Tests:** 13/13 Passing
+**Last updated:** 2026-12-20
+**Project status:** Active development

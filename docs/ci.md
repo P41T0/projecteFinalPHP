@@ -1,0 +1,56 @@
+# Continuous integration
+
+GitHub Actions workflows are defined in `.github/workflows/`. They run checks on GitHub-hosted runners and use Docker images for formatting, dependency audits, database tests, and application image builds.
+
+## Workflows
+
+| Workflow | Triggers | Checks |
+| --- | --- | --- |
+| `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint with `composer test:lint`. |
+| `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Runs Pest on PHP 8.5 and 8.6, then uses a disposable MySQL service for migration, seeding, rollback, and application tests. It also builds the production `app` and test `app-test` images. |
+| `codeql.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for GitHub Actions workflows. |
+| `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep security rules and Composer and pnpm dependency audits. |
+| `browser-tests.yml` | Pushes and pull requests targeting `pest-ci`, `develop`, or `main` | Runs the external browser test suite only when `BROWSER_TESTS_TOKEN` is configured with access to `laravel-labs/starter-kit-browser-tests`. |
+
+## Docker image targets
+
+The CI builds these stages from the repository's [Dockerfile](../Dockerfile):
+
+- `app` is the production image, including built frontend assets.
+- `app-test` contains the PHP development dependencies used by tests and linting.
+- `frontend-build` contains Node.js, pnpm, and the installed frontend dependencies; the dependency-audit workflow uses it for `pnpm audit`.
+
+The `tests.yml` workflow builds `app` and `app-test` but does not push them to a registry or upload them as artifacts. The images exist only on the temporary GitHub runner for the duration of the job.
+
+## Security and dependency checks
+
+CodeQL analyzes GitHub Actions workflows using its `security-extended` query suite; it does not support PHP. Semgrep scans application code using the `security-audit`, Laravel, OWASP Top 10, and PHP rulesets.
+
+The dependency-audit job builds the relevant Docker stages and runs:
+
+```sh
+docker run --rm project-php-audit composer audit
+docker run --rm project-frontend-audit pnpm audit
+```
+
+Both audit steps are attempted when their image builds succeed. Findings make the dependency-audit job fail; inspect its output and update dependencies or otherwise resolve the reported advisories. The audit is intentionally blocking rather than silently accepting known vulnerabilities.
+
+### Current Composer audit baseline
+
+As of 2026-12-20, the updated Composer and pnpm dependency sets pass their audits with no known advisories.
+
+## Reproducing image builds and checks locally
+
+```sh
+docker build --target app -t project-app:local .
+docker build --target app-test -t project-tests:local .
+docker run --rm project-tests:local composer test:lint
+docker compose --profile test run --build --rm test
+
+docker build --target app-test -t project-php-audit .
+docker run --rm project-php-audit composer audit
+docker build --target frontend-build -t project-frontend-audit .
+docker run --rm project-frontend-audit pnpm audit
+```
+
+The browser workflow depends on its external test repository and credentials, so it is not reproduced by these local commands. Code simplicity is reviewed manually; the workflows enforce formatting and analysis rules but do not impose an arbitrary complexity threshold.

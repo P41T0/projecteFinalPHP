@@ -125,21 +125,14 @@ This runs:
 
 Both formatters can be integrated into GitHub Actions workflows:
 
-### In `.github/workflows/static-analysis.yml`
+### GitHub Actions
 
-```yaml
-- name: Check PHP formatting (Pint)
-  run: pint --test
+`.github/workflows/lint.yml` builds the `app-test` Docker stage and runs `composer test:lint`. `.github/workflows/static-analysis.yml` also runs Pint for PHP formatting.
 
-- name: Check JS/CSS formatting (Prettier)
-  run: pnpm run format:check
-```
+Run both local format checks with:
 
-### Or use the combined test command
-
-```yaml
-- name: Check all formatting
-  run: composer test:format
+```powershell
+composer test:format
 ```
 
 ## Conflict Avoidance

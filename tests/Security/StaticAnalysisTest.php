@@ -199,7 +199,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        // Note: This is a heuristic check; false positives are expected for review
+        // Heuristic source scan only; framework conventions and indirect checks can cause false positives or misses.
         $this->assertLessThanOrEqual(
             5,
             count($violations),
@@ -264,7 +264,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        // Note: This is a heuristic check; false positives are expected for review
+        // Heuristic source scan only; framework conventions and indirect checks can cause false positives or misses.
         $this->assertLessThanOrEqual(
             5,
             count($violations),
@@ -368,7 +368,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        // Note: Some forms might use API tokens instead
+        // Shared layouts or middleware may provide CSRF protection outside the checked view file.
         $this->assertLessThanOrEqual(
             1,
             count($violations),
@@ -404,8 +404,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        // Note: Security headers can be set in middleware or web server config
-        // This just checks if there's any indication they are configured
+        // This only searches application middleware/kernel for evidence; it does not verify runtime or web-server headers.
         $this->assertTrue(
             $found,
             'No evidence of security headers configuration found in middleware or kernel'

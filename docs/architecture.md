@@ -61,7 +61,7 @@ The application implements comprehensive security measures:
 
 `app/Http/Middleware/SetSecurityHeaders.php` applies critical HTTP security headers globally:
 - `X-Content-Type-Options: nosniff` - Prevents MIME sniffing attacks
-- `X-Frame-Options: DENY` - Prevents clickjacking
+- `X-Frame-Options: SAMEORIGIN` - Prevents cross-origin framing
 - `X-XSS-Protection: 1; mode=block` - Mitigates XSS attacks
 - `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS
 - `Content-Security-Policy` - Prevents injection attacks
@@ -74,8 +74,9 @@ All Eloquent models define `$fillable` to prevent unauthorized property assignme
 
 ### Authorization
 
-Administrative routes enforce authorization via `EnsureUserIsAdmin` middleware and explicit checks:
-- Controllers use `abort_unless(Auth::user()->isAdmin(), 403);`
+Administrative routes enforce authorization via `EnsureUserIsAdmin` middleware:
+- The middleware returns 404 for guests and non-administrators and allows authenticated administrators
+- Controllers also contain explicit checks where protected operations require it
 - Order operations verify ownership before modification
 - All data-modifying operations check permissions
 

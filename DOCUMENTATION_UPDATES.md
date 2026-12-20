@@ -299,6 +299,6 @@ Documentation should be updated when:
 
 ---
 
-**Documentation Status:** ✅ Complete and Current
-**Last Updated:** November 23, 2024
-**Coverage:** 100% of recent changes documented
+**Historical status:** This summary documents the 2024 documentation expansion. It is not a live inventory of current files or commands.
+**Original update date:** November 23, 2024
+**Current documentation index:** [DOCUMENTATION.md](DOCUMENTATION.md)

@@ -1,0 +1,160 @@
+# Internal Project Organization
+
+This document describes where each responsibility lives and which path an HTTP request follows inside the application. For detailed runtime behavior, see the [architecture guide](architecture.md).
+
+## Overview
+
+The project is a Laravel application using Blade and Livewire components. Laravel manages routes and service registration, controllers prepare domain operations, models represent entities and relationships, and views render the interface.
+
+```text
+HTTP request
+  -> public/index.php
+  -> bootstrap/app.php
+  -> web and route middleware
+  -> routes/web.php or routes/settings.php
+  -> controller or Livewire page
+  -> Eloquent model and database
+  -> Blade view
+  -> HTTP response
+```
+
+## Bootstrapping and configuration
+
+| Path | Responsibility |
+| --- | --- |
+| `public/index.php` | HTTP entry point and Laravel application bootstrap. |
+| `bootstrap/app.php` | Registers routes, `/up`, web middleware, and the `admin` alias. |
+| `bootstrap/providers.php` | Registers application service providers. |
+| `config/` | Laravel, authentication, database, service, and package configuration. |
+| `config/fortify.php` | Enabled Fortify features such as registration, recovery, verification, 2FA, and passkeys. |
+| `.env.example` | Environment-variable template. Never edit or publish `.env` as source content. |
+| `composer.json` | PHP dependencies and Composer development, formatting, and test scripts. |
+| `package.json` | Frontend dependencies and Vite/Prettier scripts. |
+| `pnpm-workspace.yaml` | pnpm dependency policy and minimum release age. |
+
+`AppServiceProvider` registers the passkey model, immutable dates, password defaults, and production destructive-command protection. `FortifyServiceProvider` registers authentication actions and selects the Blade authentication views.
+
+## Routes and middleware
+
+The main route files are:
+
+- `routes/web.php`: catalog, locale, cart, order, and administration routes using controllers.
+- `routes/settings.php`: Livewire user and account settings pages.
+- `routes/console.php`: custom Artisan commands.
+
+The web middleware group includes `SetLocale` and `SetSecurityHeaders`. `EnsureUserIsAdmin` implements the `admin` alias and returns 404 for guests and non-administrators. Individual routes may additionally require `auth`, `verified`, or `password.confirm`.
+
+Existing state-changing routes use the HTTP methods declared in `routes/web.php`; do not assume REST semantics when changing them. Before adding a route, review the existing names and verbs and preserve authorization.
+
+## Controllers
+
+Controllers are in `app/Http/Controllers/` and group operations by domain:
+
+| Controller | Responsibility |
+| --- | --- |
+| `IniciController` | Home page, public product detail, and contact page. |
+| `ProducteController` | Product selection, creation, editing, and image uploads. |
+| `SeccioController` | Section selection and management. |
+| `BotigaController` | Store selection and inventory editing. |
+| `ComandaController` | Open-order reuse, cart quantities, pickup store, and confirmation. |
+| `LocalizationController` | Locale changes between `ca`, `es`, and `en`. |
+| `Controller` | Base controller and administrator helper. |
+
+Controllers validate incoming data and raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
+
+## Models and database
+
+Eloquent models are in `app/Models/` and represent store entities and pivots:
+
+| Model | Main data and relationships |
+| --- | --- |
+| `User` | Users, administrator status, orders, and passkeys. |
+| `Seccio` | Sections with three-language names/descriptions and visibility. |
+| `Producte` | Catalog data, price, image, visibility, stores, and orders. |
+| `Botiga` | Pickup population, address, phone, and email. |
+| `Comanda` | User, pickup store, and `oberta` state. |
+| `EstocBotiga` | Product-store pivot containing inventory quantity. |
+| `LiniaComanda` | Order-product pivot containing purchased quantity. |
+| `Passkey` | WebAuthn credential associated with a user. |
+
+Application entities and pivots use UUIDv7 through `HasUuids`. Laravel-owned internal tables may use different identifier formats.
+
+Files in `database/migrations/` define the schema, query indexes, and identifier migrations. `DatabaseSeeder` creates demonstration data only when every table it checks is empty and wraps the load in a transaction.
+
+## Interface and assets
+
+### Blade and Livewire views
+
+- `resources/views/inici.blade.php` and catalog pages are Blade storefront views.
+- `resources/views/productes/`, `seccions/`, `botigues/`, and `compres/` contain domain screens.
+- `resources/views/components/` contains reusable layouts and components such as language switching and passkeys.
+- `resources/views/pages/` contains authentication and Livewire account pages.
+- `resources/views/layouts/` and `resources/views/components/layouts/` contain primary layouts.
+- `resources/views/errors/` contains custom error pages.
+
+Livewire routes are registered in `routes/settings.php`. Fortify authentication views are selected in `App\Providers\FortifyServiceProvider`.
+
+### CSS and JavaScript
+
+- `resources/css/app.css` is the primary Tailwind CSS entry.
+- `resources/js/app.js` is the general frontend entry.
+- `resources/js/passkeys.js` integrates the WebAuthn flow.
+- `vite.config.js` registers CSS/JavaScript entries and the Laravel Vite plugin.
+
+Interface translations are in `lang/*.json` and `lang/{ca,es,en}/`. Catalog text is stored in `nom`, `nom_es`, `nom_en`, `descripcio`, `descripcio_es`, and `descripcio_en`.
+
+## Main flows
+
+### Catalog and administration
+
+1. `IniciController` loads visible sections and their visible products.
+2. A Blade view selects the name and description for the active locale.
+3. Administration routes pass through the `admin` middleware.
+4. Product and section controllers validate and persist changes.
+5. Creating a product associates every existing store with zero inventory.
+
+Visibility filters the storefront catalog; direct access to a product detail is not an access restriction.
+
+### Cart and orders
+
+1. Purchase routes require authentication.
+2. `ComandaController::afegir` reuses the first open order or creates a new one.
+3. Lines are stored in `linia_comanda` with a quantity.
+4. `canviQuantitat` validates ownership, open state, pickup store, and quantities from 0 to 10.
+5. `confirmar` prevents changes to another user's order and closes an open order with lines.
+
+Totals use current product prices and pivot quantities. The current flow does not reserve or deduct inventory and does not process payments.
+
+### Authentication and passkeys
+
+Fortify manages most authentication flows. Laravel Passkeys provides optional WebAuthn credentials. Settings routes are in `routes/settings.php`; Livewire views reuse the settings layouts and components.
+
+Passkey secrets and keys must not be committed to the repository. Production requires HTTPS and a stable `APP_KEY`.
+
+## Tests and quality
+
+`tests/Feature/` contains Pest feature tests. `tests/Unit/` contains unit tests, and `tests/Security/` contains static security tests.
+
+`tests/Pest.php` and `tests/TestCase.php` configure the base context and `RefreshDatabase` for feature tests. `phpunit.xml` uses SQLite and in-memory services by default.
+
+| Change | Starting tests |
+| --- | --- |
+| Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php` |
+| Authentication or 2FA | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php` |
+| Profile, password, appearance, or passkeys | `tests/Feature/Settings/` |
+| Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php` |
+| UUIDs or passkey migrations | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php` |
+| Formatting | `tests/Feature/FormattingTest.php` |
+
+Commands and test selection are summarized in [validation.md](validation.md). GitHub Actions workflows and Docker stages are described in [ci.md](ci.md).
+
+## Change conventions
+
+- Check routes, middleware, and existing behavior before implementing a new feature.
+- Maintain `ca`, `es`, and `en` translations.
+- Write documentation and code comments in English.
+- Use UUIDv7 for new application entities and pivots.
+- Add ownership and authorization tests for protected orders or administration routes.
+- Document migrations and rollback precautions, especially for irreversible identifier migrations.
+- Update the [architecture guide](architecture.md) and [validation guide](validation.md) when flows or tests change.
+- Never run migrations, seeders, or destructive commands against a shared or production database.

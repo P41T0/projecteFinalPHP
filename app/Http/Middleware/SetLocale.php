@@ -16,7 +16,7 @@ class SetLocale
     {
         $locale = $request->session()->get('idioma', config('app.locale'));
 
-        // Fall back to the configured locale if the session contains an unsupported value.
+        // Reject unsupported session locales and use the application's current locale.
         if (! is_string($locale) || ! in_array($locale, ['ca', 'en', 'es'], true)) {
             $locale = App::getLocale();
         }

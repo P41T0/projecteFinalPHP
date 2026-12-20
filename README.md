@@ -8,7 +8,7 @@ PHP 8.5 or later requires the GD extension (`ext-gd` `^8.5`) with JPEG, PNG, GIF
 
 ## Project structure
 
-- See the [agent guide](AGENTS.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
+- See the [agent guide](AGENTS.md), [internal project organization](docs/project-structure.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
 - `app/Http/Controllers`, `app/Models`, and `app/Actions` contain the application's PHP code.
 - `resources/views/pages` contains full-page Livewire components and authentication views.
 - `resources/views/components` contains reusable Blade components and layouts.
@@ -53,7 +53,7 @@ For migrated users with passkeys, the migration preserves the existing WebAuthn 
 
 The identifier conversion is irreversible: restore the backup to recover old IDs. Rollback refuses to remove preserved passkey user handles while any remain. If a migration fails, investigate and correct the cause before retrying; the identifier updates are transactional, although schema changes may already have been applied.
 
-The frontend uses Vite Plus and pnpm 12.21.0. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. New dependencies must have been published at least 24 hours earlier.
+The frontend uses Vite Plus and pnpm 12.30.1. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. Only update to dependency releases published at least 24 hours earlier; see the [validation guide](docs/validation.md#dependency-updates) for the Docker update procedure and checks.
 
 ## Running with Docker
 
@@ -173,7 +173,7 @@ See [Formatting Documentation](docs/formatting.md) for:
 - Conflict avoidance strategies
 - Troubleshooting
 
-The lint workflow runs Pint checks on pushes to and pull requests targeting `develop` or `main`; formatting violations fail the job. See the [validation guide](docs/validation.md) for additional checks.
+The lint workflow runs Pint checks on pushes to and pull requests targeting `develop` or `main`; formatting violations fail the job. The other [CI workflows](docs/ci.md) cover security and dependency audits and test the Docker images without publishing them. See the [validation guide](docs/validation.md) for local test commands.
 
 ## Contributing
 
