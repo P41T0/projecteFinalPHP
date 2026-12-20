@@ -28,7 +28,7 @@ FROM node:26-alpine AS frontend-build
 
 WORKDIR /app
 
-RUN npm install --global pnpm@12.21.0
+RUN npm install --global pnpm@12.30.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 

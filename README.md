@@ -53,7 +53,7 @@ For migrated users with passkeys, the migration preserves the existing WebAuthn 
 
 The identifier conversion is irreversible: restore the backup to recover old IDs. Rollback refuses to remove preserved passkey user handles while any remain. If a migration fails, investigate and correct the cause before retrying; the identifier updates are transactional, although schema changes may already have been applied.
 
-The frontend uses Vite Plus and pnpm 12.21.0. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. New dependencies must have been published at least 24 hours earlier.
+The frontend uses Vite Plus and pnpm 12.30.1. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. Only update to dependency releases published at least 24 hours earlier; see the [validation guide](docs/validation.md#dependency-updates) for the Docker update procedure and checks.
 
 ## Running with Docker
 

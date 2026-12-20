@@ -34,12 +34,17 @@ docker run --rm project-frontend-audit pnpm audit
 
 Both audit steps are attempted when their image builds succeed. Findings make the dependency-audit job fail; inspect its output and update dependencies or otherwise resolve the reported advisories. The audit is intentionally blocking rather than silently accepting known vulnerabilities.
 
+### Current Composer audit baseline
+
+As of 2026-12-20, the updated Composer and pnpm dependency sets pass their audits with no known advisories.
+
 ## Reproducing image builds and checks locally
 
 ```sh
 docker build --target app -t project-app:local .
 docker build --target app-test -t project-tests:local .
 docker run --rm project-tests:local composer test:lint
+docker compose --profile test run --build --rm test
 
 docker build --target app-test -t project-php-audit .
 docker run --rm project-php-audit composer audit
