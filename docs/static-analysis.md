@@ -5,15 +5,7 @@ This guide explains the static analysis tools configured for this Laravel projec
 ## Tools Configured
 
 ### 1. **CodeQL** (GitHub Action)
-Automated security analysis that runs on every push to `develop` and `main` branches.
-
-**What it checks:**
-- SQL injection vulnerabilities
-- Cross-site scripting (XSS) vulnerabilities
-- Command injection risks
-- Authentication/authorization issues
-- Insecure deserialization
-- Use of deprecated functions
+Automated security analysis of GitHub Actions workflows that runs on every push to `develop` and `main` branches. CodeQL does not support PHP; Semgrep provides PHP security scanning.
 
 **Configuration:** `.github/workflows/codeql.yml`
 

@@ -8,7 +8,8 @@ GitHub Actions workflows are defined in `.github/workflows/`. They run checks on
 | --- | --- | --- |
 | `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint with `composer test:lint`. |
 | `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Runs Pest on PHP 8.5 and 8.6, then uses a disposable MySQL service for migration, seeding, rollback, and application tests. It also builds the production `app` and test `app-test` images. |
-| `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for PHP and GitHub Actions, Semgrep security rules, and Composer and pnpm dependency audits. |
+| `codeql.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for GitHub Actions workflows. |
+| `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep security rules and Composer and pnpm dependency audits. |
 | `browser-tests.yml` | Pushes and pull requests targeting `pest-ci`, `develop`, or `main` | Runs the external browser test suite only when `BROWSER_TESTS_TOKEN` is configured with access to `laravel-labs/starter-kit-browser-tests`. |
 
 ## Docker image targets
@@ -23,7 +24,7 @@ The `tests.yml` workflow builds `app` and `app-test` but does not push them to a
 
 ## Security and dependency checks
 
-CodeQL analyzes PHP and workflow code using its `security-extended` query suite. Semgrep runs the `security-audit`, Laravel, OWASP Top 10, and PHP rulesets.
+CodeQL analyzes GitHub Actions workflows using its `security-extended` query suite; it does not support PHP. Semgrep scans application code using the `security-audit`, Laravel, OWASP Top 10, and PHP rulesets.
 
 The dependency-audit job builds the relevant Docker stages and runs:
 

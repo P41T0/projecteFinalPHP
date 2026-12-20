@@ -125,7 +125,7 @@ The lint workflow runs the same non-mutating check in the `app-test` Docker imag
 
 ### Security and dependency audits
 
-The security workflow runs CodeQL on PHP and GitHub Actions workflows and scans application code with Semgrep. It builds the PHP test and frontend Docker stages, then runs Composer and pnpm dependency audits; reported vulnerable dependencies fail the audit job.
+The CodeQL workflow analyzes GitHub Actions workflows; CodeQL does not support PHP. The security workflow scans application code with Semgrep and builds the PHP test and frontend Docker stages, then runs Composer and pnpm dependency audits; reported vulnerable dependencies fail the audit job.
 
 Run the dependency audits locally in the same container stages with:
 
@@ -148,7 +148,7 @@ docker run --rm project-frontend-audit pnpm audit
 | Profile, appearance, password, or passkeys | `tests/Feature/Settings/`. |
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
 
-For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs CodeQL and Semgrep and audits Composer and pnpm dependencies. The browser workflow only runs when its token is available and uses an external suite; do not assume browser tests are available locally.
+For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies. The browser workflow only runs when its token is available and uses an external suite; do not assume browser tests are available locally.
 
 For focused SQLite validation of identifier migration and passkey authentication in Docker, run:
 
