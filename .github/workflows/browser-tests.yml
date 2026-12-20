@@ -12,6 +12,9 @@ on:
       - develop
       - main
 
+permissions:
+  contents: read
+
 jobs:
   check-browser-tests-access:
     runs-on: ubuntu-latest

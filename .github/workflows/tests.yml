@@ -11,6 +11,9 @@ on:
       - develop
       - main
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -81,6 +84,9 @@ jobs:
 
       - name: Build test image
         run: docker build --target app-test -t project-tests .
+
+      - name: Build production image
+        run: docker build --target app -t project-app:ci .
 
       - name: Test migrations, seeding and application against MySQL
         run: |

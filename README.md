@@ -93,7 +93,7 @@ To check PHP formatting without modifying files, run:
 docker compose --profile test run --build --rm test composer test:lint
 ```
 
-The lint workflow runs this Pint check on pushes to and pull requests targeting `develop` or `main`; formatting violations fail the job. See the [validation guide](docs/validation.md) for additional checks.
+The [CI workflows](docs/ci.md) run Pint, CodeQL, Semgrep, and Composer and pnpm dependency audits; the tests workflow builds both application Docker images without publishing them. See the [validation guide](docs/validation.md) for test commands and focused test targets.
 
 The CI workflow also runs migrations, seeding, rollback, and the test suite against MySQL 26.10. These checks use a disposable database, not the existing `db_data` volume.
 
