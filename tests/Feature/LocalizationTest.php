@@ -66,6 +66,11 @@ test('passkey prompts translate their placeholders in every supported locale', f
     ['en', 'passkey "Phone"'],
 ]);
 
+test('translations no longer use JSON phrase catalogs', function () {
+    expect(File::glob(lang_path('*.json')))->toBe([])
+        ->and(__('Already registered?', [], 'es'))->toBe('Already registered?');
+});
+
 test('new validation and password rules return localized messages', function (string $locale, string $lowercase, string $mixed, string $numbers) {
     App::setLocale($locale);
 
