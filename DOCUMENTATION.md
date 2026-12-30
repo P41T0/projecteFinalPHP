@@ -65,7 +65,7 @@ Do not run `composer setup`, migrations, seeders, or rollback operations against
 | Frontend | Livewire 4 and Flux UI |
 | Styling | Tailwind CSS 4 |
 | Authentication | Fortify 1.45+, passkeys 0.3.1+, optional two-factor authentication |
-| Frontend tooling | Vite Plus 1.12, pnpm 12.30.1 |
+| Frontend tooling | Vite Plus 1.12, pnpm 12.31.0 |
 | PHP | 8.5+ with GD support |
 | Node.js | 22.18.0, 24.11.0, or 26+ |
 | Database | MySQL 26.10 in Docker; SQLite in the default test environment |
