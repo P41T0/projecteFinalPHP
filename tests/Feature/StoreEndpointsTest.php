@@ -125,6 +125,36 @@ test('administration labels and inventory errors follow the selected locale', fu
     ['en', 'Create a new product', 'Enter the product name', 'One or more products do not belong to this store.'],
 ]);
 
+test('cart counts, order messages and validation follow the selected locale', function (string $locale, string $single, string $plural, string $confirmed, string $error) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $second = endpointProduct($section);
+    $other = endpointProduct($section);
+    $store = endpointStore();
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->withSession(['idioma' => $locale]);
+
+    $this->get(route('comprar', $product))->assertOk()->assertSee($single);
+    $this->get(route('comprar', $second))->assertOk()->assertSee($plural);
+
+    $order = $user->comandes()->where('oberta', true)->firstOrFail();
+    $this->postJson(route('actualiza.quantitat', $order), [
+        'botiga' => $store->id,
+        'productes' => [$other->id => 1],
+    ])->assertUnprocessable()->assertJsonPath('errors.productes.0', $error);
+
+    $this->get(route('confirma.compres', $order))
+        ->assertOk()
+        ->assertSee($confirmed)
+        ->assertSee('200')
+        ->assertSee('Vic');
+})->with([
+    ['ca', 'Tens 1 producte afegit', 'Tens 2 productes afegits', 'Comanda tancada.', 'Un o més productes no pertanyen a aquesta comanda.'],
+    ['es', 'Tienes 1 producto añadido', 'Tienes 2 productos añadidos', 'Pedido cerrado.', 'Uno o más productos no pertenecen a este pedido.'],
+    ['en', 'You have 1 product in this order', 'You have 2 products in this order', 'Order closed.', 'One or more products do not belong to this order.'],
+]);
+
 test('public pages render populated sections, products, and stock', function () {
     $section = endpointSection();
     $product = endpointProduct($section);

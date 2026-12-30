@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Productos añadidos a la lista de la compra',
+    'empty' => 'No tienes ningún producto en la lista de la compra en este momento.',
+    'return_home' => 'Volver al inicio',
+    'quantity_help' => 'Selecciona una cantidad entre 1 y 10 y guarda los cambios. Si seleccionas 0, el producto se eliminará del pedido.',
+    'product_count' => '{1} Tienes :count producto añadido a este pedido|[2,*] Tienes :count productos añadidos a este pedido',
+    'total' => 'Precio total de los productos de la lista de la compra:',
+    'product_name' => 'Nombre del producto',
+    'quantity' => 'Cantidad',
+    'unit_price' => 'Precio unitario',
+    'no_products' => 'No hay ningún producto en este pedido',
+    'select_store' => 'Selecciona la tienda donde recogerás el pedido',
+    'save' => 'Guardar cambios',
+    'continue_shopping' => 'Seguir comprando',
+    'confirm_order' => 'Confirmar el pedido',
+    'confirm_prompt' => '¿Estás seguro de que quieres confirmar la compra?',
+    'confirmed_title' => 'Compra confirmada',
+    'already_closed' => 'El pedido ya se ha cerrado anteriormente. El precio total es de :total € y se recogerá en la tienda de :store.',
+    'closed' => 'Pedido cerrado. El precio total es de :total € y se recogerá en la tienda de :store.',
+    'wrong_user' => 'El pedido no se corresponde con el usuario indicado',
+    'error' => 'Se ha producido un error al procesar el pedido',
+    'invalid_products' => 'Uno o más productos no pertenecen a este pedido.',
+];

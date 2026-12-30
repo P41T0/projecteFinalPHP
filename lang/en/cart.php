@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Products added to the shopping list',
+    'empty' => 'There are no products in your shopping list at the moment.',
+    'return_home' => 'Return to the home page',
+    'quantity_help' => 'Select a quantity between 1 and 10 and save your changes. Selecting 0 removes the product from the order.',
+    'product_count' => '{1} You have :count product in this order|[2,*] You have :count products in this order',
+    'total' => 'Shopping list total:',
+    'product_name' => 'Product name',
+    'quantity' => 'Quantity',
+    'unit_price' => 'Unit price',
+    'no_products' => 'There are no products in this order',
+    'select_store' => 'Select the store where you will pick up your order',
+    'save' => 'Save changes',
+    'continue_shopping' => 'Continue shopping',
+    'confirm_order' => 'Confirm order',
+    'confirm_prompt' => 'Are you sure you want to confirm the purchase?',
+    'confirmed_title' => 'Purchase confirmed',
+    'already_closed' => 'The order was already closed. The total is :total € and it will be picked up at the store in :store.',
+    'closed' => 'Order closed. The total is :total € and it will be picked up at the store in :store.',
+    'wrong_user' => 'The order does not match the selected user',
+    'error' => 'An error occurred while processing the order',
+    'invalid_products' => 'One or more products do not belong to this order.',
+];

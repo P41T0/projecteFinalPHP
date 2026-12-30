@@ -104,7 +104,7 @@ class ComandaController extends Controller
             // Reject submitted products that are not actually lines of this order.
             if (count($attachedIds) !== count($productes)) {
                 throw ValidationException::withMessages([
-                    'productes' => 'Un o més productes no pertanyen a aquesta comanda.',
+                    'productes' => __('cart.invalid_products'),
                 ]);
             }
 
