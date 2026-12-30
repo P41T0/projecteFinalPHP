@@ -27,18 +27,52 @@ test('users can authenticate using the login screen', function () {
     $this->assertAuthenticated();
 });
 
-test('users can not authenticate with invalid password', function () {
+test('invalid login credentials show the same localized error', function (string $locale, string $message, string $invalidCredential, bool $twoFactor) {
+    $user = $twoFactor ? User::factory()->withTwoFactor()->create() : User::factory()->create();
+
+    $response = $this->withSession(['idioma' => $locale])
+        ->from(route('login'))
+        ->post(route('login.store'), [
+            'email' => $invalidCredential !== 'password' ? 'unknown@example.com' : $user->email,
+            'password' => $invalidCredential !== 'email' ? 'wrong-password' : 'password',
+        ]);
+
+    $response->assertRedirect(route('login'))
+        ->assertSessionHasErrors(['email' => $message])
+        ->assertSessionDoesntHaveErrors('password');
+
+    $this->assertGuest();
+    $this->get(route('login'))->assertOk()->assertSee($message);
+})->with([
+    'Catalan' => ['ca', 'Usuari o contrasenya incorrecta.'],
+    'Spanish' => ['es', 'Usuario o contraseña incorrecta.'],
+    'English' => ['en', 'Incorrect username or password.'],
+])->with(['email', 'password', 'both'])->with([false, true]);
+
+test('invalid login credentials return the localized error in JSON', function () {
     $user = User::factory()->create();
 
-    $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'wrong-password',
-    ]);
-
-    $response->assertSessionHasErrorsIn('email');
+    $this->withSession(['idioma' => 'es'])
+        ->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['email' => 'Usuario o contraseña incorrecta.']);
 
     $this->assertGuest();
 });
+
+test('missing login fields retain their required validation errors', function (array $credentials, array $missing) {
+    $response = $this->withSession(['idioma' => 'ca'])
+        ->post(route('login.store'), $credentials);
+
+    $response->assertSessionHasErrors($missing);
+    $errors = session('errors')->getBag('default')->all();
+    expect($errors)->not->toContain('Usuari o contrasenya incorrecta.');
+    $this->assertGuest();
+})->with([
+    'both fields' => [[], ['email', 'password']],
+    'email' => [['password' => 'password'], ['email']],
+    'password' => [['email' => 'user@example.com'], ['password']],
+]);
 
 test('users with two factor enabled are redirected to two factor challenge', function () {
     if (! Features::canManageTwoFactorAuthentication()) {
