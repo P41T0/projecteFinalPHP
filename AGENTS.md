@@ -15,6 +15,7 @@ For the internal directory map and request flow, read [docs/project-structure.md
 | `routes/web.php` | Catalog, cart, language, and administration routes. |
 | `routes/settings.php` | Livewire account settings pages. Fortify registers authentication routes. |
 | `app/Http/Controllers/` | HTTP logic for the catalog, orders, stores, products, and sections. |
+| `app/Http/Requests/` | Validation and authorization for store administration and cart input. |
 | `app/Http/Middleware/` | Session locale and administrator checks; registered in `bootstrap/app.php`. |
 | `app/Models/` | Eloquent models, relationships, and UUID pivot models. |
 | `app/Actions/Fortify/`, `app/Concerns/`, `app/Providers/` | Registration, passwords, shared validation, and Fortify and passkey configuration. |
@@ -24,7 +25,8 @@ For the internal directory map and request flow, read [docs/project-structure.md
 | `database/migrations/`, `database/seeders/` | Schema, indexes, and demonstration data. |
 | `tests/Feature/`, `tests/Unit/` | Pest tests; feature tests use `RefreshDatabase`. |
 | `tests/Security/`, `tests/Fixtures/Security/` | Static security checks and the vulnerable fixture they read; never move that code into `app/`. |
-| `Dockerfile`, `compose.yaml`, `.github/workflows/` | Containers and CI automation. |
+| `Dockerfile`, `compose.yaml`, `compose.prod.yaml`, `.github/workflows/` | Containers (development and production) and CI automation. |
+| `scripts/` | Local static-analysis helper scripts. |
 
 ## Change guidelines
 

@@ -16,7 +16,7 @@ Administration routes in `routes/web.php` use the `admin` middleware. `EnsureUse
 
 New products and sections are hidden by default. When a product is created, it is associated with each existing store with zero inventory. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated and replacing an image does not delete the previous file.
 
-A local installation may need `php artisan storage:link` to expose the public disk. However, the product detail view currently constructs image URLs using a hard-coded external host rather than the configured disk URL. Docker Compose does not mount persistent storage for uploads; see the [README](../README.md#running-with-docker) before replacing an app container.
+The product detail view builds image URLs with `Storage::disk('public')->url()`, so they follow `APP_URL` or the optional `PUBLIC_STORAGE_URL`. A local installation needs `php artisan storage:link`; the Docker image includes the link, and both Compose files store uploads in the `uploads` volume. See the [README](../README.md#running-with-docker) before replacing an older app container.
 
 ## Orders
 
@@ -24,15 +24,17 @@ Purchase routes require authentication. Requests that change an order use CSRF-p
 
 | Route name | Method and URL | Action |
 | --- | --- | --- |
-| `comprarNP` | `GET /comprar` | Shows the open order, or an empty cart. Does not create an order. |
-| `comprar` | `POST /comprar/{producte}` | Adds a product and redirects to the cart. |
-| `actualiza.quantitat` | `PUT /actualizarQuantitat/{comanda}` | Updates quantities and the pickup store. |
-| `confirma.compres` | `GET /confcompra/{comanda}` | Shows a closed order; an open order redirects to the cart. |
-| `confirma.compres.store` | `POST /confcompra/{comanda}` | Confirms the order. |
+| `cistella.show` | `GET /comprar` | Shows the open order, or an empty cart. Does not create an order. |
+| `cistella.afegir` | `POST /comprar/{producte}` | Adds a product and redirects to the cart. |
+| `cistella.update` | `POST /actualiza-quantitat/{comanda}` | Updates quantities and the pickup store. |
+| `comandes.show` | `GET /confcompra/{comanda}` | Shows a closed order; an open order redirects to the cart. |
+| `comandes.confirmar` | `POST /confcompra/{comanda}` | Confirms the order. |
+
+Other store route names are `inici`, `cataleg.producte`, `contacte`, `localization`, `dashboard`, and `botigues.*`, `productes.*`, and `seccions.*` for administration (`index`, `create`, `store`, `edit`, and `update` where implemented).
 
 `ComandaController::afegir` returns 404 for a product that is hidden or belongs to a hidden section. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Products that are hidden after being added stay in the order.
 
-The cart form submits quantities and a store to `actualiza.quantitat`. The controller checks order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
+The cart form submits quantities and a store to `cistella.update`. The request class and controller check order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
 
 Both confirmation routes check ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. The total uses the product's current price and pivot quantity, not a historical line price. The current flow does not implement payment or reserve or deduct stock on confirmation.
 
@@ -78,12 +80,12 @@ The application implements comprehensive security measures:
 - `X-Frame-Options: SAMEORIGIN` - Prevents cross-origin framing
 - `X-XSS-Protection: 1; mode=block` - Mitigates XSS attacks
 - `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS; sent only on HTTPS requests
-- `Content-Security-Policy` - Prevents injection attacks
+- `Content-Security-Policy` - Prevents injection attacks; images are limited to the application and the public disk origin
 - `Referrer-Policy` - Controls referrer information
 
 ### Trusted Hosts
 
-`bootstrap/app.php` enables Laravel's `trustHosts()` middleware: outside the `local` environment and tests, only the `APP_URL` host and its subdomains are accepted. Other `Host` headers receive HTTP 400, so `APP_URL` must be correct in production, and health checks must use an accepted host name. Behind a TLS-terminating proxy, configure trusted proxies so Laravel detects HTTPS.
+`bootstrap/app.php` enables Laravel's `trustHosts()` middleware: outside the `local` environment and tests, only the `APP_URL` host and its subdomains are accepted. Other `Host` headers receive HTTP 400, so `APP_URL` must be correct in production, and health checks must use an accepted host name. Behind a TLS-terminating proxy, set `TRUSTED_PROXIES` (read by `config/trustedproxy.php`) to the proxy addresses so Laravel detects HTTPS. No proxy is trusted by default.
 
 ### Mass Assignment Protection
 
@@ -101,7 +103,7 @@ Administrative routes enforce authorization via `EnsureUserIsAdmin` middleware:
 ### Input Validation
 
 All user inputs are validated:
-- Controllers use `$request->validate()`
+- Form Requests in `app/Http/Requests/` validate store administration and cart input; `AdminRequest` also authorizes administrators, and `CistellaRequest` checks order ownership
 - Product and section creation requires validation
 - Cart updates validate quantities (0-10 range) and store existence
 - Product prices and store inventory quantities cannot exceed 1,000,000
@@ -132,7 +134,7 @@ All user inputs are validated:
 12. **Security headers** - Confirms headers configured
 13. **Parameterized queries** - Checks for safe query binding
 
-See [Static Analysis Guide](static-analysis.md) for detailed test information and [Security Test Mapping](../SECURITY_TESTS_MAPPING.md) for coverage details.
+See the [Static Analysis Guide](static-analysis.md) for detailed test information.
 
 ### Code Formatting & Linting
 

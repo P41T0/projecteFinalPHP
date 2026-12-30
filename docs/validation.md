@@ -114,7 +114,7 @@ Security tests verify:
 12. Security headers configured
 13. Database queries use parameterized binding
 
-See [Security Analysis Guide](../docs/static-analysis.md) and [Security Test Mapping](../SECURITY_TESTS_MAPPING.md) for detailed information.
+See the [Security Analysis Guide](static-analysis.md) for detailed information.
 
 #### Formatting Test File
 

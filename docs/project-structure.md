@@ -60,7 +60,15 @@ Controllers are in `app/Http/Controllers/` and group operations by domain:
 | `LocalizationController` | Locale changes between `ca`, `es`, and `en`. |
 | `Controller` | Base controller and administrator helper. |
 
-Controllers validate incoming data and raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
+Form Requests in `app/Http/Requests/` validate incoming store data:
+
+| Request | Used by |
+| --- | --- |
+| `AdminRequest` | Base class that authorizes administrators. |
+| `ProducteRequest`, `SeccioRequest`, `InventariRequest` | Product, section, and inventory changes. |
+| `CistellaRequest` | Cart updates; authorizes the order owner. |
+
+Controllers raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
 
 ## Models and database
 
@@ -120,14 +128,14 @@ Visibility filters the storefront catalog; direct access to a product detail is 
 1. Purchase routes require authentication.
 2. `ComandaController::afegir` rejects hidden products, then reuses the first open order or creates a new one.
 3. Lines are stored in `linia_comanda` with a quantity.
-4. `canviQuantitat` validates ownership, open state, pickup store, and quantities from 0 to 10.
+4. `CistellaRequest` and `canviQuantitat` validate ownership, open state, pickup store, and quantities from 0 to 10.
 5. `confirmar` prevents changes to another user's order and closes an open order with lines.
 
 Totals use current product prices and pivot quantities. The current flow does not reserve or deduct inventory and does not process payments.
 
 ### Authentication and passkeys
 
-Fortify manages most authentication flows. Laravel Passkeys provides optional WebAuthn credentials. Settings routes are in `routes/settings.php`; Livewire views reuse the settings layouts and components.
+Fortify manages most authentication flows. Laravel Passkeys provides optional WebAuthn credentials. Settings routes are in `routes/settings.php`; Livewire views reuse the layout in `resources/views/pages/settings/` and shared components.
 
 Passkey secrets and keys must not be committed to the repository. Production requires HTTPS and a stable `APP_KEY`.
 
