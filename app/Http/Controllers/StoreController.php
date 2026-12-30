@@ -16,9 +16,9 @@ class StoreController extends Controller
      */
     public function index(): View
     {
-        $botiga = Store::All();
+        $store = Store::All();
 
-        return view('stores.select', ['botigues' => $botiga]);
+        return view('stores.select', ['botigues' => $store]);
     }
 
     /**
@@ -34,25 +34,25 @@ class StoreController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Store $botiga): void {}
+    public function show(Store $store): void {}
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Store $botiga): View
+    public function edit(Store $store): View
     {
         $this->authorizeAdmin();
 
         return View(
             'stores.edit',
 
-            ['botiga' => $botiga]);
+            ['botiga' => $store]);
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(InventoryRequest $request, Store $botiga): RedirectResponse
+    public function update(InventoryRequest $request, Store $store): RedirectResponse
     {
         $this->authorizeAdmin();
 
@@ -61,7 +61,7 @@ class StoreController extends Controller
         $productes = $validated['productes'];
 
         $producteIds = array_keys($productes);
-        $attachedIds = $botiga->productes()
+        $attachedIds = $store->products()
             ->whereIn('products.id', $producteIds)
             ->pluck('products.id')
             ->all();
@@ -74,16 +74,16 @@ class StoreController extends Controller
         }
 
         foreach ($productes as $producteId => $quantitat) {
-            $botiga->productes()->updateExistingPivot($producteId, ['quantity' => (int) $quantitat]);
+            $store->products()->updateExistingPivot($producteId, ['quantity' => (int) $quantitat]);
         }
 
-        return redirect()->route('botigues.index');
+        return redirect()->route('stores.index');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Store $botiga): void
+    public function destroy(Store $store): void
     {
         $this->authorizeAdmin();
     }

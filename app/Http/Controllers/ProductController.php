@@ -19,9 +19,9 @@ class ProductController extends Controller
      */
     public function index(): View
     {
-        $producte = Product::all();
+        $product = Product::all();
 
-        return view('products.select', ['productes' => $producte]);
+        return view('products.select', ['productes' => $product]);
     }
 
     /**
@@ -43,79 +43,79 @@ class ProductController extends Controller
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string, imatge?: UploadedFile|null, preu: int|float|string, seccio: string} $validated */
         $validated = $request->validated();
-        $producte = new Product;
-        $producte->name_ca = $validated['nom'];
-        $producte->name_es = $validated['nomEs'];
-        $producte->name_en = $validated['nomEn'];
-        $producte->description_ca = $validated['descripcio'];
-        $producte->description_es = $validated['descripcioEs'];
-        $producte->description_en = $validated['descripcioEn'];
-        $producte->section_id = $validated['seccio'];
+        $product = new Product;
+        $product->name_ca = $validated['nom'];
+        $product->name_es = $validated['nomEs'];
+        $product->name_en = $validated['nomEn'];
+        $product->description_ca = $validated['descripcio'];
+        $product->description_es = $validated['descripcioEs'];
+        $product->description_en = $validated['descripcioEn'];
+        $product->section_id = $validated['seccio'];
         $image = $validated['imatge'] ?? null;
         if ($image instanceof UploadedFile) {
-            $producte->image = $this->storeImage($image);
+            $product->image = $this->storeImage($image);
         }
-        $producte->price = (float) $validated['preu'];
-        $producte->is_visible = false;
-        $producte->save();
+        $product->price = (float) $validated['preu'];
+        $product->is_visible = false;
+        $product->save();
         // New products remain hidden and start with zero stock in every store.
         $botigues = Store::all();
         foreach ($botigues as $botiga) {
-            $producte->botiga()->attach($botiga->id, ['quantity' => 0]);
+            $product->stores()->attach($botiga->id, ['quantity' => 0]);
         }
 
-        $producte->save();
+        $product->save();
 
         Session::flash('message', __('admin.product_saved'));
 
-        return redirect()->route('productes.index');
+        return redirect()->route('products.index');
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(Product $producte): void {}
+    public function show(Product $product): void {}
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Product $producte): View
+    public function edit(Product $product): View
     {
         $this->authorizeAdmin();
 
         return View(
             'products.edit',
-            ['producte' => $producte, 'seccions' => Section::all()]
+            ['producte' => $product, 'seccions' => Section::all()]
         );
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(ProductRequest $request, Product $producte): RedirectResponse
+    public function update(ProductRequest $request, Product $product): RedirectResponse
     {
         $this->authorizeAdmin();
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string, imatge?: UploadedFile|null, preu: int|float|string, seccio: string} $validated */
         $validated = $request->validated();
 
-        $producte->name_ca = $validated['nom'];
-        $producte->name_es = $validated['nomEs'];
-        $producte->name_en = $validated['nomEn'];
-        $producte->description_ca = $validated['descripcio'];
-        $producte->description_es = $validated['descripcioEs'];
-        $producte->description_en = $validated['descripcioEn'];
-        $producte->section_id = $validated['seccio'];
+        $product->name_ca = $validated['nom'];
+        $product->name_es = $validated['nomEs'];
+        $product->name_en = $validated['nomEn'];
+        $product->description_ca = $validated['descripcio'];
+        $product->description_es = $validated['descripcioEs'];
+        $product->description_en = $validated['descripcioEn'];
+        $product->section_id = $validated['seccio'];
         $image = $validated['imatge'] ?? null;
         if ($image instanceof UploadedFile) {
-            $producte->image = $this->storeImage($image);
+            $product->image = $this->storeImage($image);
         }
-        $producte->price = (float) $validated['preu'];
-        $producte->is_visible = $request->boolean('mostraProd');
-        $producte->save();
+        $product->price = (float) $validated['preu'];
+        $product->is_visible = $request->boolean('mostraProd');
+        $product->save();
         Session::flash('message', __('admin.product_saved'));
 
-        return redirect()->route('productes.index');
+        return redirect()->route('products.index');
     }
 
     private function storeImage(UploadedFile $image): string
@@ -133,7 +133,7 @@ class ProductController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Product $producte): void
+    public function destroy(Product $product): void
     {
         $this->authorizeAdmin();
     }

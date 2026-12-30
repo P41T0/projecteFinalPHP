@@ -5,7 +5,7 @@
         @if ($numProductes <= 0)
             <p> {{ __('cart.empty') }} <a
                     class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300"
-                    href="{{ Route('inici') }}">{{ __('cart.return_home') }}</a></p>
+                    href="{{ Route('home') }}">{{ __('cart.return_home') }}</a></p>
     </div>
 @else
     <caption>
@@ -14,7 +14,7 @@
     </caption>
     <caption>{{ trans_choice('cart.product_count', $numProductes) }}</caption>
     <p>{{ __('cart.total') }} {{ $preuTotal }}€</p>
-    <form class="text-center justify-center content-center" action="{{ route('cistella.update', [$comanda->id]) }}"
+    <form class="text-center justify-center content-center" action="{{ route('cart.update', [$comanda->id]) }}"
         method="POST">
         @csrf
 
@@ -27,7 +27,7 @@
                     <th>{{ __('cart.unit_price') }}</th>
                 </tr>
 
-                @forelse ($comanda->productes as $prod)
+                @forelse ($comanda->products as $prod)
                     <tr>
                         @if (App::getLocale() == 'ca')
                             <td>{{ $prod->name_ca }}</td>
@@ -70,9 +70,9 @@
 
         <p class="m-2">
             <a
-                class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('inici') }}">{{ __('cart.continue_shopping') }}</a>
+                class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('home') }}">{{ __('cart.continue_shopping') }}</a>
         </p>
-        <form class="m-2" method="POST" action="{{ route('comandes.confirmar', $comanda->id) }}"
+        <form class="m-2" method="POST" action="{{ route('orders.confirm', $comanda->id) }}"
             onsubmit="return confirm(@js(__('cart.confirm_prompt')))">
             @csrf
             <button type="submit" class="cursor-pointer rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300">{{ __('cart.confirm_order') }}</button>

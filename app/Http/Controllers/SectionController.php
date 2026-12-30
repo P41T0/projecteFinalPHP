@@ -15,9 +15,9 @@ class SectionController extends Controller
      */
     public function index(): View
     {
-        $seccio = Section::all();
+        $section = Section::all();
 
-        return view('sections.select', ['seccions' => $seccio]);
+        return view('sections.select', ['seccions' => $section]);
     }
 
     /**
@@ -39,66 +39,66 @@ class SectionController extends Controller
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
         $validated = $request->validated();
-        $seccio = new Section;
-        $seccio->name_ca = $validated['nom'];
-        $seccio->name_es = $validated['nomEs'];
-        $seccio->name_en = $validated['nomEn'];
-        $seccio->description_ca = $validated['descripcio'];
-        $seccio->description_es = $validated['descripcioEs'];
-        $seccio->description_en = $validated['descripcioEn'];
+        $section = new Section;
+        $section->name_ca = $validated['nom'];
+        $section->name_es = $validated['nomEs'];
+        $section->name_en = $validated['nomEn'];
+        $section->description_ca = $validated['descripcio'];
+        $section->description_es = $validated['descripcioEs'];
+        $section->description_en = $validated['descripcioEn'];
         // New sections remain hidden until an administrator publishes them.
-        $seccio->is_visible = false;
-        $seccio->save();
+        $section->is_visible = false;
+        $section->save();
         Session::flash('message', __('admin.section_saved'));
 
-        return redirect()->route('seccions.index');
+        return redirect()->route('sections.index');
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(Section $seccio): void {}
+    public function show(Section $section): void {}
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Section $seccio): View
+    public function edit(Section $section): View
     {
         $this->authorizeAdmin();
 
         return View(
             'sections.edit',
-            ['seccio' => $seccio]
+            ['seccio' => $section]
         );
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(SectionRequest $request, Section $seccio): RedirectResponse
+    public function update(SectionRequest $request, Section $section): RedirectResponse
     {
         $this->authorizeAdmin();
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
         $validated = $request->validated();
 
-        $seccio->name_ca = $validated['nom'];
-        $seccio->name_es = $validated['nomEs'];
-        $seccio->name_en = $validated['nomEn'];
-        $seccio->description_ca = $validated['descripcio'];
-        $seccio->description_es = $validated['descripcioEs'];
-        $seccio->description_en = $validated['descripcioEn'];
-        $seccio->is_visible = $request->boolean('mostraSec');
-        $seccio->save();
+        $section->name_ca = $validated['nom'];
+        $section->name_es = $validated['nomEs'];
+        $section->name_en = $validated['nomEn'];
+        $section->description_ca = $validated['descripcio'];
+        $section->description_es = $validated['descripcioEs'];
+        $section->description_en = $validated['descripcioEn'];
+        $section->is_visible = $request->boolean('mostraSec');
+        $section->save();
         Session::flash('message', __('admin.section_saved'));
 
-        return redirect()->route('seccions.index');
+        return redirect()->route('sections.index');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Section $seccio): void
+    public function destroy(Section $section): void
     {
         $this->authorizeAdmin();
     }

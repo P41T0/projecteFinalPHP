@@ -34,14 +34,14 @@ test('seeded application records use uuid version 7 ids and foreign keys', funct
         }
     }
 
-    $producte = Product::query()->with(['Seccio', 'Botiga'])->firstOrFail();
-    $comanda = Order::query()->with(['usuari', 'productes'])->firstOrFail();
+    $producte = Product::query()->with(['section', 'stores'])->firstOrFail();
+    $comanda = Order::query()->with(['user', 'products'])->firstOrFail();
 
     expect(Str::isUuid($producte->getKey(), 7))->toBeTrue()
-        ->and($producte->Seccio)->toBeInstanceOf(Section::class)
-        ->and($producte->Botiga)->not->toBeEmpty()
-        ->and($comanda->usuari)->toBeInstanceOf(User::class)
-        ->and($comanda->productes)->not->toBeEmpty();
+        ->and($producte->section)->toBeInstanceOf(Section::class)
+        ->and($producte->stores)->not->toBeEmpty()
+        ->and($comanda->user)->toBeInstanceOf(User::class)
+        ->and($comanda->products)->not->toBeEmpty();
 
     $botiga = new Store;
     $botiga->town = 'UUID test';
@@ -50,7 +50,7 @@ test('seeded application records use uuid version 7 ids and foreign keys', funct
     $botiga->email = 'uuid-test@example.com';
     $botiga->save();
 
-    $producte->Botiga()->attach($botiga->id, ['quantity' => 1]);
+    $producte->stores()->attach($botiga->id, ['quantity' => 1]);
     $estocId = DB::table('store_inventory')
         ->where('store_id', $botiga->id)
         ->value('id');
@@ -69,13 +69,14 @@ test('seeded application records use uuid version 7 ids and foreign keys', funct
     $newProducte->is_visible = false;
     $newProducte->save();
 
-    $comanda->productes()->attach($newProducte->id, ['quantity' => 1]);
+    $comanda->products()->attach($newProducte->id, ['quantity' => 1]);
     $orderLineId = DB::table('order_lines')
         ->where('order_id', $comanda->id)
         ->where('product_id', $newProducte->id)
         ->value('id');
 
-    expect(Str::isUuid($orderLineId, 7))->toBeTrue();
+    expect(Str::isUuid($orderLineId, 7))->toBeTrue()
+        ->and($newProducte->orders()->whereKey($comanda->id)->exists())->toBeTrue();
 });
 
 test('demo seeding is repeatable without replacing existing records', function () {
@@ -190,15 +191,15 @@ test('legacy identifiers are migrated without breaking relationships or changing
         $schemaMigration->up();
 
         $migrated = User::query()->where('email', $user->email)->firstOrFail();
-        $order = Order::query()->with(['usuari', 'productes'])->firstOrFail();
-        $product = Product::query()->with(['Seccio', 'Botiga'])->firstOrFail();
+        $order = Order::query()->with(['user', 'products'])->firstOrFail();
+        $product = Product::query()->with(['section', 'stores'])->firstOrFail();
         expect($migrated->getPasskeyUserHandle())->toBe($handle)
             ->and(User::query()->findOrFail($unchanged->id)->passkey_user_handle)->toBeNull()
             ->and(User::query()->where('email', $withoutPasskey->email)->firstOrFail()->passkey_user_handle)->toBeNull()
-            ->and($order->usuari->id)->toBe($migrated->id)
-            ->and($order->productes->first()->id)->toBe($product->id)
-            ->and($order->store_id)->toBe($product->Botiga->first()->id)
-            ->and($product->Seccio->name_ca)->toBe('Section')
+            ->and($order->user->id)->toBe($migrated->id)
+            ->and($order->products->first()->id)->toBe($product->id)
+            ->and($order->store_id)->toBe($product->stores->first()->id)
+            ->and($product->section->name_ca)->toBe('Section')
             ->and($migrated->passkeys()->firstOrFail()->credential_id)->toBe('credential')
             ->and(DB::table('sessions')->where('id', 'old-session')->exists())->toBeFalse();
 

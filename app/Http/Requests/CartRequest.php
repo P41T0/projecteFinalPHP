@@ -10,7 +10,7 @@ class CartRequest extends FormRequest
     // Prevent users from modifying another user's order.
     public function authorize(): bool
     {
-        $comanda = $this->route('comanda');
+        $comanda = $this->route('order');
 
         return $comanda instanceof Order && $comanda->user_id === $this->user()?->getAuthIdentifier();
     }
@@ -20,7 +20,7 @@ class CartRequest extends FormRequest
      */
     public function rules(): array
     {
-        $comanda = $this->route('comanda');
+        $comanda = $this->route('order');
 
         // A closed order is redirected to its summary, so its input is ignored.
         if (! $comanda instanceof Order || $comanda->is_open != 1) {

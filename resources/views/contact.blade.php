@@ -1,7 +1,7 @@
 <x-layouts::app>
     <div class="mx-auto my-12 max-w-4xl rounded-2xl border border-green-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
         <h1 class="mb-6 text-2xl font-semibold tracking-tight">{{ __('storefront.contact_title') }}</h1>
-        <form action="{{ route('contacte') }}" method="get">
+        <form action="{{ route('contact') }}" method="get">
             <label class="block py-2">
                 <span class="font-bold text-gray-700 dark:text-zinc-200">{{ __('storefront.contact_email') }}
                     <br>

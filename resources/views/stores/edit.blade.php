@@ -16,10 +16,10 @@
             </div>
         @endif
 
-        <form action="{{ route('botigues.update', ['botiga' => $botiga->id]) }}" method="post" class="col-lg-6">
+        <form action="{{ route('stores.update', ['store' => $botiga->id]) }}" method="post" class="col-lg-6">
             {{ csrf_field() }}
             {{ method_field('PUT') }}
-            @forelse ($botiga->productes as $prod)
+            @forelse ($botiga->products as $prod)
             <label class="block py-2">
                 <caption>{{ __('admin.stock_quantity') }} </caption>
               <span class="text-gray-700 dark:text-zinc-200">{{$prod->name_ca}}
@@ -37,7 +37,7 @@
             <x-primary-button class="ml-4 py-2">
                 &radic; {{ __('admin.save') }}
             </x-primary-button>
-            <a href="{{ route('botigues.index') }}"
+            <a href="{{ route('stores.index') }}"
                 class="inline-flex items-center px-4 py-2 bg-red-800 border border-transparent rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-red-700 active:bg-red-900 focus:outline-none focus:border-gray-900 focus:ring ring-gray-300 disabled:opacity-25 transition ease-in-out duration-150"
                 onclick="return confirm(@js(__('admin.confirm_leave')))">
                 &cross; {{ __('admin.cancel') }}

@@ -6,7 +6,7 @@
     <body class="min-h-screen bg-green-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
         <flux:sidebar sticky collapsible="mobile" class="border-e border-green-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
             <flux:sidebar.header>
-                <x-app-logo :sidebar="true" href="{{ route('inici') }}" wire:navigate />
+                <x-app-logo :sidebar="true" href="{{ route('home') }}" wire:navigate />
                 <flux:sidebar.collapse class="lg:hidden" />
             </flux:sidebar.header>
 
@@ -16,11 +16,11 @@
                         {{ __('account.dashboard') }}
                     </flux:sidebar.item>
                     @auth
-                        <flux:sidebar.item icon="envelope" :href="route('contacte')" :current="request()->routeIs('contacte')" wire:navigate>
+                        <flux:sidebar.item icon="envelope" :href="route('contact')" :current="request()->routeIs('contact')" wire:navigate>
                             {{ __('storefront.contact') }}
                         </flux:sidebar.item>
                         @if (auth()->user()->isAdmin())
-                            <flux:sidebar.item icon="wrench-screwdriver" :href="route('botigues.index')" :current="request()->routeIs('botigues.*', 'productes.*', 'seccions.*')" wire:navigate>
+                            <flux:sidebar.item icon="wrench-screwdriver" :href="route('stores.index')" :current="request()->routeIs('stores.*', 'products.*', 'sections.*')" wire:navigate>
                                 {{ __('storefront.administration') }}
                             </flux:sidebar.item>
                         @endif

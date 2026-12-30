@@ -68,7 +68,7 @@ The frontend uses Vite Plus and pnpm 12.31.0. Install dependencies with `pnpm in
 
 ### Upgrading store schema names
 
-The store schema migration renames the application tables and columns to English without replacing their data. Existing migration filenames remain unchanged; public URLs, route names, and form field names are unchanged. Update integrations, direct SQL queries, and code that refers to the renamed models or views; the [architecture guide](docs/architecture.md#data-and-relationships) lists the database name changes.
+The store schema migration renames the application tables and columns to English without replacing their data. Existing migration filenames remain unchanged. Store URLs and route names are now English; the previous Catalan URLs are removed without redirects. Update bookmarks, external links, integrations, and code that refers to the renamed routes, model relationships, models, or views. Existing form field names remain unchanged. The [architecture guide](docs/architecture.md) lists the routes and database name changes.
 
 Before deploying, back up the database and verify that it can be restored. Drain or replace queued jobs and other persisted payloads that refer to the old model class names. Stop all application instances and workers, then run migrations in maintenance mode; do not mix old and new application versions against the same database.
 

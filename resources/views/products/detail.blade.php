@@ -22,8 +22,8 @@
         </div>
 
         <p>{{ __('storefront.price') }}: {{ $producte->price }}€</p>
-        @if ($producte->is_visible && $producte->seccio->is_visible)
-            <form class="m-4" method="POST" action="{{ route('cistella.afegir', $producte->id) }}">
+        @if ($producte->is_visible && $producte->section->is_visible)
+            <form class="m-4" method="POST" action="{{ route('cart.add', $producte->id) }}">
                 @csrf
                 <button type="submit" class="cursor-pointer rounded-sm bg-green-700 p-2 text-center text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300">{{ __('storefront.add_to_cart') }}</button>
             </form>
@@ -32,7 +32,7 @@
         @endif
         <p>{{ __('storefront.available_stores') }}</p>
         <ul>
-            @forelse ($producte->botiga as $botiga)
+            @forelse ($producte->stores as $botiga)
                 @if ($botiga->pivot->quantity > 0)
                     <li>{{ $botiga->town }} --> {{ trans_choice('storefront.available_units', $botiga->pivot->quantity) }}</li>
                 @elseif($botiga->pivot->quantity <= 0)

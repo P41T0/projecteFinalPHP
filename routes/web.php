@@ -9,11 +9,11 @@ use App\Http\Controllers\StoreController;
 use Illuminate\Support\Facades\Route;
 
 // Public catalog
-Route::get('/', [HomeController::class, 'index'])->name('inici');
-Route::get('/productes/{producte}', [HomeController::class, 'showProducte'])->name('cataleg.producte');
+Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/products/{product}', [HomeController::class, 'showProduct'])->name('catalog.product');
 
-Route::get('/lang/{idioma}', [LocalizationController::class, 'index'])
-    ->where('idioma', 'ca|en|es')
+Route::get('/lang/{locale}', [LocalizationController::class, 'index'])
+    ->where('locale', 'ca|en|es')
     ->name('localization');
 
 Route::get('/dashboard', [HomeController::class, 'index'])
@@ -22,38 +22,38 @@ Route::get('/dashboard', [HomeController::class, 'index'])
 
 // GET routes only read; POST routes change the order and are CSRF protected.
 Route::middleware('auth')->group(function () {
-    Route::get('/contacte', [HomeController::class, 'contacte'])->name('contacte');
+    Route::get('/contact', [HomeController::class, 'contact'])->name('contact');
 
-    Route::get('/comprar', [OrderController::class, 'index'])->name('cistella.show');
-    Route::post('/comprar/{producte}', [OrderController::class, 'afegir'])->name('cistella.afegir');
-    Route::post('/actualiza-quantitat/{comanda}', [OrderController::class, 'canviQuantitat'])->name('cistella.update');
+    Route::get('/cart', [OrderController::class, 'index'])->name('cart.show');
+    Route::post('/cart/products/{product}', [OrderController::class, 'add'])->name('cart.add');
+    Route::post('/cart/{order}', [OrderController::class, 'updateCart'])->name('cart.update');
 
-    Route::get('/confcompra/{comanda}', [OrderController::class, 'show'])->name('comandes.show');
-    Route::post('/confcompra/{comanda}', [OrderController::class, 'confirmar'])->name('comandes.confirmar');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{order}', [OrderController::class, 'confirm'])->name('orders.confirm');
 });
 
 // Administration
 Route::middleware('admin')->prefix('dashboard')->group(function () {
-    Route::controller(StoreController::class)->name('botigues.')->group(function () {
-        Route::get('/modificaBotigues', 'index')->name('index');
-        Route::get('/botigues/{botiga}/edit', 'edit')->name('edit');
-        Route::put('/botigues/{botiga}', 'update')->name('update');
+    Route::controller(StoreController::class)->name('stores.')->group(function () {
+        Route::get('/stores', 'index')->name('index');
+        Route::get('/stores/{store}/edit', 'edit')->name('edit');
+        Route::put('/stores/{store}', 'update')->name('update');
     });
 
-    Route::controller(ProductController::class)->name('productes.')->group(function () {
-        Route::get('/modificaProductes', 'index')->name('index');
-        Route::get('/creaProd', 'create')->name('create');
-        Route::put('/storeProd', 'store')->name('store');
-        Route::get('/productes/{producte}/edit', 'edit')->name('edit');
-        Route::put('/productes/{producte}', 'update')->name('update');
+    Route::controller(ProductController::class)->name('products.')->group(function () {
+        Route::get('/products', 'index')->name('index');
+        Route::get('/products/create', 'create')->name('create');
+        Route::put('/products', 'store')->name('store');
+        Route::get('/products/{product}/edit', 'edit')->name('edit');
+        Route::put('/products/{product}', 'update')->name('update');
     });
 
-    Route::controller(SectionController::class)->name('seccions.')->group(function () {
-        Route::get('/modificaSeccions', 'index')->name('index');
-        Route::get('/creaSeccio', 'create')->name('create');
-        Route::put('/storeSeccio', 'store')->name('store');
-        Route::get('/seccions/{seccio}/edit', 'edit')->name('edit');
-        Route::put('/seccions/{seccio}', 'update')->name('update');
+    Route::controller(SectionController::class)->name('sections.')->group(function () {
+        Route::get('/sections', 'index')->name('index');
+        Route::get('/sections/create', 'create')->name('create');
+        Route::put('/sections', 'store')->name('store');
+        Route::get('/sections/{section}/edit', 'edit')->name('edit');
+        Route::put('/sections/{section}', 'update')->name('update');
     });
 });
 

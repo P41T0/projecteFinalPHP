@@ -10,7 +10,7 @@ The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry
 
 ## Catalog and administration
 
-The home page (`inici`) loads sections and eagerly loads visible products for visible sections; the view filters hidden items. Product detail is public and displays inventory by store. Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
+The home page (`home`) loads sections and eagerly loads visible products for visible sections; the view filters hidden items. Product detail is public and displays inventory by store at `GET /products/{product}` (`catalog.product`). Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
 
 Administration routes in `routes/web.php` use the `admin` middleware. `EnsureUserIsAdmin` calls `User::isAdmin()` and returns 404 for both guests and non-administrators. Administrators can create and edit products and sections and edit inventory quantities for existing stores. Empty controller methods do not imply that store creation or deletion is implemented.
 
@@ -24,17 +24,17 @@ Purchase routes require authentication. Requests that change an order use CSRF-p
 
 | Route name | Method and URL | Action |
 | --- | --- | --- |
-| `cistella.show` | `GET /comprar` | Shows the open order, or an empty cart. Does not create an order. |
-| `cistella.afegir` | `POST /comprar/{producte}` | Adds a product and redirects to the cart. |
-| `cistella.update` | `POST /actualiza-quantitat/{comanda}` | Updates quantities and the pickup store. |
-| `comandes.show` | `GET /confcompra/{comanda}` | Shows a closed order; an open order redirects to the cart. |
-| `comandes.confirmar` | `POST /confcompra/{comanda}` | Confirms the order. |
+| `cart.show` | `GET /cart` | Shows the open order, or an empty cart. Does not create an order. |
+| `cart.add` | `POST /cart/products/{product}` | Adds a product and redirects to the cart. |
+| `cart.update` | `POST /cart/{order}` | Updates quantities and the pickup store. |
+| `orders.show` | `GET /orders/{order}` | Shows a closed order; an open order redirects to the cart. |
+| `orders.confirm` | `POST /orders/{order}` | Confirms the order. |
 
-Other store route names are `inici`, `cataleg.producte`, `contacte`, `localization`, `dashboard`, and `botigues.*`, `productes.*`, and `seccions.*` for administration (`index`, `create`, `store`, `edit`, and `update` where implemented).
+Other route names are `home`, `catalog.product`, `contact`, `localization`, `dashboard`, and `stores.*`, `products.*`, and `sections.*` for administration (`index`, `create`, `store`, `edit`, and `update` where implemented). Contact is at `GET /contact`. Administration uses `/dashboard/stores`, `/dashboard/products`, and `/dashboard/sections`, with `/create` and `/{id}/edit` for applicable forms. Creation remains `PUT`, as do updates. The previous Catalan URLs are removed without redirects; update bookmarks and integrations before deployment.
 
-`OrderController::afegir` returns 404 for a product that is hidden or belongs to a hidden section. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Products that are hidden after being added stay in the order.
+`OrderController::add` returns 404 for a product that is hidden or belongs to a hidden section. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Products that are hidden after being added stay in the order.
 
-The cart form submits quantities and a store to `cistella.update`. The request class and controller check order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
+The cart form submits quantities and a store to `cart.update`. The request class and controller check order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
 
 Both confirmation routes check ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. The total uses the product's current price and pivot quantity, not a historical line price. The current flow does not implement payment or reserve or deduct stock on confirmation.
 
@@ -53,7 +53,7 @@ Both confirmation routes check ownership. Confirming closes an open order with p
 
 Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `products(section_id, is_visible)` and `orders(user_id, is_open)`. Laravel's internal tables do not necessarily use the same key format.
 
-The schema rename migration preserves existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. URLs, route names and existing form field names remain unchanged. Read the [README](../README.md#upgrading-store-schema-names) before deploying or rolling back the rename.
+The schema rename migration preserves existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. Existing form field names remain unchanged. Read the [README](../README.md#upgrading-store-schema-names) before deploying or rolling back the rename.
 
 | Previous table | Current table |
 | --- | --- |
@@ -88,7 +88,7 @@ Password sign-in reports the same localized username-or-password error for an un
 
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
 
-`/lang/{idioma}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
+`/lang/{locale}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
 
 Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `name_ca`, `name_es`, `name_en`, and corresponding description fields instead of interface translation files.
 

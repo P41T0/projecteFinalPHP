@@ -26,7 +26,7 @@
                             <p class="text-center m-2">{{ $seccio->description_en }}</p>
                         @endif
                         <div class="flex flex-wrap text-center max-w-64 justify-center">
-                            @foreach ($seccio->productes as $producte)
+                            @foreach ($seccio->products as $producte)
                                 @if ($producte->is_visible)
                                     <div class="m-2 max-w-72 rounded-md border border-green-300 bg-green-100 p-2 dark:border-zinc-700 dark:bg-zinc-800">
                                         @if (App::getLocale() == 'ca')
@@ -41,7 +41,7 @@
                                         <p>{{ $producte->price }}€</p>
                                         <p class="m-2">
                                         <a class="m-4 rounded-sm bg-green-300 p-2 text-center hover:bg-green-400 dark:bg-green-900 dark:text-green-100 dark:hover:bg-green-800"
-                                            href="{{ route('cataleg.producte', $producte->id) }}">{{ __('storefront.buy') }}</a></p>
+                                            href="{{ route('catalog.product', $producte->id) }}">{{ __('storefront.buy') }}</a></p>
                                     </div>
                                 @endif
                             @endforeach

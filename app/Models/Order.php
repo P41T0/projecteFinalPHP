@@ -27,7 +27,7 @@ class Order extends Model
     /**
      * @return BelongsTo<User, $this>
      */
-    public function usuari(): BelongsTo
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
@@ -35,7 +35,7 @@ class Order extends Model
     /**
      * @return BelongsToMany<Product, $this, OrderLine>
      */
-    public function productes(): BelongsToMany
+    public function products(): BelongsToMany
     {
         // The order_lines pivot stores the quantity of each product in the order.
         return $this->belongsToMany(Product::class, 'order_lines')

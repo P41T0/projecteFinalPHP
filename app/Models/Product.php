@@ -42,7 +42,7 @@ class Product extends Model
     /**
      * @return BelongsTo<Section, $this>
      */
-    public function Seccio(): BelongsTo
+    public function section(): BelongsTo
     {
         return $this->belongsTo(Section::class, 'section_id');
     }
@@ -50,7 +50,7 @@ class Product extends Model
     /**
      * @return BelongsToMany<Store, $this, StoreInventory>
      */
-    public function Botiga(): BelongsToMany
+    public function stores(): BelongsToMany
     {
         // Expose per-store stock through the store_inventory pivot.
         return $this->belongsToMany(Store::class, 'store_inventory')
@@ -61,7 +61,7 @@ class Product extends Model
     /**
      * @return BelongsToMany<Order, $this, OrderLine>
      */
-    public function Comanda(): BelongsToMany
+    public function orders(): BelongsToMany
     {
         return $this->belongsToMany(Order::class, 'order_lines')
             ->using(OrderLine::class)

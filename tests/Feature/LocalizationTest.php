@@ -27,15 +27,15 @@ test('selected locale is retained for authentication and settings pages', functi
 test('language switcher is available in navigation and account settings', function () {
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('inici'))
+    $this->get(route('home'))
         ->assertOk()
         ->assertSee('Language · EN')
         ->assertSee('Català')
         ->assertSee('English')
         ->assertSee('Español')
-        ->assertSee(route('localization', ['idioma' => 'ca']))
-        ->assertSee(route('localization', ['idioma' => 'en']))
-        ->assertSee(route('localization', ['idioma' => 'es']));
+        ->assertSee(route('localization', ['locale' => 'ca']))
+        ->assertSee(route('localization', ['locale' => 'en']))
+        ->assertSee(route('localization', ['locale' => 'es']));
 
     $this->get(route('profile.edit'))
         ->assertOk()
@@ -49,7 +49,7 @@ test('language switcher changes and retains the selected locale', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(route('profile.edit'));
-    $this->get(route('localization', ['idioma' => 'es']))
+    $this->get(route('localization', ['locale' => 'es']))
         ->assertRedirect(route('profile.edit', absolute: false));
 
     $this->get(route('profile.edit'))
@@ -94,7 +94,7 @@ test('the retained welcome template supports every locale without framework bran
     $this->view('welcome')
         ->assertSee($heading)
         ->assertSee($suggestion)
-        ->assertSee(route('inici'))
+        ->assertSee(route('home'))
         ->assertDontSee('Laravel')
         ->assertDontSee('laravel.com')
         ->assertDontSee('Laracasts');

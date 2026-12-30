@@ -93,7 +93,7 @@ class User extends Authenticatable implements PasskeyUser
     /**
      * @return HasMany<Order, $this>
      */
-    public function comandes(): HasMany
+    public function orders(): HasMany
     {
         return $this->hasMany(Order::class, 'user_id');
     }

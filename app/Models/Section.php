@@ -30,7 +30,7 @@ class Section extends Model
     /**
      * @return HasMany<Product, $this>
      */
-    public function productes(): HasMany
+    public function products(): HasMany
     {
         return $this->hasMany(Product::class);
     }

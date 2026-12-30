@@ -13,18 +13,18 @@ class HomeController extends Controller
         $seccions = Section::all();
         // Eager-load visible products to avoid a query for each visible section.
         $seccions->where('is_visible', true)->load([
-            'productes' => fn ($query) => $query->where('is_visible', true),
+            'products' => fn ($query) => $query->where('is_visible', true),
         ]);
 
         return view('home', compact('seccions'));
     }
 
-    public function showProducte(Product $producte): View
+    public function showProduct(Product $product): View
     {
-        return view('products.detail', compact('producte'));
+        return view('products.detail', ['producte' => $product]);
     }
 
-    public function contacte(): View
+    public function contact(): View
     {
         return view('contact');
     }

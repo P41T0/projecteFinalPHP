@@ -126,10 +126,10 @@ Visibility filters the storefront catalog; direct access to a product detail is 
 ### Cart and orders
 
 1. Purchase routes require authentication.
-2. `OrderController::afegir` rejects hidden products, then reuses the first open order or creates a new one.
+2. `OrderController::add` rejects hidden products, then reuses the first open order or creates a new one.
 3. Lines are stored in `order_lines` with a quantity.
-4. `CartRequest` and `canviQuantitat` validate ownership, open state, pickup store, and quantities from 0 to 10.
-5. `confirmar` prevents changes to another user's order and closes an open order with lines.
+4. `CartRequest` and `updateCart` validate ownership, open state, pickup store, and quantities from 0 to 10.
+5. `confirm` prevents changes to another user's order and closes an open order with lines.
 
 Totals use current product prices and pivot quantities. The current flow does not reserve or deduct inventory and does not process payments.
 

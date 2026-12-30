@@ -10,7 +10,7 @@
                 <th>{{ __('cart.unit_price') }}</th>
             </tr>
 
-            @forelse ($comanda->productes as $prod)
+            @forelse ($comanda->products as $prod)
                 <tr>
                     @if (App::getLocale() == 'ca')
                         <td>{{ $prod->name_ca }}</td>
@@ -52,7 +52,7 @@
         <div class="w-full inline-flex justify-center text-center mt-2"></div>
         <p class="text-center">
             <a
-                class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('inici') }}">{{ __('cart.return_home') }}</a>
+                class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('home') }}">{{ __('cart.return_home') }}</a>
         </p>
     </div>
 </x-layouts::app>

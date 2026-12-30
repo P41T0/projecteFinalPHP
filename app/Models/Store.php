@@ -26,7 +26,7 @@ class Store extends Model
     /**
      * @return BelongsToMany<Product, $this, StoreInventory>
      */
-    public function productes(): BelongsToMany
+    public function products(): BelongsToMany
     {
         // The store_inventory pivot stores the available quantity for each product.
         return $this->belongsToMany(Product::class, 'store_inventory')
