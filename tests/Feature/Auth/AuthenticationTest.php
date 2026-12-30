@@ -7,7 +7,7 @@ test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
     $response->assertOk()
-        ->assertSee('Botiga electrònica')
+        ->assertSee('Electronics store')
         ->assertSee('window.matchMedia')
         ->assertDontSee('class="dark"');
 });
