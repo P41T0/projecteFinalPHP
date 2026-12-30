@@ -52,3 +52,11 @@ test('language switcher changes and retains the selected locale', function () {
         ->assertSee('Idioma · ES')
         ->assertSee('Actualiza tu nombre y dirección de correo electrónico');
 });
+
+test('passkey prompts translate their placeholders in every supported locale', function (string $locale, string $expected) {
+    expect(__('account.confirm_remove_passkey', ['name' => 'Phone'], $locale))->toContain($expected);
+})->with([
+    ['ca', 'clau d\'accés «Phone»'],
+    ['es', 'clave de acceso «Phone»'],
+    ['en', 'passkey "Phone"'],
+]);

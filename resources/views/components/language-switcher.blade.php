@@ -1,6 +1,6 @@
 <flux:dropdown position="bottom" align="end">
     <flux:button variant="ghost" size="sm">
-        {{ __('Language') }} · {{ strtoupper(app()->getLocale()) }}
+        {{ __('account.language') }} · {{ strtoupper(app()->getLocale()) }}
     </flux:button>
 
     <flux:menu>

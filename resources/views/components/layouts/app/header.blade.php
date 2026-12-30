@@ -13,7 +13,7 @@
 
             <flux:navbar class="-mb-px max-lg:hidden">
                 <flux:navbar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                    {{ __('Dashboard') }}
+                    {{ __('account.dashboard') }}
                 </flux:navbar.item>
                 @auth
                     <flux:navbar.item icon="envelope" :href="route('contacte')" :current="request()->routeIs('contacte')" wire:navigate>
@@ -62,7 +62,7 @@
                     <flux:menu.separator />
 
                     <flux:menu.radio.group>
-                        <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>{{ __('Settings') }}</flux:menu.item>
+                        <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>{{ __('account.settings') }}</flux:menu.item>
                     </flux:menu.radio.group>
 
                     <flux:menu.separator />
@@ -70,7 +70,7 @@
                     <form method="POST" action="{{ route('logout') }}" class="w-full">
                         @csrf
                         <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full" data-test="logout-button">
-                            {{ __('Log Out') }}
+                            {{ __('account.log_out') }}
                         </flux:menu.item>
                     </form>
                 </flux:menu>
@@ -78,7 +78,7 @@
             @else
             <flux:navbar>
                 <flux:navbar.item :href="route('login')" :current="request()->routeIs('login')" wire:navigate>
-                    {{ __('Log In') }}
+                    {{ __('account.log_in') }}
                 </flux:navbar.item>
 </flux:navbar>
             @endif
@@ -93,9 +93,9 @@
             </a>
 
             <flux:navlist variant="outline">
-                <flux:navlist.group :heading="__('Platform')">
+                <flux:navlist.group :heading="__('account.platform')">
                     <flux:navlist.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
+                        {{ __('account.dashboard') }}
                     </flux:navlist.item>
                     @auth
                         <flux:navlist.item icon="envelope" :href="route('contacte')" :current="request()->routeIs('contacte')" wire:navigate>

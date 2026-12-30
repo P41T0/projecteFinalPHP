@@ -11,9 +11,9 @@
             </flux:sidebar.header>
 
             <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid">
+                <flux:sidebar.group :heading="__('account.platform')" class="grid">
                     <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
+                        {{ __('account.dashboard') }}
                     </flux:sidebar.item>
                     @auth
                         <flux:sidebar.item icon="envelope" :href="route('contacte')" :current="request()->routeIs('contacte')" wire:navigate>
@@ -77,7 +77,7 @@
 
                     <flux:menu.radio.group>
                         <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
-                            {{ __('Settings') }}
+                            {{ __('account.settings') }}
                         </flux:menu.item>
                     </flux:menu.radio.group>
 
@@ -92,14 +92,14 @@
                             class="w-full cursor-pointer"
                             data-test="logout-button"
                         >
-                            {{ __('Log Out') }}
+                            {{ __('account.log_out') }}
                         </flux:menu.item>
                     </form>
                 </flux:menu>
             </flux:dropdown>
             @else
             <flux:button icon="home" :href="route('login')" :current="request()->routeIs('login')" wire:navigate>
-                        {{ __('Dashboard') }}
+                        {{ __('account.dashboard') }}
                     </flux:button>
             @endif
         </flux:header>
