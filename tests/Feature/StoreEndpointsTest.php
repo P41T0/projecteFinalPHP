@@ -135,16 +135,16 @@ test('cart counts, order messages and validation follow the selected locale', fu
 
     $this->actingAs($user)->withSession(['idioma' => $locale]);
 
-    $this->followingRedirects()->post(route('comprar', $product))->assertOk()->assertSee($single);
-    $this->followingRedirects()->post(route('comprar', $second))->assertOk()->assertSee($plural);
+    $this->followingRedirects()->post(route('cistella.afegir', $product))->assertOk()->assertSee($single);
+    $this->followingRedirects()->post(route('cistella.afegir', $second))->assertOk()->assertSee($plural);
 
     $order = $user->comandes()->where('oberta', true)->firstOrFail();
-    $this->postJson(route('actualiza.quantitat', $order), [
+    $this->postJson(route('cistella.update', $order), [
         'botiga' => $store->id,
         'productes' => [$other->id => 1],
     ])->assertUnprocessable()->assertJsonPath('errors.productes.0', $error);
 
-    $this->followingRedirects()->post(route('confirma.compres.store', $order))
+    $this->followingRedirects()->post(route('comandes.confirmar', $order))
         ->assertOk()
         ->assertSee($confirmed)
         ->assertSee('200')
@@ -162,12 +162,12 @@ test('storefront stock and contact text follow the selected locale', function (s
     $store->productes()->attach($product->id, ['quantitat' => 1]);
 
     $this->withSession(['idioma' => $locale])
-        ->get(route('detall.producte', $product))
+        ->get(route('cataleg.producte', $product))
         ->assertOk()
         ->assertSee($one);
 
     $store->productes()->updateExistingPivot($product->id, ['quantitat' => 3]);
-    $this->get(route('detall.producte', $product))->assertOk()->assertSee($many);
+    $this->get(route('cataleg.producte', $product))->assertOk()->assertSee($many);
 
     $this->actingAs(User::factory()->create())
         ->get(route('contacte'))
@@ -190,7 +190,7 @@ test('public pages render populated sections, products, and stock', function () 
         ->assertSee($section->nom_en)
         ->assertSee($product->nom_en);
 
-    $this->get(route('detall.producte', $product))
+    $this->get(route('cataleg.producte', $product))
         ->assertOk()
         ->assertSee($product->nom_en)
         ->assertSee($store->poblacio)
@@ -248,11 +248,11 @@ test('the cart looks up an open order without loading closed orders', function (
 
     DB::enableQueryLog();
     DB::flushQueryLog();
-    $response = $this->actingAs($user)->post(route('comprar', $product));
+    $response = $this->actingAs($user)->post(route('cistella.afegir', $product));
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    $response->assertRedirect(route('comprarNP'));
+    $response->assertRedirect(route('cistella.show'));
     $this->assertDatabaseHas('linia_comanda', ['comanda_id' => $order->id, 'producte_id' => $product->id]);
     $orderQueries = collect($queries)->filter(
         fn (array $query) => preg_match('/\bfrom\s+[`"]?comanda[`"]?/i', $query['query'])
@@ -287,17 +287,17 @@ test('admin pages render populated models and are restricted to administrators',
     $store = endpointStore();
     $store->productes()->attach($product->id, ['quantitat' => 3]);
     $adminRoutes = [
-        route('botigues.select'),
+        route('botigues.index'),
         route('botigues.edit', $store),
-        route('productes.select'),
+        route('productes.index'),
         route('productes.create'),
         route('productes.edit', $product),
-        route('seccions.select'),
+        route('seccions.index'),
         route('seccions.create'),
         route('seccions.edit', $section),
     ];
 
-    foreach ([...$adminRoutes, route('modifElems')] as $url) {
+    foreach ($adminRoutes as $url) {
         $this->get($url)
             ->assertNotFound()
             ->assertSee('404')
@@ -305,7 +305,7 @@ test('admin pages render populated models and are restricted to administrators',
     }
     $this->actingAs(User::factory()->create());
 
-    foreach ([...$adminRoutes, route('modifElems')] as $url) {
+    foreach ($adminRoutes as $url) {
         $this->get($url)
             ->assertNotFound()
             ->assertSee('404')
@@ -398,7 +398,7 @@ test('section endpoints accept valid values and reject invalid values', function
     $this->actingAs($admin);
 
     $this->put(route('seccions.store'), endpointSectionPayload())
-        ->assertRedirect(route('seccions.select'));
+        ->assertRedirect(route('seccions.index'));
 
     $section = Seccio::query()->where('nom', 'Accessoris')->firstOrFail();
     $this->assertDatabaseHas('seccio', ['id' => $section->id, 'nom_en' => 'Accessories']);
@@ -410,7 +410,7 @@ test('section endpoints accept valid values and reject invalid values', function
     $this->assertDatabaseCount('seccio', 1);
 
     $this->put(route('seccions.update', $section), endpointSectionPayload(['nom' => 'Actualitzada']))
-        ->assertRedirect(route('seccions.select'));
+        ->assertRedirect(route('seccions.index'));
     $this->assertDatabaseHas('seccio', ['id' => $section->id, 'nom' => 'Actualitzada']);
 });
 
@@ -420,7 +420,7 @@ test('product endpoints validate prices, images, and section ids before writing'
     $this->actingAs($admin);
 
     $this->put(route('productes.store'), endpointProductPayload($section->id))
-        ->assertRedirect(route('productes.select'));
+        ->assertRedirect(route('productes.index'));
 
     $product = Producte::query()->where('nom', 'Carregador')->firstOrFail();
     $this->assertDatabaseHas('producte', [
@@ -443,7 +443,7 @@ test('product endpoints validate prices, images, and section ids before writing'
 
     $this->put(route('productes.update', $product), endpointProductPayload($section->id, [
         'nom' => 'Actualitzat',
-    ]))->assertRedirect(route('productes.select'));
+    ]))->assertRedirect(route('productes.index'));
     $this->assertDatabaseHas('producte', ['id' => $product->id, 'nom' => 'Actualitzat']);
 });
 
@@ -493,7 +493,7 @@ test('product images use unique generated names and content-derived extensions',
 
     $upload = new UploadedFile($temporary->getRealPath(), 'photo.php.jpg', 'image/jpeg', null, true);
     $this->put(route('productes.store'), endpointProductPayload($section->id, ['imatge' => $upload]))
-        ->assertRedirect(route('productes.select'));
+        ->assertRedirect(route('productes.index'));
     $product = Producte::query()->where('nom', 'Carregador')->firstOrFail();
     $firstPath = $product->foto;
     Storage::disk('public')->assertExists($firstPath);
@@ -502,7 +502,7 @@ test('product images use unique generated names and content-derived extensions',
 
     $upload = new UploadedFile($temporary->getRealPath(), 'photo.php.jpg', 'image/jpeg', null, true);
     $this->put(route('productes.update', $product), endpointProductPayload($section->id, ['imatge' => $upload]))
-        ->assertRedirect(route('productes.select'));
+        ->assertRedirect(route('productes.index'));
     $secondPath = $product->fresh()->foto;
     Storage::disk('public')->assertExists($secondPath);
     expect($secondPath)->toMatch('/^[a-zA-Z0-9]{40}\.png$/')
@@ -519,7 +519,7 @@ test('product uploads accept supported image formats and the maximum image dimen
         foreach ([[4096, 1], [1, 4096]] as [$width, $height]) {
             $upload = UploadedFile::fake()->image("image.{$extension}", $width, $height);
             $this->put(route('productes.update', $product), endpointProductPayload($section->id, ['imatge' => $upload]))
-                ->assertRedirect(route('productes.select'))
+                ->assertRedirect(route('productes.index'))
                 ->assertSessionHasNoErrors();
             Storage::disk('public')->assertExists($product->fresh()->foto);
         }
@@ -538,7 +538,7 @@ test('product uploads accept supported image formats and the maximum image dimen
             .$chunk('IEND', '')
     );
     $this->put(route('productes.update', $product), endpointProductPayload($section->id, ['imatge' => $maximum]))
-        ->assertRedirect(route('productes.select'))
+        ->assertRedirect(route('productes.index'))
         ->assertSessionHasNoErrors();
     Storage::disk('public')->assertExists($product->fresh()->foto);
 });
@@ -554,7 +554,7 @@ test('inventory endpoint only accepts nonnegative quantities for products in tha
 
     $this->put(route('botigues.update', $store), [
         'productes' => [$product->id => 8],
-    ])->assertRedirect(route('botigues.select'));
+    ])->assertRedirect(route('botigues.index'));
     $this->assertDatabaseHas('estoc_botiga', [
         'botiga_id' => $store->id,
         'producte_id' => $product->id,
@@ -624,11 +624,11 @@ test('cart writes require authentication and reject invalid input without changi
     $order->botiga_id = $store->id;
     $order->save();
     $order->productes()->attach($product->id, ['quantitat' => 3]);
-    $url = route('actualiza.quantitat', $order);
+    $url = route('cistella.update', $order);
     $valid = ['productes' => [$product->id => 5], 'botiga' => $store->id];
 
     $this->postJson($url, $valid)->assertUnauthorized();
-    $this->get(route('confirma.compres', $order))->assertRedirect(route('login'));
+    $this->get(route('comandes.show', $order))->assertRedirect(route('login'));
     $this->actingAs($owner);
 
     foreach ([null, 'invalid', []] as $products) {
@@ -650,7 +650,7 @@ test('cart writes require authentication and reject invalid input without changi
 
     $this->actingAs(User::factory()->create())
         ->postJson($url, $valid)->assertForbidden();
-    $this->get(route('confirma.compres', $order))->assertForbidden();
+    $this->get(route('comandes.show', $order))->assertForbidden();
 
     $this->assertDatabaseHas('comanda', ['id' => $order->id, 'botiga_id' => $store->id, 'oberta' => true]);
     $this->assertDatabaseHas('linia_comanda', ['comanda_id' => $order->id, 'producte_id' => $product->id, 'quantitat' => 3]);
@@ -669,10 +669,10 @@ test('cart quantities accept the maximum and a closed order cannot be modified',
     $order->productes()->attach($product->id, ['quantitat' => 1]);
     $this->actingAs($owner);
 
-    $this->postJson(route('actualiza.quantitat', $order), [
+    $this->postJson(route('cistella.update', $order), [
         'productes' => [$product->id => '10'],
         'botiga' => $store->id,
-    ])->assertRedirect(route('comprarNP'));
+    ])->assertRedirect(route('cistella.show'));
     $this->assertDatabaseHas('linia_comanda', [
         'comanda_id' => $order->id,
         'producte_id' => $product->id,
@@ -681,10 +681,12 @@ test('cart quantities accept the maximum and a closed order cannot be modified',
 
     $order->oberta = false;
     $order->save();
-    $this->postJson(route('actualiza.quantitat', $order), [
+    $this->postJson(route('cistella.update', $order), [
         'productes' => [$product->id => 0],
         'botiga' => $store->id,
-    ])->assertRedirect(route('confirma.compres', $order->id));
+    ])->assertRedirect(route('comandes.show', $order->id));
+    $this->postJson(route('cistella.update', $order), [])
+        ->assertRedirect(route('comandes.show', $order->id));
     $this->assertDatabaseHas('linia_comanda', [
         'comanda_id' => $order->id,
         'producte_id' => $product->id,
@@ -698,15 +700,15 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     $store = endpointStore();
     $owner = User::factory()->create();
 
-    $this->get(route('comprar', $product))->assertMethodNotAllowed();
-    $this->post(route('comprar', $product))
+    $this->get(route('cistella.afegir', $product))->assertMethodNotAllowed();
+    $this->post(route('cistella.afegir', $product))
         ->assertRedirect(route('login'));
-    $this->post(route('confirma.compres.store', (string) Str::uuid7()))
+    $this->post(route('comandes.confirmar', (string) Str::uuid7()))
         ->assertRedirect(route('login'));
 
     $this->actingAs($owner)
         ->followingRedirects()
-        ->post(route('comprar', $product))
+        ->post(route('cistella.afegir', $product))
         ->assertOk()
         ->assertSee($product->nom_en);
 
@@ -717,10 +719,10 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
         'quantitat' => 1,
     ]);
 
-    $this->postJson(route('actualiza.quantitat', $order), [
+    $this->postJson(route('cistella.update', $order), [
         'productes' => [$product->id => 4],
         'botiga' => $store->id,
-    ])->assertRedirect(route('comprarNP'));
+    ])->assertRedirect(route('cistella.show'));
     $this->assertDatabaseHas('linia_comanda', [
         'comanda_id' => $order->id,
         'producte_id' => $product->id,
@@ -730,13 +732,13 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     $otherProduct = endpointProduct($section, ['nom' => 'Accessori addicional']);
     $order->productes()->attach($otherProduct->id, ['quantitat' => 2]);
 
-    $this->postJson(route('actualiza.quantitat', $order), [
+    $this->postJson(route('cistella.update', $order), [
         'productes' => [
             $product->id => '0',
             $otherProduct->id => 2,
         ],
         'botiga' => $store->id,
-    ])->assertRedirect(route('comprarNP'));
+    ])->assertRedirect(route('cistella.show'));
     $this->assertDatabaseMissing('linia_comanda', [
         'comanda_id' => $order->id,
         'producte_id' => $product->id,
@@ -747,7 +749,7 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
         'quantitat' => 2,
     ]);
 
-    $this->postJson(route('actualiza.quantitat', $order), [
+    $this->postJson(route('cistella.update', $order), [
         'productes' => [$product->id => 11],
         'botiga' => $store->id,
     ])->assertUnprocessable()
@@ -760,27 +762,27 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     $otherOrder->save();
     $otherOrder->productes()->attach($product->id, ['quantitat' => 1]);
 
-    $this->postJson(route('actualiza.quantitat', $otherOrder), [
+    $this->postJson(route('cistella.update', $otherOrder), [
         'productes' => [$product->id => 2],
         'botiga' => $store->id,
     ])->assertForbidden();
 
-    $this->get(route('confirma.compres', $otherOrder))->assertForbidden();
-    $this->post(route('confirma.compres.store', $otherOrder))->assertForbidden();
+    $this->get(route('comandes.show', $otherOrder))->assertForbidden();
+    $this->post(route('comandes.confirmar', $otherOrder))->assertForbidden();
     $this->assertDatabaseHas('comanda', ['id' => $otherOrder->id, 'oberta' => true]);
 
     // Following a link must never confirm an order.
-    $this->get(route('confirma.compres', $order))->assertRedirect(route('comprarNP'));
+    $this->get(route('comandes.show', $order))->assertRedirect(route('cistella.show'));
     $this->assertDatabaseHas('comanda', ['id' => $order->id, 'oberta' => true]);
 
-    $this->post(route('confirma.compres.store', $order))->assertRedirect(route('confirma.compres', $order));
+    $this->post(route('comandes.confirmar', $order))->assertRedirect(route('comandes.show', $order));
     $this->assertDatabaseHas('comanda', ['id' => $order->id, 'oberta' => false]);
-    $this->get(route('confirma.compres', $order))->assertOk();
+    $this->get(route('comandes.show', $order))->assertOk();
 });
 
 test('viewing the cart does not create an order', function () {
     $this->actingAs(User::factory()->create())
-        ->get(route('comprarNP'))
+        ->get(route('cistella.show'))
         ->assertOk()
         ->assertSee(__('cart.empty'));
 
@@ -792,7 +794,7 @@ test('hidden products cannot be added to the cart', function (bool $productVisib
     endpointStore();
 
     $this->actingAs(User::factory()->create())
-        ->post(route('comprar', $product))
+        ->post(route('cistella.afegir', $product))
         ->assertNotFound();
 
     $this->assertDatabaseCount('comanda', 0);
@@ -811,6 +813,14 @@ test('locale switching only returns to pages on the same host', function () {
     $this->from(route('contacte'))->get('/lang/ca')->assertRedirect(route('contacte'));
     $this->from('https://attacker.example/phishing')->get('/lang/ca')->assertRedirect(route('inici'));
 });
+
+test('catalog validation messages follow the selected locale', function (string $locale) {
+    $this->actingAs(endpointAdmin())->withSession(['idioma' => $locale]);
+
+    $this->putJson(route('seccions.store'), endpointSectionPayload(['nom' => '']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.nom.0', __('validation.required', ['attribute' => 'nom'], $locale));
+})->with(['ca', 'es', 'en']);
 
 test('transport security is only announced over https', function () {
     $this->get('http://localhost/')->assertHeaderMissing('Strict-Transport-Security');

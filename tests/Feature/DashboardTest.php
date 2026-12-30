@@ -7,7 +7,7 @@ test('guests are redirected to the login page', function () {
     foreach ([
         route('dashboard'),
         route('contacte'),
-        route('comprarNP'),
+        route('cistella.show'),
         route('profile.edit'),
         route('user-password.edit'),
         route('appearance.edit'),
@@ -64,7 +64,7 @@ test('administrators see links to contact and administration', function () {
     $this->get(route('dashboard'))
         ->assertOk()
         ->assertSee(route('contacte'))
-        ->assertSee(route('botigues.select'))
+        ->assertSee(route('botigues.index'))
         ->assertSee(__('storefront.contact'))
         ->assertSee(__('storefront.administration'))
         ->assertDontSee('Laravel Starter Kit')

@@ -20,7 +20,7 @@
                             {{ __('storefront.contact') }}
                         </flux:sidebar.item>
                         @if (auth()->user()->isAdmin())
-                            <flux:sidebar.item icon="wrench-screwdriver" :href="route('botigues.select')" :current="request()->routeIs('botigues.*', 'productes.*', 'seccions.*', 'modifElems')" wire:navigate>
+                            <flux:sidebar.item icon="wrench-screwdriver" :href="route('botigues.index')" :current="request()->routeIs('botigues.*', 'productes.*', 'seccions.*')" wire:navigate>
                                 {{ __('storefront.administration') }}
                             </flux:sidebar.item>
                         @endif

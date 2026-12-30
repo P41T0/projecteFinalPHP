@@ -1,8 +1,8 @@
 <x-layouts::app>
     <div class="justify-center border-b border-green-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
     <ul class="flex flex-wrap p-2 text-top-center justify-center">
-        <li class="ml-5 mr-5 rounded-md p-1 hover:bg-green-100 dark:hover:bg-zinc-800"><a href="{{route('productes.select')}}">{{ __('admin.manage_products') }}</a></li>
-        <li class="ml-5 mr-5 rounded-md p-1 hover:bg-green-100 dark:hover:bg-zinc-800"><a href="{{route('botigues.select')}}">{{ __('admin.manage_stores') }}</a></li>
+        <li class="ml-5 mr-5 rounded-md p-1 hover:bg-green-100 dark:hover:bg-zinc-800"><a href="{{route('productes.index')}}">{{ __('admin.manage_products') }}</a></li>
+        <li class="ml-5 mr-5 rounded-md p-1 hover:bg-green-100 dark:hover:bg-zinc-800"><a href="{{route('botigues.index')}}">{{ __('admin.manage_stores') }}</a></li>
     </ul>
 </div>
     <h1 class="text-center text-xl font-bold">{{ __('admin.manage_sections') }}</h1>

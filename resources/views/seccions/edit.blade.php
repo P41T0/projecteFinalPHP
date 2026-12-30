@@ -54,7 +54,7 @@
         <x-primary-button class="ml-4 py-2">
             &radic; {{ __('admin.save') }}
         </x-primary-button>
-        <a href="{{ route('seccions.select') }}"
+        <a href="{{ route('seccions.index') }}"
             class="inline-flex items-center px-4 py-2 bg-red-800 border border-transparent rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-red-700 active:bg-red-900 focus:outline-none focus:border-gray-900 focus:ring ring-gray-300 disabled:opacity-25 transition ease-in-out duration-150"
             onclick="return confirm(@js(__('admin.confirm_leave')))">
             &cross; {{ __('admin.cancel') }}

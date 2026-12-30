@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\InventariRequest;
 use App\Models\Botiga;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -51,15 +52,12 @@ class BotigaController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Botiga $botiga): RedirectResponse
+    public function update(InventariRequest $request, Botiga $botiga): RedirectResponse
     {
         $this->authorizeAdmin();
 
         /** @var array{productes: array<array-key, int|string>} $validated */
-        $validated = $request->validate([
-            'productes' => ['required', 'array', 'min:1'],
-            'productes.*' => ['required', 'integer', 'min:0', 'max:1000000'],
-        ]);
+        $validated = $request->validated();
         $productes = $validated['productes'];
 
         $producteIds = array_keys($productes);
@@ -79,7 +77,7 @@ class BotigaController extends Controller
             $botiga->productes()->updateExistingPivot($producteId, ['quantitat' => (int) $quantitat]);
         }
 
-        return redirect()->route('botigues.select');
+        return redirect()->route('botigues.index');
     }
 
     /**

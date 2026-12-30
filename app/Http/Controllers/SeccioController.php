@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SeccioRequest;
 use App\Models\Seccio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
 
 class SeccioController extends Controller
@@ -33,25 +33,12 @@ class SeccioController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(SeccioRequest $request): RedirectResponse
     {
         $this->authorizeAdmin();
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
-        $validated = $request->validate(
-            [
-                'nom' => 'required|string|max:100',
-                'nomEs' => 'required|string|max:100',
-                'nomEn' => 'required|string|max:100',
-                'descripcio' => 'required|string|max:255',
-                'descripcioEs' => 'required|string|max:255',
-                'descripcioEn' => 'required|string|max:255',
-            ],
-            [
-                'required' => 'El camp :attribute és obligatori',
-                'size' => 'El camp :attribute no pot superar :max caràcters',
-            ]
-        );
+        $validated = $request->validated();
         $seccio = new Seccio;
         $seccio->nom = $validated['nom'];
         $seccio->nom_es = $validated['nomEs'];
@@ -64,7 +51,7 @@ class SeccioController extends Controller
         $seccio->save();
         Session::flash('message', __('admin.section_saved'));
 
-        return redirect()->route('seccions.select');
+        return redirect()->route('seccions.index');
     }
 
     /**
@@ -88,25 +75,12 @@ class SeccioController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Seccio $seccio): RedirectResponse
+    public function update(SeccioRequest $request, Seccio $seccio): RedirectResponse
     {
         $this->authorizeAdmin();
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
-        $validated = $request->validate(
-            [
-                'nom' => 'required|string|max:100',
-                'nomEs' => 'required|string|max:100',
-                'nomEn' => 'required|string|max:100',
-                'descripcio' => 'required|string|max:255',
-                'descripcioEs' => 'required|string|max:255',
-                'descripcioEn' => 'required|string|max:255',
-            ],
-            [
-                'required' => 'El camp :attribute és obligatori',
-                'size' => 'El camp :attribute no pot superar :max caràcters',
-            ]
-        );
+        $validated = $request->validated();
 
         $seccio->nom = $validated['nom'];
         $seccio->nom_es = $validated['nomEs'];
@@ -118,7 +92,7 @@ class SeccioController extends Controller
         $seccio->save();
         Session::flash('message', __('admin.section_saved'));
 
-        return redirect()->route('seccions.select');
+        return redirect()->route('seccions.index');
     }
 
     /**

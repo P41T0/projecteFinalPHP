@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CistellaRequest;
 use App\Models\Botiga;
 use App\Models\Comanda;
 use App\Models\Producte;
@@ -41,7 +42,7 @@ class ComandaController extends Controller
             $comanda->productes()->attach($producte->id, ['quantitat' => $novaQuantitat]);
         }
 
-        return redirect()->route('comprarNP');
+        return redirect()->route('cistella.show');
     }
 
     public function confirmar(Comanda $comanda): RedirectResponse
@@ -51,32 +52,28 @@ class ComandaController extends Controller
 
         // A closed order is already confirmed and must not be changed again.
         if ($comanda->oberta != 1) {
-            return redirect()->route('confirma.compres', $comanda->id);
+            return redirect()->route('comandes.show', $comanda->id);
         }
 
         if ($comanda->productes->isEmpty()) {
-            return redirect()->route('comprarNP');
+            return redirect()->route('cistella.show');
         }
 
         // Closing the order represents the confirmation of the purchase.
         $comanda->oberta = false;
         $comanda->save();
 
-        return redirect()->route('confirma.compres', $comanda->id)->with('confirmed', true);
+        return redirect()->route('comandes.show', $comanda->id)->with('confirmed', true);
     }
 
-    public function canviQuantitat(Request $request, Comanda $comanda): RedirectResponse
+    public function canviQuantitat(CistellaRequest $request, Comanda $comanda): RedirectResponse
     {
         // Prevent users from modifying another user's order.
         abort_unless($comanda->usuari_id === Auth::id(), 403);
 
         if ($comanda->oberta == 1) {
             /** @var array{productes: array<array-key, int|string>, botiga: string} $validated */
-            $validated = $request->validate([
-                'productes' => ['required', 'array', 'min:1'],
-                'productes.*' => ['required', 'integer', 'min:0', 'max:10'],
-                'botiga' => ['required', 'uuid', 'exists:botiga,id'],
-            ]);
+            $validated = $request->validated();
             $productes = $validated['productes'];
 
             $producteIds = array_keys($productes);
@@ -109,9 +106,9 @@ class ComandaController extends Controller
                 return redirect()->route('inici');
             }
 
-            return redirect()->route('comprarNP');
+            return redirect()->route('cistella.show');
         } else {
-            return redirect()->route('confirma.compres', $comanda->id);
+            return redirect()->route('comandes.show', $comanda->id);
         }
     }
 
@@ -153,7 +150,7 @@ class ComandaController extends Controller
         abort_unless($comanda->usuari_id === Auth::id(), 403);
 
         if ($comanda->oberta == 1) {
-            return redirect()->route('comprarNP');
+            return redirect()->route('cistella.show');
         }
 
         $preuTotal = 0;

@@ -21,7 +21,7 @@
 
         <p>{{ __('storefront.price') }}: {{ $producte->preu_unitari }}€</p>
         @if ($producte->mostra_prod && $producte->seccio->mostra_sec)
-            <form class="m-4" method="POST" action="{{ route('comprar', $producte->id) }}">
+            <form class="m-4" method="POST" action="{{ route('cistella.afegir', $producte->id) }}">
                 @csrf
                 <button type="submit" class="cursor-pointer rounded-sm bg-green-700 p-2 text-center text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300">{{ __('storefront.add_to_cart') }}</button>
             </form>

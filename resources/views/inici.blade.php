@@ -41,7 +41,7 @@
                                         <p>{{ $producte->preu_unitari }}€</p>
                                         <p class="m-2">
                                         <a class="m-4 rounded-sm bg-green-300 p-2 text-center hover:bg-green-400 dark:bg-green-900 dark:text-green-100 dark:hover:bg-green-800"
-                                            href="{{ route('detall.producte', $producte->id) }}">{{ __('storefront.buy') }}</a></p>
+                                            href="{{ route('cataleg.producte', $producte->id) }}">{{ __('storefront.buy') }}</a></p>
                                     </div>
                                 @endif
                             @endforeach

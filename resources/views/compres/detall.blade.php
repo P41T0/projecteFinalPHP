@@ -14,7 +14,7 @@
     </caption>
     <caption>{{ trans_choice('cart.product_count', $numProductes) }}</caption>
     <p>{{ __('cart.total') }} {{ $preuTotal }}€</p>
-    <form class="text-center justify-center content-center" action="{{ route('actualiza.quantitat', [$comanda->id]) }}"
+    <form class="text-center justify-center content-center" action="{{ route('cistella.update', [$comanda->id]) }}"
         method="POST">
         @csrf
 
@@ -72,7 +72,7 @@
             <a
                 class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('inici') }}">{{ __('cart.continue_shopping') }}</a>
         </p>
-        <form class="m-2" method="POST" action="{{ route('confirma.compres.store', $comanda->id) }}"
+        <form class="m-2" method="POST" action="{{ route('comandes.confirmar', $comanda->id) }}"
             onsubmit="return confirm(@js(__('cart.confirm_prompt')))">
             @csrf
             <button type="submit" class="cursor-pointer rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300">{{ __('cart.confirm_order') }}</button>
