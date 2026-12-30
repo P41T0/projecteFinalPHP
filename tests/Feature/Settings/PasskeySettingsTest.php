@@ -40,7 +40,7 @@ test('passkey security settings require authentication and password confirmation
 
 test('passkey security page title follows the selected locale', function () {
     $this->actingAs(User::factory()->create())
-        ->withSession(['auth.password_confirmed_at' => time(), 'idioma' => 'es'])
+        ->withSession(['auth.password_confirmed_at' => time(), 'locale' => 'es'])
         ->get(route('security.edit'))
         ->assertOk()
         ->assertSee('<title>Configuración de seguridad</title>', false);

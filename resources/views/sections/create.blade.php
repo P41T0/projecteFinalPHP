@@ -20,27 +20,27 @@
         {{ method_field('PUT') }}
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }}:
-                <input class=" w-full rounded-lg" type="text" name="nom" placeholder="{{ __('admin.enter_section_name') }}">
+                <input class=" w-full rounded-lg" type="text" name="name_ca" placeholder="{{ __('admin.enter_section_name') }}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }} ({{ __('admin.spanish') }}):
-                <input class=" w-full rounded-lg" type="text" name="nomEs" placeholder="{{ __('admin.enter_section_name') }}">
+                <input class=" w-full rounded-lg" type="text" name="name_es" placeholder="{{ __('admin.enter_section_name') }}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }} ({{ __('admin.english') }}):
-                <input class=" w-full rounded-lg" type="text" name="nomEn" placeholder="{{ __('admin.enter_section_name') }}">
+                <input class=" w-full rounded-lg" type="text" name="name_en" placeholder="{{ __('admin.enter_section_name') }}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }}:
-                <input class=" w-full rounded-lg" type="text" name="descripcio" placeholder="{{ __('admin.enter_section_description') }}">
+                <input class=" w-full rounded-lg" type="text" name="description_ca" placeholder="{{ __('admin.enter_section_description') }}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }} ({{ __('admin.spanish') }}):
-                <input class=" w-full rounded-lg" type="text" name="descripcioEs" placeholder="{{ __('admin.enter_section_description') }}">
+                <input class=" w-full rounded-lg" type="text" name="description_es" placeholder="{{ __('admin.enter_section_description') }}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }} ({{ __('admin.english') }}):
-                <input class=" w-full rounded-lg" type="text" name="descripcioEn" placeholder="{{ __('admin.enter_section_description') }}">
+                <input class=" w-full rounded-lg" type="text" name="description_en" placeholder="{{ __('admin.enter_section_description') }}">
         </label>
         <br /><br />
         <x-primary-button class="ml-4 py-2">

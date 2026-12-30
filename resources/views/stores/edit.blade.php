@@ -1,6 +1,6 @@
 <x-layouts::app>
     <div class="mx-auto my-12 max-w-4xl rounded-2xl border border-green-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 class="text-3xl text-center font-extrabold">{{ __('admin.store_products', ['store' => $botiga->town]) }}</h2>
+        <h2 class="text-3xl text-center font-extrabold">{{ __('admin.store_products', ['store' => $store->town]) }}</h2>
 
 
         @if (Session::has('message'))
@@ -16,14 +16,14 @@
             </div>
         @endif
 
-        <form action="{{ route('stores.update', ['store' => $botiga->id]) }}" method="post" class="col-lg-6">
+        <form action="{{ route('stores.update', ['store' => $store->id]) }}" method="post" class="col-lg-6">
             {{ csrf_field() }}
             {{ method_field('PUT') }}
-            @forelse ($botiga->products as $prod)
+            @forelse ($store->products as $product)
             <label class="block py-2">
                 <caption>{{ __('admin.stock_quantity') }} </caption>
-              <span class="text-gray-700 dark:text-zinc-200">{{$prod->name_ca}}
-                    <input class="rounded-lg" type="number" name="productes[{{$prod->id}}]" min="0" value="{{$prod->pivot->quantity}}" id="">
+              <span class="text-gray-700 dark:text-zinc-200">{{$product->name_ca}}
+                    <input class="rounded-lg" type="number" name="products[{{$product->id}}]" min="0" value="{{$product->pivot->quantity}}" id="">
               </span>
             </label>
             @empty

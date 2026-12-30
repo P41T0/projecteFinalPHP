@@ -2,7 +2,7 @@
     {{-- This view calculates the cart summary and lets the user edit pivot quantities and the pickup store. --}}
     <div class="m-5 rounded-2xl border border-green-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <h3 class="text-center font-bold text-xl">{{ __('cart.title') }}</h3>
-        @if ($numProductes <= 0)
+        @if ($productCount <= 0)
             <p> {{ __('cart.empty') }} <a
                     class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300"
                     href="{{ Route('home') }}">{{ __('cart.return_home') }}</a></p>
@@ -12,9 +12,9 @@
         {{ __('cart.quantity_help') }}
 
     </caption>
-    <caption>{{ trans_choice('cart.product_count', $numProductes) }}</caption>
-    <p>{{ __('cart.total') }} {{ $preuTotal }}€</p>
-    <form class="text-center justify-center content-center" action="{{ route('cart.update', [$comanda->id]) }}"
+    <caption>{{ trans_choice('cart.product_count', $productCount) }}</caption>
+    <p>{{ __('cart.total') }} {{ $totalPrice }}€</p>
+    <form class="text-center justify-center content-center" action="{{ route('cart.update', [$order->id]) }}"
         method="POST">
         @csrf
 
@@ -27,27 +27,27 @@
                     <th>{{ __('cart.unit_price') }}</th>
                 </tr>
 
-                @forelse ($comanda->products as $prod)
+                @forelse ($order->products as $product)
                     <tr>
                         @if (App::getLocale() == 'ca')
-                            <td>{{ $prod->name_ca }}</td>
+                            <td>{{ $product->name_ca }}</td>
                         @elseif(App::getLocale() == 'es')
-                            <td>{{ $prod->name_es }}</td>
+                            <td>{{ $product->name_es }}</td>
                         @elseif(App::getLocale() == 'en')
-                            <td>{{ $prod->name_en }}</td>
+                            <td>{{ $product->name_en }}</td>
                         @endif
 
                         <td class="text-right">
                             {{-- Zero removes the line; the input is limited to one through ten units. --}}
                             <input class="rounded-lg m-2 border-none text-right" type="number"
-                                name="productes[{{ $prod->id }}]"
-                                value="{{ old('productes.' . $prod->id, $prod->pivot->quantity) }}" min="0"
+                                name="products[{{ $product->id }}]"
+                                value="{{ old('products.' . $product->id, $product->pivot->quantity) }}" min="0"
                                 max="10" required>
-                            @error('productes.' . $prod->id)
+                            @error('products.' . $product->id)
                                 <span class="text-red-500">{{ $message }}</span>
                             @enderror
                         </td>
-                        <td class="text-right">{{ $prod->price }}€</td>
+                        <td class="text-right">{{ $product->price }}€</td>
                     </tr>
                 @empty
                     <p>{{ __('cart.no_products') }}</p>
@@ -56,10 +56,10 @@
         </div>
         <div class="inline-block w-full py-2">
             <p>{{ __('cart.select_store') }}</p>
-            <select class=" rounded-lg" name="botiga" id="" class="px-4 py-3 rounded-full">
-                @foreach ($botigues as $botiga)
-                    <option value="{{ $botiga->id }}" {{ $botiga->id == $comanda->store_id ? 'selected' : '' }}>
-                        {{ $botiga->town }}
+            <select class=" rounded-lg" name="store_id" id="" class="px-4 py-3 rounded-full">
+                @foreach ($stores as $store)
+                    <option value="{{ $store->id }}" {{ $store->id == $order->store_id ? 'selected' : '' }}>
+                        {{ $store->town }}
                     </option>
                 @endforeach
             </select>
@@ -72,7 +72,7 @@
             <a
                 class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('home') }}">{{ __('cart.continue_shopping') }}</a>
         </p>
-        <form class="m-2" method="POST" action="{{ route('orders.confirm', $comanda->id) }}"
+        <form class="m-2" method="POST" action="{{ route('orders.confirm', $order->id) }}"
             onsubmit="return confirm(@js(__('cart.confirm_prompt')))">
             @csrf
             <button type="submit" class="cursor-pointer rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300">{{ __('cart.confirm_order') }}</button>

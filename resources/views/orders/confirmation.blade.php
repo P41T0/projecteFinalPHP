@@ -10,17 +10,17 @@
                 <th>{{ __('cart.unit_price') }}</th>
             </tr>
 
-            @forelse ($comanda->products as $prod)
+            @forelse ($order->products as $product)
                 <tr>
                     @if (App::getLocale() == 'ca')
-                        <td>{{ $prod->name_ca }}</td>
+                        <td>{{ $product->name_ca }}</td>
                     @elseif(App::getLocale() == 'es')
-                        <td>{{ $prod->name_es }}</td>
+                        <td>{{ $product->name_es }}</td>
                     @elseif(App::getLocale() == 'en')
-                        <td>{{ $prod->name_en }}</td>
+                        <td>{{ $product->name_en }}</td>
                     @endif
-                    <td class="text-right">{{ $prod->pivot->quantity }}</td>
-                    <td class="text-right">{{ $prod->price }}€</td>
+                    <td class="text-right">{{ $product->pivot->quantity }}</td>
+                    <td class="text-right">{{ $product->price }}€</td>
                 </tr>
             @empty
                 <p>{{ __('cart.no_products') }}</p>
@@ -28,9 +28,9 @@
         </table>
         </div>
 
-        @switch($missatge)
+        @switch($messageState)
             @case(0)
-                <p>{{ __('cart.already_closed', ['total' => $preuTotal, 'store' => $botiga]) }}</p>
+                <p>{{ __('cart.already_closed', ['total' => $totalPrice, 'store' => $store]) }}</p>
             @break
 
             @case(1)
@@ -38,7 +38,7 @@
             @break
 
             @case(2)
-                <p>{{ __('cart.closed', ['total' => $preuTotal, 'store' => $botiga]) }}</p>
+                <p>{{ __('cart.closed', ['total' => $totalPrice, 'store' => $store]) }}</p>
             @break
 
             @case(3)

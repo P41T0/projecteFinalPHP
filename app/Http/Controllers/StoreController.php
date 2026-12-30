@@ -18,7 +18,7 @@ class StoreController extends Controller
     {
         $store = Store::All();
 
-        return view('stores.select', ['botigues' => $store]);
+        return view('stores.select', ['stores' => $store]);
     }
 
     /**
@@ -46,7 +46,7 @@ class StoreController extends Controller
         return View(
             'stores.edit',
 
-            ['botiga' => $store]);
+            ['store' => $store]);
     }
 
     /**
@@ -56,25 +56,25 @@ class StoreController extends Controller
     {
         $this->authorizeAdmin();
 
-        /** @var array{productes: array<array-key, int|string>} $validated */
+        /** @var array{products: array<array-key, int|string>} $validated */
         $validated = $request->validated();
-        $productes = $validated['productes'];
+        $products = $validated['products'];
 
-        $producteIds = array_keys($productes);
+        $productIds = array_keys($products);
         $attachedIds = $store->products()
-            ->whereIn('products.id', $producteIds)
+            ->whereIn('products.id', $productIds)
             ->pluck('products.id')
             ->all();
 
         // Inventory can only be changed for products already associated with this store.
-        if (count($attachedIds) !== count($productes)) {
+        if (count($attachedIds) !== count($products)) {
             throw ValidationException::withMessages([
-                'productes' => __('admin.invalid_store_products'),
+                'products' => __('admin.invalid_store_products'),
             ]);
         }
 
-        foreach ($productes as $producteId => $quantitat) {
-            $store->products()->updateExistingPivot($producteId, ['quantity' => (int) $quantitat]);
+        foreach ($products as $productId => $quantity) {
+            $store->products()->updateExistingPivot($productId, ['quantity' => (int) $quantity]);
         }
 
         return redirect()->route('stores.index');

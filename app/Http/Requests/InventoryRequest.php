@@ -10,8 +10,8 @@ class InventoryRequest extends AdminRequest
     public function rules(): array
     {
         return [
-            'productes' => ['required', 'array', 'min:1'],
-            'productes.*' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'products' => ['required', 'array', 'min:1'],
+            'products.*' => ['required', 'integer', 'min:0', 'max:1000000'],
         ];
     }
 }

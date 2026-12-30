@@ -32,14 +32,14 @@ class OrderController extends Controller
             $order->store_id = Store::query()->orderBy('town')->firstOrFail()->id;
             $order->save();
         }
-        $liniaComanda = $order->products()->where('product_id', $product->id)->first();
+        $orderLine = $order->products()->where('product_id', $product->id)->first();
 
         // Adding an already-listed product leaves its existing quantity unchanged.
-        $novaQuantitat = 1;
+        $newQuantity = 1;
 
-        if (! $liniaComanda) {
+        if (! $orderLine) {
             // A new product starts in the order with quantity one.
-            $order->products()->attach($product->id, ['quantity' => $novaQuantitat]);
+            $order->products()->attach($product->id, ['quantity' => $newQuantity]);
         }
 
         return redirect()->route('cart.show');
@@ -72,34 +72,34 @@ class OrderController extends Controller
         abort_unless($order->user_id === Auth::id(), 403);
 
         if ($order->is_open == 1) {
-            /** @var array{productes: array<array-key, int|string>, botiga: string} $validated */
+            /** @var array{products: array<array-key, int|string>, store_id: string} $validated */
             $validated = $request->validated();
-            $productes = $validated['productes'];
+            $products = $validated['products'];
 
-            $producteIds = array_keys($productes);
+            $productIds = array_keys($products);
             $attachedIds = $order->products()
-                ->whereIn('products.id', $producteIds)
+                ->whereIn('products.id', $productIds)
                 ->pluck('products.id')
                 ->all();
 
             // Reject submitted products that are not actually lines of this order.
-            if (count($attachedIds) !== count($productes)) {
+            if (count($attachedIds) !== count($products)) {
                 throw ValidationException::withMessages([
-                    'productes' => __('cart.invalid_products'),
+                    'products' => __('cart.invalid_products'),
                 ]);
             }
 
-            foreach ($productes as $producteId => $quantitat) {
-                $quantitat = (int) $quantitat;
-                if ($quantitat === 0) {
+            foreach ($products as $productId => $quantity) {
+                $quantity = (int) $quantity;
+                if ($quantity === 0) {
                     // Quantity zero removes the product from the pivot table.
-                    $order->products()->detach($producteId);
+                    $order->products()->detach($productId);
                 } else {
                     // Update only the quantity stored in order_lines.
-                    $order->products()->updateExistingPivot($producteId, ['quantity' => $quantitat]);
+                    $order->products()->updateExistingPivot($productId, ['quantity' => $quantity]);
                 }
             }
-            $order->store_id = $validated['botiga'];
+            $order->store_id = $validated['store_id'];
             $order->save();
 
             if ($order->products->isEmpty()) {
@@ -122,14 +122,14 @@ class OrderController extends Controller
 
         $order = $user->orders()->where('is_open', true)->first();
         // Count distinct product lines; quantities contribute only to the price total.
-        $preuTotal = 0;
-        $numProds = 0;
-        foreach ($order->products ?? [] as $prods) {
-            $preuTotal += $prods->price * $prods->pivot->quantity;
-            $numProds++;
+        $totalPrice = 0;
+        $productCount = 0;
+        foreach ($order->products ?? [] as $product) {
+            $totalPrice += $product->price * $product->pivot->quantity;
+            $productCount++;
         }
 
-        return view('orders.cart', ['numProductes' => $numProds, 'comanda' => $order, 'preuTotal' => $preuTotal, 'botigues' => Store::all()]);
+        return view('orders.cart', ['productCount' => $productCount, 'order' => $order, 'totalPrice' => $totalPrice, 'stores' => Store::all()]);
     }
 
     /**
@@ -153,15 +153,15 @@ class OrderController extends Controller
             return redirect()->route('cart.show');
         }
 
-        $preuTotal = 0;
-        foreach ($order->products as $prods) {
-            $preuTotal += $prods->price * $prods->pivot->quantity;
+        $totalPrice = 0;
+        foreach ($order->products as $product) {
+            $totalPrice += $product->price * $product->pivot->quantity;
         }
         // State 2 announces a fresh confirmation; state 0 is a later visit.
-        $missatge = session('confirmed') ? 2 : 0;
-        $botiga = Store::findOrFail($order->store_id)->town;
+        $messageState = session('confirmed') ? 2 : 0;
+        $store = Store::findOrFail($order->store_id)->town;
 
-        return view('orders.confirmation', ['comanda' => $order, 'missatge' => $missatge, 'preuTotal' => $preuTotal, 'botiga' => $botiga]);
+        return view('orders.confirmation', ['order' => $order, 'messageState' => $messageState, 'totalPrice' => $totalPrice, 'store' => $store]);
     }
 
     /**

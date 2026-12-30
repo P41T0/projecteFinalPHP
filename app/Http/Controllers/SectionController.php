@@ -17,7 +17,7 @@ class SectionController extends Controller
     {
         $section = Section::all();
 
-        return view('sections.select', ['seccions' => $section]);
+        return view('sections.select', ['sections' => $section]);
     }
 
     /**
@@ -37,15 +37,15 @@ class SectionController extends Controller
     {
         $this->authorizeAdmin();
 
-        /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
+        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string} $validated */
         $validated = $request->validated();
         $section = new Section;
-        $section->name_ca = $validated['nom'];
-        $section->name_es = $validated['nomEs'];
-        $section->name_en = $validated['nomEn'];
-        $section->description_ca = $validated['descripcio'];
-        $section->description_es = $validated['descripcioEs'];
-        $section->description_en = $validated['descripcioEn'];
+        $section->name_ca = $validated['name_ca'];
+        $section->name_es = $validated['name_es'];
+        $section->name_en = $validated['name_en'];
+        $section->description_ca = $validated['description_ca'];
+        $section->description_es = $validated['description_es'];
+        $section->description_en = $validated['description_en'];
         // New sections remain hidden until an administrator publishes them.
         $section->is_visible = false;
         $section->save();
@@ -68,7 +68,7 @@ class SectionController extends Controller
 
         return View(
             'sections.edit',
-            ['seccio' => $section]
+            ['section' => $section]
         );
     }
 
@@ -79,16 +79,16 @@ class SectionController extends Controller
     {
         $this->authorizeAdmin();
 
-        /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
+        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string} $validated */
         $validated = $request->validated();
 
-        $section->name_ca = $validated['nom'];
-        $section->name_es = $validated['nomEs'];
-        $section->name_en = $validated['nomEn'];
-        $section->description_ca = $validated['descripcio'];
-        $section->description_es = $validated['descripcioEs'];
-        $section->description_en = $validated['descripcioEn'];
-        $section->is_visible = $request->boolean('mostraSec');
+        $section->name_ca = $validated['name_ca'];
+        $section->name_es = $validated['name_es'];
+        $section->name_en = $validated['name_en'];
+        $section->description_ca = $validated['description_ca'];
+        $section->description_es = $validated['description_es'];
+        $section->description_en = $validated['description_en'];
+        $section->is_visible = $request->boolean('is_visible');
         $section->save();
         Session::flash('message', __('admin.section_saved'));
 

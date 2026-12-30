@@ -6,11 +6,11 @@
     </ul>
 </div>
     <h1 class="text-center text-xl font-bold">{{ __('admin.manage_sections') }}</h1>
-@foreach ($seccions as $seccio)
+@foreach ($sections as $section)
     <div class="m-2 rounded-xl border border-green-200 bg-white p-3 hover:bg-green-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800">
-        <a href="{{route('sections.edit', $seccio->id)}}">
-        <p>{{$seccio->name_ca}} {{ $seccio->is_visible ? __('admin.visible') : __('admin.hidden') }}</p>
-        <p>{{$seccio->description_ca}}</p>
+        <a href="{{route('sections.edit', $section->id)}}">
+        <p>{{$section->name_ca}} {{ $section->is_visible ? __('admin.visible') : __('admin.hidden') }}</p>
+        <p>{{$section->description_ca}}</p>
         </a>
     </div>
 @endforeach

@@ -14,7 +14,17 @@ class SetLocale
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $locale = $request->session()->get('idioma', config('app.locale'));
+        $session = $request->session();
+
+        // Migrate the previous session key without overriding a newer preference.
+        if ($session->has('idioma')) {
+            if (! $session->has('locale')) {
+                $session->put('locale', $session->get('idioma'));
+            }
+            $session->forget('idioma');
+        }
+
+        $locale = $session->get('locale', config('app.locale'));
 
         // Reject unsupported session locales and use the application's current locale.
         if (! is_string($locale) || ! in_array($locale, ['ca', 'en', 'es'], true)) {

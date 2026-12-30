@@ -10,9 +10,9 @@ class CartRequest extends FormRequest
     // Prevent users from modifying another user's order.
     public function authorize(): bool
     {
-        $comanda = $this->route('order');
+        $order = $this->route('order');
 
-        return $comanda instanceof Order && $comanda->user_id === $this->user()?->getAuthIdentifier();
+        return $order instanceof Order && $order->user_id === $this->user()?->getAuthIdentifier();
     }
 
     /**
@@ -20,17 +20,17 @@ class CartRequest extends FormRequest
      */
     public function rules(): array
     {
-        $comanda = $this->route('order');
+        $order = $this->route('order');
 
         // A closed order is redirected to its summary, so its input is ignored.
-        if (! $comanda instanceof Order || $comanda->is_open != 1) {
+        if (! $order instanceof Order || $order->is_open != 1) {
             return [];
         }
 
         return [
-            'productes' => ['required', 'array', 'min:1'],
-            'productes.*' => ['required', 'integer', 'min:0', 'max:10'],
-            'botiga' => ['required', 'uuid', 'exists:stores,id'],
+            'products' => ['required', 'array', 'min:1'],
+            'products.*' => ['required', 'integer', 'min:0', 'max:10'],
+            'store_id' => ['required', 'uuid', 'exists:stores,id'],
         ];
     }
 }

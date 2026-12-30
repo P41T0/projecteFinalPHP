@@ -21,52 +21,52 @@
             {{ method_field('PUT') }}
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_name') }}:
-                    <input class="w-full rounded-lg " type="text" name="nom"
+                    <input class="w-full rounded-lg " type="text" name="name_ca"
                         placeholder="{{ __('admin.enter_product_name') }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_name') }} ({{ __('admin.spanish') }}):
-                    <input class=" w-full rounded-lg" type="text" name="nomEs"
+                    <input class=" w-full rounded-lg" type="text" name="name_es"
                         placeholder="{{ __('admin.enter_product_name') }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_name') }} ({{ __('admin.english') }}):
-                    <input class=" w-full rounded-lg" type="text" name="nomEn"
+                    <input class=" w-full rounded-lg" type="text" name="name_en"
                         placeholder="{{ __('admin.enter_product_name') }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_description') }}:
-                    <input class=" w-full rounded-lg" type="text" name="descripcio"
+                    <input class=" w-full rounded-lg" type="text" name="description_ca"
                         placeholder="{{ __('admin.enter_product_description') }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_description') }} ({{ __('admin.spanish') }}):
-                    <input class=" w-full rounded-lg" type="text" name="descripcioEs"
+                    <input class=" w-full rounded-lg" type="text" name="description_es"
                         placeholder="{{ __('admin.enter_product_description') }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_description') }} ({{ __('admin.english') }}):
-                    <input class=" w-full rounded-lg" type="text" name="descripcioEn"
+                    <input class=" w-full rounded-lg" type="text" name="description_en"
                         placeholder="{{ __('admin.enter_product_description') }}">
             </label>
             
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.image') }}
 
-                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="imatge" id="">
+                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="image" id="">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.price') }}
-                    <input class="rounded-lg" type="number" name="preu" step="0.01" min="0" id="">
+                    <input class="rounded-lg" type="number" name="price" step="0.01" min="0" id="">
 
             </label>
 
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section') }}:
-                    <select class="px-4 py-3 w-full rounded-full" name="seccio">
-                        @foreach ($seccions as $seccio)
-                            <option value="{{ $seccio->id }}">
-                                {{ $seccio->name_ca }}</option>
+                    <select class="px-4 py-3 w-full rounded-full" name="section_id">
+                        @foreach ($sections as $section)
+                            <option value="{{ $section->id }}">
+                                {{ $section->name_ca }}</option>
                         @endforeach
                     </select>
 

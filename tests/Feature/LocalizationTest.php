@@ -58,6 +58,22 @@ test('language switcher changes and retains the selected locale', function () {
         ->assertSee('Actualiza tu nombre y dirección de correo electrónico');
 });
 
+test('legacy locale sessions migrate without overriding a newer preference', function () {
+    $this->withSession(['idioma' => 'ca'])
+        ->get(route('home'))
+        ->assertOk()
+        ->assertSessionHas('locale', 'ca')
+        ->assertSessionMissing('idioma')
+        ->assertSee('Idioma · CA');
+
+    $this->withSession(['idioma' => 'ca', 'locale' => 'es'])
+        ->get(route('home'))
+        ->assertOk()
+        ->assertSessionHas('locale', 'es')
+        ->assertSessionMissing('idioma')
+        ->assertSee('Idioma · ES');
+});
+
 test('passkey prompts translate their placeholders in every supported locale', function (string $locale, string $expected) {
     expect(__('account.confirm_remove_passkey', ['name' => 'Phone'], $locale))->toContain($expected);
 })->with([

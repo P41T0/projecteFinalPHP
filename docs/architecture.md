@@ -53,7 +53,7 @@ Both confirmation routes check ownership. Confirming closes an open order with p
 
 Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `products(section_id, is_visible)` and `orders(user_id, is_open)`. Laravel's internal tables do not necessarily use the same key format.
 
-The schema rename migration preserves existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. Existing form field names remain unchanged. Read the [README](../README.md#upgrading-store-schema-names) before deploying or rolling back the rename.
+The schema rename migration preserves existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. Store forms use English field names: `name_ca`, `name_es`, `name_en`, `description_ca`, `description_es`, `description_en`, `image`, `price`, `section_id`, `is_visible`, `products`, and `store_id` as applicable. Old form field names are not accepted; update external clients. Read the [README](../README.md#upgrading-store-schema-names) before deploying or rolling back the rename.
 
 | Previous table | Current table |
 | --- | --- |
@@ -88,7 +88,7 @@ Password sign-in reports the same localized username-or-password error for an un
 
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
 
-`/lang/{locale}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
+`/lang/{locale}` accepts `ca`, `en`, and `es`, stores `locale` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` migrates the former `idioma` session key without overriding a newer `locale` value and applies the selected or configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
 
 Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `name_ca`, `name_es`, `name_en`, and corresponding description fields instead of interface translation files.
 

@@ -12,7 +12,7 @@ class LocalizationController extends Controller
         // Apply the locale to the current request.
         App::setlocale($locale);
         // Persist the locale so subsequent requests use it too.
-        session()->put('idioma', $locale);
+        session()->put('locale', $locale);
 
         // The previous URL comes from the Referer header, so never follow it to another host.
         $previous = url()->previous();

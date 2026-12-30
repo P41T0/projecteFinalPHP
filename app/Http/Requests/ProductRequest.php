@@ -14,15 +14,15 @@ class ProductRequest extends AdminRequest
     public function rules(): array
     {
         return [
-            'nom' => 'required|string|max:100',
-            'nomEs' => 'required|string|max:100',
-            'nomEn' => 'required|string|max:100',
-            'descripcio' => 'required|string|max:255',
-            'descripcioEs' => 'required|string|max:255',
-            'descripcioEn' => 'required|string|max:255',
-            'imatge' => $this->imageRules(),
-            'preu' => 'required|numeric|gte:0|lte:1000000',
-            'seccio' => 'required|uuid|exists:sections,id',
+            'name_ca' => 'required|string|max:100',
+            'name_es' => 'required|string|max:100',
+            'name_en' => 'required|string|max:100',
+            'description_ca' => 'required|string|max:255',
+            'description_es' => 'required|string|max:255',
+            'description_en' => 'required|string|max:255',
+            'image' => $this->imageRules(),
+            'price' => 'required|numeric|gte:0|lte:1000000',
+            'section_id' => 'required|uuid|exists:sections,id',
         ];
     }
 
