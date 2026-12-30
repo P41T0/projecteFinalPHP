@@ -15,11 +15,11 @@
                 </flux:navbar.item>
                 @auth
                     <flux:navbar.item icon="envelope" :href="route('contacte')" :current="request()->routeIs('contacte')" wire:navigate>
-                        {{ __('Contacte') }}
+                        {{ __('storefront.contact') }}
                     </flux:navbar.item>
                     @if (auth()->user()->isAdmin())
                         <flux:navbar.item icon="wrench-screwdriver" :href="route('botigues.select')" :current="request()->routeIs('botigues.*', 'productes.*', 'seccions.*', 'modifElems')" wire:navigate>
-                            {{ __('Administració') }}
+                            {{ __('storefront.administration') }}
                         </flux:navbar.item>
                     @endif
                 @endauth
@@ -46,11 +46,11 @@
                     </flux:sidebar.item>
                     @auth
                         <flux:sidebar.item icon="envelope" :href="route('contacte')" :current="request()->routeIs('contacte')" wire:navigate>
-                            {{ __('Contacte') }}
+                            {{ __('storefront.contact') }}
                         </flux:sidebar.item>
                         @if (auth()->user()->isAdmin())
                             <flux:sidebar.item icon="wrench-screwdriver" :href="route('botigues.select')" :current="request()->routeIs('botigues.*', 'productes.*', 'seccions.*', 'modifElems')" wire:navigate>
-                                {{ __('Administració') }}
+                                {{ __('storefront.administration') }}
                             </flux:sidebar.item>
                         @endif
                     @endauth

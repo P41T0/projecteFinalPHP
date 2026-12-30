@@ -2,6 +2,9 @@
 
 return [
     'home' => 'Inici',
+    'brand' => 'Botiga electrònica',
+    'contact' => 'Contacte',
+    'administration' => 'Administració',
     'buy' => 'Comprar',
     'no_sections' => 'No hi ha seccions',
     'price' => 'Preu',

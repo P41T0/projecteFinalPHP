@@ -2,6 +2,9 @@
 
 return [
     'home' => 'Home',
+    'brand' => 'Electronics store',
+    'contact' => 'Contact',
+    'administration' => 'Administration',
     'buy' => 'Buy',
     'no_sections' => 'There are no sections',
     'price' => 'Price',

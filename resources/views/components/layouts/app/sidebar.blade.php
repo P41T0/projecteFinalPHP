@@ -16,11 +16,11 @@
                     <flux:navlist.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>{{ __('account.dashboard') }}</flux:navlist.item>
                     @auth
                         <flux:navlist.item icon="envelope" :href="route('contacte')" :current="request()->routeIs('contacte')" wire:navigate>
-                            {{ __('Contacte') }}
+                            {{ __('storefront.contact') }}
                         </flux:navlist.item>
                         @if (auth()->user()->isAdmin())
                             <flux:navlist.item icon="wrench-screwdriver" :href="route('botigues.select')" :current="request()->routeIs('botigues.*', 'productes.*', 'seccions.*', 'modifElems')" wire:navigate>
-                                {{ __('Administració') }}
+                                {{ __('storefront.administration') }}
                             </flux:navlist.item>
                         @endif
                     @endauth

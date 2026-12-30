@@ -301,7 +301,7 @@ test('admin pages render populated models and are restricted to administrators',
         $this->get($url)
             ->assertNotFound()
             ->assertSee('404')
-            ->assertSee(__('Pàgina no trobada'));
+            ->assertSee(__('errors.not_found_title'));
     }
     $this->actingAs(User::factory()->create());
 
@@ -309,7 +309,7 @@ test('admin pages render populated models and are restricted to administrators',
         $this->get($url)
             ->assertNotFound()
             ->assertSee('404')
-            ->assertSee(__('Pàgina no trobada'));
+            ->assertSee(__('errors.not_found_title'));
     }
 
     $this->actingAs(endpointAdmin());
