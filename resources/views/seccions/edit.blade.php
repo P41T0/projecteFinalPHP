@@ -1,6 +1,6 @@
 <x-layouts::app>
     <div class="mx-auto my-12 max-w-4xl rounded-2xl border border-green-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 class="text-3xl text-center font-extrabold">{{ __('Edita la secció') }}</h2>
+        <h2 class="text-3xl text-center font-extrabold">{{ __('admin.edit_section') }}</h2>
 
 
         @if (Session::has('message'))
@@ -19,32 +19,32 @@
         {{ csrf_field() }}
         {{ method_field('PUT') }}
         <label class="block py-2">
-            <span class="text-gray-700 dark:text-zinc-200">Nom de la secció:
+            <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }}:
                 <input class=" w-full rounded-lg" type="text" name="nom" value="{{ $seccio->nom }}">
         </label>
         <label class="block py-2">
-            <span class="text-gray-700 dark:text-zinc-200">Nom de la secció (en castellà):
+            <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }} ({{ __('admin.spanish') }}):
                 <input class=" w-full rounded-lg" type="text" name="nomEs" value="{{ $seccio->nom_es }}">
         </label>
         <label class="block py-2">
-            <span class="text-gray-700 dark:text-zinc-200">Nom de la secció (en anglès):
+            <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }} ({{ __('admin.english') }}):
                 <input class=" w-full rounded-lg" type="text" name="nomEn" value="{{ $seccio->nom_en}}">
         </label>
         <label class="block py-2">
-            <span class="text-gray-700 dark:text-zinc-200">Descripció de la secció:
+            <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }}:
                 <input class=" w-full rounded-lg" type="text" name="descripcio" value="{{ $seccio->descripcio}}">
         </label>
         <label class="block py-2">
-            <span class="text-gray-700 dark:text-zinc-200">Descripció de la secció (en castellà):
+            <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }} ({{ __('admin.spanish') }}):
                 <input class=" w-full rounded-lg" type="text" name="descripcioEs" value="{{ $seccio->descripcio_es}}">
         </label>
         <label class="block py-2">
-            <span class="text-gray-700 dark:text-zinc-200">Descripció de la secció (en anglès):
+            <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }} ({{ __('admin.english') }}):
                 <input class=" w-full rounded-lg" type="text" name="descripcioEn" value="{{ $seccio->descripcio_en}}">
         </label>
     </label>
     <label class="block py-2">
-        <span class="text-gray-700 dark:text-zinc-200">Mostrar secció:
+        <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.show_section') }}:
             <input type="checkbox" name="mostraSec" {{$seccio->mostra_sec ? 'checked' : ''}} id="">
     </label>
 
@@ -52,12 +52,12 @@
 
         <br /><br />
         <x-primary-button class="ml-4 py-2">
-            &radic; Guardar
+            &radic; {{ __('admin.save') }}
         </x-primary-button>
         <a href="{{ route('seccions.select') }}"
             class="inline-flex items-center px-4 py-2 bg-red-800 border border-transparent rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-red-700 active:bg-red-900 focus:outline-none focus:border-gray-900 focus:ring ring-gray-300 disabled:opacity-25 transition ease-in-out duration-150"
-            onclick="return confirm('{{ __('Segur que vols sortir?') }}')">
-            &cross; Cancel·lar
+            onclick="return confirm(@js(__('admin.confirm_leave')))">
+            &cross; {{ __('admin.cancel') }}
         </a>
     </form>
     </div>

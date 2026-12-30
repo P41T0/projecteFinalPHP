@@ -19,23 +19,23 @@
                 alt="{{ $producte->nom }}">
         </div>
 
-        <p>{{ __('Preu') }}: {{ $producte->preu_unitari }}€</p>
+        <p>{{ __('storefront.price') }}: {{ $producte->preu_unitari }}€</p>
         @if ($producte->mostra_prod && $producte->seccio->mostra_sec)
             <p class="m-4"><a class="rounded-sm bg-green-700 p-2 text-center text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300"
-                href="{{ route('comprar', $producte->id) }}">{{ __('Afegir a la llista de la compra') }}</a></p>
+                href="{{ route('comprar', $producte->id) }}">{{ __('storefront.add_to_cart') }}</a></p>
         @else
-            <p>{{ __('Aquest producte no es pot afegir a cap comanda actualment') }}</p>
+            <p>{{ __('storefront.unavailable_to_order') }}</p>
         @endif
-        <p>{{ __('El producte es troba disponible en les botigues de') }}:</p>
+        <p>{{ __('storefront.available_stores') }}</p>
         <ul>
             @forelse ($producte->botiga as $botiga)
                 @if ($botiga->pivot->quantitat > 0)
-                    <li>{{ $botiga->poblacio }} --> {{ $botiga->pivot->quantitat }}{{__(" unitats disponibles")}}</li>
+                    <li>{{ $botiga->poblacio }} --> {{ trans_choice('storefront.available_units', $botiga->pivot->quantitat) }}</li>
                 @elseif($botiga->pivot->quantitat <= 0)
-                    <li>{{ __('El producte no es troba disponible a') }} {{ $botiga->poblacio }}</li>
+                    <li>{{ __('storefront.unavailable_at', ['store' => $botiga->poblacio]) }}</li>
                 @endif
             @empty
-                <li>{{ __('El producte no es troba disponible en cap botiga') }}</li>
+                <li>{{ __('storefront.no_stores') }}</li>
             @endforelse
         </ul>
     </div>

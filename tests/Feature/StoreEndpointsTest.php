@@ -94,6 +94,91 @@ function endpointProductPayload(string $sectionId, array $overrides = []): array
     ], $overrides);
 }
 
+test('administration labels and inventory errors follow the selected locale', function (string $locale, string $heading, string $placeholder, string $error) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+
+    $this->actingAs(endpointAdmin())->withSession(['idioma' => $locale]);
+
+    $this->get(route('productes.create'))
+        ->assertOk()
+        ->assertSee($heading)
+        ->assertSee($placeholder);
+
+    $this->get(route('botigues.edit', $store))
+        ->assertOk()
+        ->assertSee('Vic')
+        ->assertDontSee('admin.store_products');
+
+    $this->putJson(route('botigues.update', $store), ['productes' => [$product->id => 1]])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.productes.0', $error);
+
+    $this->assertDatabaseMissing('estoc_botiga', [
+        'botiga_id' => $store->id,
+        'producte_id' => $product->id,
+    ]);
+})->with([
+    ['ca', 'Crear un producte nou', 'Introdueix el nom del producte', 'Un o més productes no pertanyen a aquesta botiga.'],
+    ['es', 'Crear un producto nuevo', 'Introduce el nombre del producto', 'Uno o más productos no pertenecen a esta tienda.'],
+    ['en', 'Create a new product', 'Enter the product name', 'One or more products do not belong to this store.'],
+]);
+
+test('cart counts, order messages and validation follow the selected locale', function (string $locale, string $single, string $plural, string $confirmed, string $error) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $second = endpointProduct($section);
+    $other = endpointProduct($section);
+    $store = endpointStore();
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->withSession(['idioma' => $locale]);
+
+    $this->get(route('comprar', $product))->assertOk()->assertSee($single);
+    $this->get(route('comprar', $second))->assertOk()->assertSee($plural);
+
+    $order = $user->comandes()->where('oberta', true)->firstOrFail();
+    $this->postJson(route('actualiza.quantitat', $order), [
+        'botiga' => $store->id,
+        'productes' => [$other->id => 1],
+    ])->assertUnprocessable()->assertJsonPath('errors.productes.0', $error);
+
+    $this->get(route('confirma.compres', $order))
+        ->assertOk()
+        ->assertSee($confirmed)
+        ->assertSee('200')
+        ->assertSee('Vic');
+})->with([
+    ['ca', 'Tens 1 producte afegit', 'Tens 2 productes afegits', 'Comanda tancada.', 'Un o més productes no pertanyen a aquesta comanda.'],
+    ['es', 'Tienes 1 producto añadido', 'Tienes 2 productos añadidos', 'Pedido cerrado.', 'Uno o más productos no pertenecen a este pedido.'],
+    ['en', 'You have 1 product in this order', 'You have 2 products in this order', 'Order closed.', 'One or more products do not belong to this order.'],
+]);
+
+test('storefront stock and contact text follow the selected locale', function (string $locale, string $one, string $many, string $contact) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+    $store->productes()->attach($product->id, ['quantitat' => 1]);
+
+    $this->withSession(['idioma' => $locale])
+        ->get(route('detall.producte', $product))
+        ->assertOk()
+        ->assertSee($one);
+
+    $store->productes()->updateExistingPivot($product->id, ['quantitat' => 3]);
+    $this->get(route('detall.producte', $product))->assertOk()->assertSee($many);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('contacte'))
+        ->assertOk()
+        ->assertSee($contact);
+})->with([
+    ['ca', '1 unitat disponible', '3 unitats disponibles', 'Informació de contacte'],
+    ['es', '1 unidad disponible', '3 unidades disponibles', 'Información de contacto'],
+    ['en', '1 unit available', '3 units available', 'Contact information'],
+]);
+
 test('public pages render populated sections, products, and stock', function () {
     $section = endpointSection();
     $product = endpointProduct($section);
@@ -216,7 +301,7 @@ test('admin pages render populated models and are restricted to administrators',
         $this->get($url)
             ->assertNotFound()
             ->assertSee('404')
-            ->assertSee(__('Pàgina no trobada'));
+            ->assertSee(__('errors.not_found_title'));
     }
     $this->actingAs(User::factory()->create());
 
@@ -224,7 +309,7 @@ test('admin pages render populated models and are restricted to administrators',
         $this->get($url)
             ->assertNotFound()
             ->assertSee('404')
-            ->assertSee(__('Pàgina no trobada'));
+            ->assertSee(__('errors.not_found_title'));
     }
 
     $this->actingAs(endpointAdmin());

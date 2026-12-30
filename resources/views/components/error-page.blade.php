@@ -31,7 +31,7 @@
         <p class="code">{{ $code }}</p>
         <h1>{{ $title }}</h1>
         <p class="message">{{ $message }}</p>
-        <a href="{{ url('/') }}">{{ __("Tornar a l'inici") }}</a>
+        <a href="{{ url('/') }}">{{ __('errors.home') }}</a>
     </main>
 </body>
 </html>

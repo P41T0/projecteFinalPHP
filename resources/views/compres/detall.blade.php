@@ -1,23 +1,19 @@
 <x-layouts::app>
     {{-- This view calculates the cart summary and lets the user edit pivot quantities and the pickup store. --}}
     <div class="m-5 rounded-2xl border border-green-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 class="text-center font-bold text-xl">{{ __('Productes afegits a la llista de la compra') }}</h3>
+        <h3 class="text-center font-bold text-xl">{{ __('cart.title') }}</h3>
         @if ($numProductes <= 0)
-            <p> {{ __('No tens cap producte introduit en la llista de la compra en aquests moments.') }} <a
+            <p> {{ __('cart.empty') }} <a
                     class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300"
-                    href="{{ Route('inici') }}">{{ __('Prem aquí per a tornar a la pàgina inicial') }}</a></p>
+                    href="{{ Route('inici') }}">{{ __('cart.return_home') }}</a></p>
     </div>
 @else
     <caption>
-        {{ __("Selecciona la quantitat del producte que vols comprar entre 1 i 10 i guarda els canvis. Si selecciones 0, el producte s'eliminarà de la comanda.") }}
+        {{ __('cart.quantity_help') }}
 
     </caption>
-    @if ($numProductes == 1)
-        <caption>{{ __('Tens ') }} {{ $numProductes }}{{ __(' producte afegit a aquesta comanda') }}</caption>
-    @else
-        <caption>{{ __('Tens ') }} {{ $numProductes }}{{ __(' productes afegits a aquesta comanda') }}</caption>
-    @endif
-    <p>{{ __('Preu total dels productes de la llista de la compra:') }} {{ $preuTotal }}€</p>
+    <caption>{{ trans_choice('cart.product_count', $numProductes) }}</caption>
+    <p>{{ __('cart.total') }} {{ $preuTotal }}€</p>
     <form class="text-center justify-center content-center" action="{{ route('actualiza.quantitat', [$comanda->id]) }}"
         method="POST">
         @csrf
@@ -26,9 +22,9 @@
         <div class="m-auto mt-5 mb-5 w-fit">
             <table class=" border-verd5 border-solid border-5" border-style="solid">
                 <tr>
-                    <th>{{ __('Nom del producte') }}</th>
-                    <th>{{ __('Quantitat') }}</th>
-                    <th>{{ __('Preu unitari') }}</th>
+                    <th>{{ __('cart.product_name') }}</th>
+                    <th>{{ __('cart.quantity') }}</th>
+                    <th>{{ __('cart.unit_price') }}</th>
                 </tr>
 
                 @forelse ($comanda->productes as $prod)
@@ -54,12 +50,12 @@
                         <td class="text-right">{{ $prod->preu_unitari }}€</td>
                     </tr>
                 @empty
-                    <p>{{ __('No hi ha cap producte comprat en la comanda actual') }}</p>
+                    <p>{{ __('cart.no_products') }}</p>
                 @endforelse
             </table>
         </div>
         <div class="inline-block w-full py-2">
-            <p>{{ __('Selecciona la botiga on recolliràs la comanda') }}</p>
+            <p>{{ __('cart.select_store') }}</p>
             <select class=" rounded-lg" name="botiga" id="" class="px-4 py-3 rounded-full">
                 @foreach ($botigues as $botiga)
                     <option value="{{ $botiga->id }}" {{ $botiga->id == $comanda->botiga_id ? 'selected' : '' }}>
@@ -68,17 +64,17 @@
                 @endforeach
             </select>
         </div>
-        <button class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" type="submit">{{ __('Guardar canvis') }}</button>
+        <button class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" type="submit">{{ __('cart.save') }}</button>
     </form>
     <div class="w-full inline-flex justify-center text-center mt-2">
 
         <p class="m-2">
             <a
-                class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('inici') }}">{{ __('Seguir comprant') }}</a>
+                class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" href="{{ route('inici') }}">{{ __('cart.continue_shopping') }}</a>
         </p>
         <p class="m-2">
             <a class="rounded bg-green-700 p-2 font-bold text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300"
-                onclick="return confirm('{{ __('Estàs segur que vols confirmar la compra?') }}')"href="{{ route('confirma.compres', $comanda->id) }}">{{ __('Confirma la comanda') }}</a>
+                onclick="return confirm(@js(__('cart.confirm_prompt')))" href="{{ route('confirma.compres', $comanda->id) }}">{{ __('cart.confirm_order') }}</a>
         </p>
     </div>
     </div>

@@ -49,8 +49,8 @@ test('authenticated users see the contact link but not administration', function
     $this->get(route('dashboard'))
         ->assertOk()
         ->assertSee(route('contacte'))
-        ->assertSee(__('Contacte'))
-        ->assertDontSee(__('Administració'))
+        ->assertSee(__('storefront.contact'))
+        ->assertDontSee(__('storefront.administration'))
         ->assertDontSee('Laravel Starter Kit')
         ->assertDontSee('livewire-starter-kit')
         ->assertDontSee('starter-kits#livewire');
@@ -65,8 +65,8 @@ test('administrators see links to contact and administration', function () {
         ->assertOk()
         ->assertSee(route('contacte'))
         ->assertSee(route('botigues.select'))
-        ->assertSee(__('Contacte'))
-        ->assertSee(__('Administració'))
+        ->assertSee(__('storefront.contact'))
+        ->assertSee(__('storefront.administration'))
         ->assertDontSee('Laravel Starter Kit')
         ->assertDontSee('livewire-starter-kit')
         ->assertDontSee('starter-kits#livewire');

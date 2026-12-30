@@ -10,7 +10,7 @@
                     <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-700 text-white shadow-lg shadow-green-900/15 dark:bg-green-400 dark:text-green-950">
                         <x-app-logo-icon class="size-8 fill-current" />
                     </span>
-                    <span class="text-xl font-semibold tracking-tight">Botiga electrònica</span>
+                    <span class="text-xl font-semibold tracking-tight">{{ __('storefront.brand') }}</span>
                 </a>
                 <div class="rounded-2xl border border-green-200/80 bg-white/90 p-6 shadow-xl shadow-green-950/5 backdrop-blur sm:p-8 dark:border-zinc-800 dark:bg-zinc-900/90 dark:shadow-black/20">
                     {{ $slot }}

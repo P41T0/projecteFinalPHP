@@ -5,7 +5,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Title('Security settings')] class extends Component {
+new #[Title('account.security_settings')] class extends Component {
     #[Locked]
     public array $passkeys = [];
 
@@ -66,9 +66,9 @@ new #[Title('Security settings')] class extends Component {
 }; ?>
 
 <section class="w-full">
-    <flux:heading level="2" class="sr-only">{{ __('Security settings') }}</flux:heading>
+    <flux:heading level="2" class="sr-only">{{ __('account.security_settings') }}</flux:heading>
 
-    <x-pages::settings.layout :heading="__('Security')" :subheading="__('Manage passwordless sign-in with passkeys')">
+    <x-pages::settings.layout :heading="__('account.security')" :subheading="__('account.passkeys_help')">
         <div class="mt-6 space-y-6">
             <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
                 @forelse ($passkeys as $passkey)
@@ -76,9 +76,9 @@ new #[Title('Security settings')] class extends Component {
                         <div>
                             <p class="font-medium">{{ $passkey['name'] }}</p>
                             <p class="text-sm text-zinc-500 dark:text-zinc-400">
-                                {{ __('Added :time', ['time' => $passkey['created_at']]) }}
+                                {{ __('account.added_at', ['time' => $passkey['created_at']]) }}
                                 @if ($passkey['last_used_at'])
-                                    · {{ __('Last used :time', ['time' => $passkey['last_used_at']]) }}
+                                    · {{ __('account.last_used_at', ['time' => $passkey['last_used_at']]) }}
                                 @endif
                             </p>
                         </div>
@@ -89,14 +89,14 @@ new #[Title('Security settings')] class extends Component {
                             icon="trash"
                             wire:click="confirmDelete('{{ $passkey['id'] }}')"
                         >
-                            {{ __('Remove') }}
+                            {{ __('account.remove') }}
                         </flux:button>
                     </div>
                 @empty
                     <div class="p-6 text-center">
                         <flux:icon.key class="mx-auto size-7 text-zinc-400" />
-                        <p class="mt-3 font-medium">{{ __('No passkeys yet') }}</p>
-                        <flux:text class="mt-1">{{ __('Add a passkey to sign in without a password.') }}</flux:text>
+                        <p class="mt-3 font-medium">{{ __('account.no_passkeys') }}</p>
+                        <flux:text class="mt-1">{{ __('account.add_passkey_help') }}</flux:text>
                     </div>
                 @endforelse
             </div>
@@ -108,15 +108,15 @@ new #[Title('Security settings')] class extends Component {
     <flux:modal name="delete-passkey-modal" class="max-w-md" wire:model="showDeleteModal">
         <div class="space-y-6">
             <div class="space-y-2">
-                <flux:heading size="lg">{{ __('Remove passkey') }}</flux:heading>
+                <flux:heading size="lg">{{ __('account.remove_passkey') }}</flux:heading>
                 <flux:text>
-                    {{ __('Are you sure you want to remove the passkey ":name"? You will no longer be able to use it to sign in.', ['name' => $deletingPasskeyName]) }}
+                    {{ __('account.confirm_remove_passkey', ['name' => $deletingPasskeyName]) }}
                 </flux:text>
             </div>
 
             <div class="flex justify-end gap-3">
-                <flux:button variant="outline" wire:click="closeDeleteModal">{{ __('Cancel') }}</flux:button>
-                <flux:button variant="danger" wire:click="deletePasskey">{{ __('Remove passkey') }}</flux:button>
+                <flux:button variant="outline" wire:click="closeDeleteModal">{{ __('account.cancel') }}</flux:button>
+                <flux:button variant="danger" wire:click="deletePasskey">{{ __('account.remove_passkey') }}</flux:button>
             </div>
         </div>
     </flux:modal>

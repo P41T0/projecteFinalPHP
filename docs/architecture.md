@@ -49,9 +49,13 @@ For a migrated user with passkeys, the migration reads the WebAuthn user handle 
 
 Fortify enables registration, password reset, email verification, two-factor authentication, and passkeys in `config/fortify.php`. Account routes use `auth`, some use `verified`, and certain security settings use `password.confirm`. `User` does not currently implement `MustVerifyEmail`; do not assume that `verified` requires all users to verify their email without reviewing that contract.
 
+Password sign-in reports the same localized username-or-password error for an unknown email and an incorrect password, including for accounts with two-factor authentication. Missing fields retain their required-field validation messages; login throttling remains separate.
+
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
 
-`/lang/{idioma}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back. `SetLocale` applies that value or the configured locale to each web request. Interface strings are translated through `lang/*.json` and `lang/{locale}/`; catalog data uses `nom`, `nom_es`, `nom_en`, and corresponding description fields.
+`/lang/{idioma}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
+
+Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `nom`, `nom_es`, `nom_en`, and corresponding description fields instead of interface translation files.
 
 ## Security
 

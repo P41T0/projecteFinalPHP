@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'title' => 'Productes afegits a la llista de la compra',
+    'empty' => 'No tens cap producte a la llista de la compra en aquests moments.',
+    'return_home' => "Tornar a l'inici",
+    'quantity_help' => "Selecciona la quantitat del producte entre 1 i 10 i guarda els canvis. Si selecciones 0, el producte s'eliminarà de la comanda.",
+    'product_count' => '{1} Tens :count producte afegit a aquesta comanda|[2,*] Tens :count productes afegits a aquesta comanda',
+    'total' => 'Preu total dels productes de la llista de la compra:',
+    'product_name' => 'Nom del producte',
+    'quantity' => 'Quantitat',
+    'unit_price' => 'Preu unitari',
+    'no_products' => 'No hi ha cap producte en aquesta comanda',
+    'select_store' => 'Selecciona la botiga on recolliràs la comanda',
+    'save' => 'Guardar canvis',
+    'continue_shopping' => 'Seguir comprant',
+    'confirm_order' => 'Confirma la comanda',
+    'confirm_prompt' => 'Estàs segur que vols confirmar la compra?',
+    'confirmed_title' => 'Compra confirmada',
+    'already_closed' => "La comanda ja s'ha tancat anteriorment. El preu total és de :total € i es recollirà a la botiga de :store.",
+    'closed' => 'Comanda tancada. El preu total és de :total € i es recollirà a la botiga de :store.',
+    'wrong_user' => "La comanda no es correspon amb l'usuari introduït",
+    'error' => "S'ha produït un error en processar la comanda",
+    'invalid_products' => 'Un o més productes no pertanyen a aquesta comanda.',
+];
