@@ -155,6 +155,30 @@ test('cart counts, order messages and validation follow the selected locale', fu
     ['en', 'You have 1 product in this order', 'You have 2 products in this order', 'Order closed.', 'One or more products do not belong to this order.'],
 ]);
 
+test('storefront stock and contact text follow the selected locale', function (string $locale, string $one, string $many, string $contact) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+    $store->productes()->attach($product->id, ['quantitat' => 1]);
+
+    $this->withSession(['idioma' => $locale])
+        ->get(route('detall.producte', $product))
+        ->assertOk()
+        ->assertSee($one);
+
+    $store->productes()->updateExistingPivot($product->id, ['quantitat' => 3]);
+    $this->get(route('detall.producte', $product))->assertOk()->assertSee($many);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('contacte'))
+        ->assertOk()
+        ->assertSee($contact);
+})->with([
+    ['ca', '1 unitat disponible', '3 unitats disponibles', 'Informació de contacte'],
+    ['es', '1 unidad disponible', '3 unidades disponibles', 'Información de contacto'],
+    ['en', '1 unit available', '3 units available', 'Contact information'],
+]);
+
 test('public pages render populated sections, products, and stock', function () {
     $section = endpointSection();
     $product = endpointProduct($section);
