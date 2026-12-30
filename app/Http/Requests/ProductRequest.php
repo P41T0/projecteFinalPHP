@@ -21,7 +21,7 @@ class ProductRequest extends AdminRequest
             'description_es' => 'required|string|max:255',
             'description_en' => 'required|string|max:255',
             'image' => $this->imageRules(),
-            'price' => 'required|numeric|gte:0|lte:1000000',
+            'price' => ['required', 'numeric', 'gte:0', 'lte:1000000', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'section_id' => 'required|uuid|exists:sections,id',
         ];
     }

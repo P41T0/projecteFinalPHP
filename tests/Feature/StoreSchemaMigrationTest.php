@@ -21,6 +21,7 @@ test('store schema rename preserves data, foreign keys and rollback', function (
         Schema::create('users', function (Blueprint $table) {
             $table->uuid('id')->primary();
         });
+
         foreach ([
             '2023_11_21_080001_create_seccio_table.php',
             '2023_11_21_080032_create_producte_table.php',
@@ -119,5 +120,91 @@ test('store schema rename preserves data, foreign keys and rollback', function (
         Schema::enableForeignKeyConstraints();
         DB::setDefaultConnection($original);
         DB::purge('schema_rename_test');
+    }
+});
+
+test('price migration checks duplicates, backfills closed orders and protects rollback', function () {
+    $original = DB::getDefaultConnection();
+    $config = config("database.connections.{$original}");
+    $config['prefix'] = 'prices_'.strtolower(Str::random(8)).'_';
+    if ($config['driver'] === 'sqlite') {
+        $config['database'] = ':memory:';
+    }
+
+    config(['database.connections.price_migration_test' => $config]);
+    DB::setDefaultConnection('price_migration_test');
+
+    try {
+        Schema::create('users', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+        });
+        Schema::create('products', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->float('price');
+        });
+        Schema::create('orders', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('user_id')->constrained('users');
+            $table->boolean('is_open');
+        });
+        Schema::create('order_lines', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('order_id')->constrained('orders');
+            $table->foreignUuid('product_id')->constrained('products');
+            $table->unsignedInteger('quantity');
+        });
+
+        $ids = [];
+        foreach (['user', 'product', 'closed', 'open', 'extra', 'closed_line', 'open_line', 'duplicate'] as $name) {
+            $ids[$name] = (string) Str::uuid7();
+        }
+        DB::table('users')->insert(['id' => $ids['user']]);
+        DB::table('products')->insert(['id' => $ids['product'], 'price' => 12.349]);
+        DB::table('orders')->insert([
+            ['id' => $ids['closed'], 'user_id' => $ids['user'], 'is_open' => false],
+            ['id' => $ids['open'], 'user_id' => $ids['user'], 'is_open' => true],
+        ]);
+        DB::table('order_lines')->insert([
+            ['id' => $ids['closed_line'], 'order_id' => $ids['closed'], 'product_id' => $ids['product'], 'quantity' => 2],
+            ['id' => $ids['open_line'], 'order_id' => $ids['open'], 'product_id' => $ids['product'], 'quantity' => 1],
+            ['id' => $ids['duplicate'], 'order_id' => $ids['closed'], 'product_id' => $ids['product'], 'quantity' => 1],
+        ]);
+
+        $migration = require database_path('migrations/2026_12_30_000001_preserve_order_prices_and_unlink_deleted_users.php');
+        expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'Resolve duplicate order lines');
+        expect(Schema::hasColumn('order_lines', 'unit_price'))->toBeFalse();
+        DB::table('order_lines')->where('id', $ids['duplicate'])->delete();
+
+        DB::table('orders')->insert(['id' => $ids['extra'], 'user_id' => $ids['user'], 'is_open' => true]);
+        expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'Resolve users with multiple open carts');
+        expect(Schema::hasColumn('order_lines', 'unit_price'))->toBeFalse();
+        DB::table('orders')->where('id', $ids['extra'])->delete();
+
+        $migration->up();
+        expect((float) DB::table('products')->where('id', $ids['product'])->value('price'))->toBe(12.35)
+            ->and((float) DB::table('order_lines')->where('id', $ids['closed_line'])->value('unit_price'))->toBe(12.35)
+            ->and(DB::table('order_lines')->where('id', $ids['open_line'])->value('unit_price'))->toBeNull();
+        expect(fn () => DB::table('order_lines')->insert([
+            'id' => $ids['duplicate'], 'order_id' => $ids['closed'], 'product_id' => $ids['product'], 'quantity' => 1,
+        ]))->toThrow(QueryException::class);
+        expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Restore a backup');
+
+        DB::table('order_lines')->where('id', $ids['closed_line'])->update(['unit_price' => null]);
+        DB::table('orders')->where('id', $ids['closed'])->update(['user_id' => null]);
+        expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Restore a backup');
+        DB::table('orders')->where('id', $ids['closed'])->update(['user_id' => $ids['user']]);
+        expect(fn () => DB::table('orders')->where('id', $ids['closed'])->update(['user_id' => (string) Str::uuid7()]))
+            ->toThrow(QueryException::class);
+
+        $migration->down();
+        expect(Schema::hasColumn('order_lines', 'unit_price'))->toBeFalse();
+    } finally {
+        Schema::disableForeignKeyConstraints();
+        foreach (['order_lines', 'orders', 'products', 'users'] as $table) {
+            Schema::dropIfExists($table);
+        }
+        Schema::enableForeignKeyConstraints();
+        DB::setDefaultConnection($original);
+        DB::purge('price_migration_test');
     }
 });

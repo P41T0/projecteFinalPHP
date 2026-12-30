@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $description_ca
  * @property string $description_es
  * @property string $description_en
- * @property float $price
+ * @property numeric-string $price
  * @property string|null $image
  * @property string $section_id
  * @property bool|int $is_visible
@@ -38,6 +38,13 @@ class Product extends Model
         'section_id',
         'is_visible',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+        ];
+    }
 
     /**
      * @return BelongsTo<Section, $this>
@@ -65,6 +72,6 @@ class Product extends Model
     {
         return $this->belongsToMany(Order::class, 'order_lines')
             ->using(OrderLine::class)
-            ->withPivot('quantity');
+            ->withPivot('quantity', 'unit_price');
     }
 }

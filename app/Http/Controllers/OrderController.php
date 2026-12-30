@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CartRequest;
 use App\Models\Order;
+use App\Models\OrderLine;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
@@ -11,7 +12,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 class OrderController extends Controller
 {
@@ -19,30 +22,27 @@ class OrderController extends Controller
     {
         $user = Auth::user();
         abort_unless($user instanceof User, 403);
-        // Hidden products and sections cannot be ordered, even with a handcrafted request.
-        abort_unless($product->is_visible && $product->section?->is_visible, 404);
 
-        // Reuse the authenticated user's open order, or create one if it does not exist.
-        $order = $user->orders()->where('is_open', true)->first();
-        if (! $order) {
-            $order = new Order;
+        return DB::transaction(function () use ($user, $product): RedirectResponse {
+            $user = $this->lockUser($user);
 
-            $order->user_id = $user->id;
-            // Use the first store alphabetically by population as the default pickup location.
-            $order->store_id = Store::query()->orderBy('town')->firstOrFail()->id;
-            $order->save();
-        }
-        $orderLine = $order->products()->where('product_id', $product->id)->first();
+            // Hidden products and sections cannot be ordered, even with a handcrafted request.
+            abort_unless($product->is_visible && $product->section?->is_visible, 404);
 
-        // Adding an already-listed product leaves its existing quantity unchanged.
-        $newQuantity = 1;
+            $order = $user->orders()->where('is_open', true)->first();
+            if (! $order) {
+                $order = new Order;
+                $order->user_id = $user->id;
+                $order->store_id = Store::query()->orderBy('town')->firstOrFail()->id;
+                $order->save();
+            }
 
-        if (! $orderLine) {
-            // A new product starts in the order with quantity one.
-            $order->products()->attach($product->id, ['quantity' => $newQuantity]);
-        }
+            if (! $order->products()->where('product_id', $product->id)->exists()) {
+                $order->products()->attach($product->id, ['quantity' => 1]);
+            }
 
-        return redirect()->route('cart.show');
+            return redirect()->route('cart.show');
+        }, 3);
     }
 
     public function confirm(Order $order): RedirectResponse
@@ -50,20 +50,32 @@ class OrderController extends Controller
         // Orders are private: a logged-in user can only confirm their own order.
         abort_unless($order->user_id === Auth::id(), 403);
 
-        // A closed order is already confirmed and must not be changed again.
-        if ($order->is_open != 1) {
-            return redirect()->route('orders.show', $order->id);
-        }
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
 
-        if ($order->products->isEmpty()) {
-            return redirect()->route('cart.show');
-        }
+        return DB::transaction(function () use ($user, $order): RedirectResponse {
+            $user = $this->lockUser($user);
+            $order = $user->orders()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-        // Closing the order represents the confirmation of the purchase.
-        $order->is_open = false;
-        $order->save();
+            if ($order->is_open != 1) {
+                return redirect()->route('orders.show', $order->id);
+            }
 
-        return redirect()->route('orders.show', $order->id)->with('confirmed', true);
+            // Lock catalog prices in a consistent order while the snapshot is recorded.
+            $products = $order->products()->orderBy('products.id')->lockForUpdate()->get();
+            if ($products->isEmpty()) {
+                return redirect()->route('cart.show');
+            }
+
+            foreach ($products as $product) {
+                $order->products()->updateExistingPivot($product->id, ['unit_price' => $product->price]);
+            }
+
+            $order->is_open = false;
+            $order->save();
+
+            return redirect()->route('orders.show', $order->id)->with('confirmed', true);
+        }, 3);
     }
 
     public function updateCart(CartRequest $request, Order $order): RedirectResponse
@@ -71,7 +83,17 @@ class OrderController extends Controller
         // Prevent users from modifying another user's order.
         abort_unless($order->user_id === Auth::id(), 403);
 
-        if ($order->is_open == 1) {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return DB::transaction(function () use ($request, $order, $user): RedirectResponse {
+            $user = $this->lockUser($user);
+            $order = $user->orders()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($order->is_open != 1) {
+                return redirect()->route('orders.show', $order->id);
+            }
+
             /** @var array{products: array<array-key, int|string>, store_id: string} $validated */
             $validated = $request->validated();
             $products = $validated['products'];
@@ -107,9 +129,7 @@ class OrderController extends Controller
             }
 
             return redirect()->route('cart.show');
-        } else {
-            return redirect()->route('orders.show', $order->id);
-        }
+        }, 3);
     }
 
     /**
@@ -122,10 +142,10 @@ class OrderController extends Controller
 
         $order = $user->orders()->where('is_open', true)->first();
         // Count distinct product lines; quantities contribute only to the price total.
-        $totalPrice = 0;
+        $totalPrice = '0.00';
         $productCount = 0;
         foreach ($order->products ?? [] as $product) {
-            $totalPrice += $product->price * $product->pivot->quantity;
+            $totalPrice = bcadd($totalPrice, bcmul($product->price, (string) $product->pivot->quantity, 2), 2);
             $productCount++;
         }
 
@@ -153,9 +173,16 @@ class OrderController extends Controller
             return redirect()->route('cart.show');
         }
 
-        $totalPrice = 0;
+        $totalPrice = '0.00';
         foreach ($order->products as $product) {
-            $totalPrice += $product->price * $product->pivot->quantity;
+            if (! $product->pivot instanceof OrderLine) {
+                throw new LogicException('A confirmed order has an invalid order line.');
+            }
+            $unitPrice = $product->pivot->unit_price;
+            if ($unitPrice === null) {
+                throw new LogicException('A confirmed order line has no saved unit price.');
+            }
+            $totalPrice = bcadd($totalPrice, bcmul($unitPrice, (string) $product->pivot->quantity, 2), 2);
         }
         // State 2 announces a fresh confirmation; state 0 is a later visit.
         $messageState = session('confirmed') ? 2 : 0;
@@ -178,4 +205,10 @@ class OrderController extends Controller
      * Remove the specified resource from storage.
      */
     public function destroy(Order $order): void {}
+
+    private function lockUser(User $user): User
+    {
+        // All cart mutations and account deletion serialize on the same user row.
+        return User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+    }
 }

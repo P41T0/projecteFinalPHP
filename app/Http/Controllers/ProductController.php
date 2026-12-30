@@ -9,7 +9,11 @@ use App\Models\Store;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
+use LogicException;
 use RuntimeException;
 
 class ProductController extends Controller
@@ -41,7 +45,7 @@ class ProductController extends Controller
     {
         $this->authorizeAdmin();
 
-        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, image?: UploadedFile|null, price: int|float|string, section_id: string} $validated */
+        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, image?: UploadedFile|null, price: numeric-string|int|float, section_id: string} $validated */
         $validated = $request->validated();
         $product = new Product;
         $product->name_ca = $validated['name_ca'];
@@ -52,19 +56,9 @@ class ProductController extends Controller
         $product->description_en = $validated['description_en'];
         $product->section_id = $validated['section_id'];
         $image = $validated['image'] ?? null;
-        if ($image instanceof UploadedFile) {
-            $product->image = $this->storeImage($image);
-        }
-        $product->price = (float) $validated['price'];
+        $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = false;
-        $product->save();
-        // New products remain hidden and start with zero stock in every store.
-        $stores = Store::all();
-        foreach ($stores as $store) {
-            $product->stores()->attach($store->id, ['quantity' => 0]);
-        }
-
-        $product->save();
+        $this->saveProduct($product, $image, true);
 
         Session::flash('message', __('admin.product_saved'));
 
@@ -96,7 +90,7 @@ class ProductController extends Controller
     {
         $this->authorizeAdmin();
 
-        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, image?: UploadedFile|null, price: int|float|string, section_id: string} $validated */
+        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, image?: UploadedFile|null, price: numeric-string|int|float, section_id: string} $validated */
         $validated = $request->validated();
 
         $product->name_ca = $validated['name_ca'];
@@ -107,12 +101,9 @@ class ProductController extends Controller
         $product->description_en = $validated['description_en'];
         $product->section_id = $validated['section_id'];
         $image = $validated['image'] ?? null;
-        if ($image instanceof UploadedFile) {
-            $product->image = $this->storeImage($image);
-        }
-        $product->price = (float) $validated['price'];
+        $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = $request->boolean('is_visible');
-        $product->save();
+        $this->saveProduct($product, $image, false);
         Session::flash('message', __('admin.product_saved'));
 
         return redirect()->route('products.index');
@@ -128,6 +119,43 @@ class ProductController extends Controller
         }
 
         return $path;
+    }
+
+    /** @return numeric-string */
+    private function normalizePrice(string|int|float $price): string
+    {
+        $price = (string) $price;
+        if (! is_numeric($price)) {
+            throw new LogicException('A validated product price must be numeric.');
+        }
+
+        return bcadd($price, '0', 2);
+    }
+
+    private function saveProduct(Product $product, ?UploadedFile $image, bool $attachStores): void
+    {
+        $path = $image ? $this->storeImage($image) : null;
+        if ($path !== null) {
+            $product->image = $path;
+        }
+
+        $saved = false;
+        try {
+            DB::transaction(function () use ($product, $attachStores): void {
+                $product->save();
+
+                if ($attachStores) {
+                    foreach (Store::all() as $store) {
+                        $product->stores()->attach($store->id, ['quantity' => 0]);
+                    }
+                }
+            });
+            $saved = true;
+        } finally {
+            if (! $saved && $path !== null && ! Storage::disk('public')->delete($path)) {
+                Log::error('Unable to remove a product image after a failed save.', ['path' => $path]);
+            }
+        }
     }
 
     /**

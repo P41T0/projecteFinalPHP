@@ -5,6 +5,7 @@ use App\Models\Product;
 use App\Models\Section;
 use App\Models\Store;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -551,6 +552,30 @@ test('product endpoints validate prices, images, and section ids before writing'
     $this->assertDatabaseHas('products', ['id' => $product->id, 'name_ca' => 'Actualitzat']);
 });
 
+test('a failed inventory association rolls back product creation and removes its image', function () {
+    Storage::fake('public');
+    $section = endpointSection();
+    endpointStore();
+    endpointStore();
+    $this->actingAs(endpointAdmin())->withoutExceptionHandling();
+
+    $failOnce = true;
+    DB::listen(function (QueryExecuted $query) use (&$failOnce): void {
+        if ($failOnce && str_contains(strtolower($query->sql), 'insert into') && str_contains($query->sql, 'store_inventory')) {
+            $failOnce = false;
+            throw new RuntimeException('Simulated inventory failure');
+        }
+    });
+
+    expect(fn () => $this->put(route('products.store'), endpointProductPayload($section->id, [
+        'image' => UploadedFile::fake()->image('product.png'),
+    ])))->toThrow(RuntimeException::class, 'Simulated inventory failure');
+
+    $this->assertDatabaseCount('products', 0);
+    $this->assertDatabaseCount('store_inventory', 0);
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
+});
+
 test('product image uploads reject disguised files and invalid image headers on create and update', function () {
     Storage::fake('public');
     $section = endpointSection();
@@ -891,6 +916,78 @@ test('viewing the cart does not create an order', function () {
         ->assertSee(__('cart.empty'));
 
     $this->assertDatabaseCount('orders', 0);
+});
+
+test('confirmation saves server prices exactly and later catalog changes do not alter the order', function () {
+    $section = endpointSection();
+    $first = endpointProduct($section, ['price' => '999999.99']);
+    $second = endpointProduct($section, ['price' => '0.20']);
+    $store = endpointStore();
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->post(route('cart.add', $first))->assertRedirect(route('cart.show'));
+    $this->post(route('cart.add', $second))->assertRedirect(route('cart.show'));
+    $order = $user->orders()->where('is_open', true)->firstOrFail();
+    $this->post(route('cart.update', $order), [
+        'products' => [$first->id => 1, $second->id => 3],
+        'store_id' => $store->id,
+    ])->assertRedirect(route('cart.show'));
+
+    $second->price = '0.10';
+    $second->save();
+    $this->post(route('orders.confirm', $order), [
+        'price' => '0.00',
+        'unit_price' => '0.00',
+        'total' => '0.00',
+    ])->assertRedirect(route('orders.show', $order));
+
+    expect($order->products()->whereKey($first->id)->firstOrFail()->pivot->unit_price)->toBe('999999.99')
+        ->and($order->products()->whereKey($second->id)->firstOrFail()->pivot->unit_price)->toBe('0.10');
+
+    $first->price = '1.00';
+    $first->save();
+    $second->price = '1.00';
+    $second->save();
+    $this->get(route('orders.show', $order))
+        ->assertOk()
+        ->assertSee('999999.99')
+        ->assertSee('0.10')
+        ->assertSee('1000000.29');
+});
+
+test('a cart update does not modify an order closed after request validation', function () {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+    $user = User::factory()->create();
+    $this->actingAs($user)->post(route('cart.add', $product));
+    $order = $user->orders()->where('is_open', true)->firstOrFail();
+
+    $closeOnce = true;
+    DB::listen(function (QueryExecuted $query) use (&$closeOnce, $order): void {
+        if ($closeOnce && preg_match('/select .* from [`"]?users[`"]?/i', $query->sql)) {
+            $closeOnce = false;
+            DB::table('orders')->where('id', $order->id)->update(['is_open' => false]);
+        }
+    });
+
+    $this->post(route('cart.update', $order), [
+        'products' => [$product->id => 3],
+        'store_id' => $store->id,
+    ])->assertRedirect(route('orders.show', $order));
+
+    $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 1]);
+});
+
+test('product prices reject fractions smaller than one cent', function () {
+    $section = endpointSection();
+    $this->actingAs(endpointAdmin())
+        ->putJson(route('products.store'), endpointProductPayload($section->id, ['price' => '19.999']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('price');
+
+    $this->assertDatabaseCount('products', 0);
 });
 
 test('hidden products cannot be added to the cart', function (bool $productVisible, bool $sectionVisible) {

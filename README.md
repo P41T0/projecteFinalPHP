@@ -4,7 +4,7 @@
 
 This application uses Laravel 13, Livewire 4, Tailwind CSS 4, Fortify, and the [Flux UI](https://fluxui.dev) component library.
 
-PHP 8.5 or later requires the GD extension (`ext-gd` `^8.5`) with JPEG, PNG, GIF, and WebP support for product image uploads. The Docker image includes GD with these formats.
+PHP 8.5 or later requires BCMath for exact price calculations and the GD extension with JPEG, PNG, GIF, and WebP support for product image uploads. The Docker image includes both extensions.
 
 ## Project structure
 
@@ -73,6 +73,16 @@ The store schema migration renames the application tables and columns to English
 Before deploying, back up the database and verify that it can be restored. Drain or replace queued jobs and other persisted payloads that refer to the old model class names. Stop all application instances and workers, then run migrations in maintenance mode; do not mix old and new application versions against the same database.
 
 Schema renames may fail partway through, and MySQL schema changes are not transactional. If that happens, restore the backup before retrying. To roll back, back up first, stop the application and workers, and roll back the schema migration together with the application version. Laravel's default rollback reverts the entire last migration batch, which may include earlier migrations that drop tables; verify migration status and the recovery plan first.
+
+### Upgrading order prices and account deletion
+
+The order-price migration converts catalog prices from floating point to two-decimal `DECIMAL`, records a unit price for each confirmed order line, prevents duplicate lines, and allows retained orders to be detached when their user is deleted. Prices already lost to floating-point rounding cannot be recovered. Existing confirmed lines receive the **current catalog price**, not their unavailable historical price; open carts continue using current prices until confirmation.
+
+Before deploying, verify a database backup can be restored, stop application instances and workers, and run migrations in maintenance mode. The migration stops before schema changes if any order contains duplicate product lines or a user has multiple open carts; review and reconcile these records manually without discarding needed data, then retry. MySQL schema changes are not transactional: if a later step fails, restore the backup before retrying. Do not mix application versions.
+
+Rollback refuses to discard saved unit prices or orders detached from deleted users; restoring a backup is required in those cases. Laravel may roll back an entire migration batch, so inspect migration status and plan recovery before running a rollback.
+
+Deleting an account removes the user, passkeys, existing password-reset tokens, and database sessions, while retaining orders without the user ID. Other session backends lose access when they next resolve the deleted user. Orders, backups, logs, or requests already in progress may still contain personal information; this is not a guarantee of legal anonymization.
 
 ## Running with Docker
 

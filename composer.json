@@ -10,6 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
+        "ext-bcmath": "^8.5",
         "ext-gd": "^8.5",
         "fakerphp/faker": "^1.24.1",
         "laravel/fortify": "^1.45",

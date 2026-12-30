@@ -2,7 +2,11 @@
 
 use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 new class extends Component {
@@ -19,7 +23,26 @@ new class extends Component {
             'password' => $this->currentPasswordRules(),
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        DB::transaction(function () use ($user): void {
+            $user = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! Hash::check($this->password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => __('auth.password'),
+                ]);
+            }
+
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->passkeys()->delete();
+            $user->orders()->update(['user_id' => null]);
+            $user->delete();
+        }, 3);
+
+        $logout();
 
         $this->redirect('/', navigate: true);
     }

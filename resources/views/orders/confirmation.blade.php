@@ -20,7 +20,7 @@
                         <td>{{ $product->name_en }}</td>
                     @endif
                     <td class="text-right">{{ $product->pivot->quantity }}</td>
-                    <td class="text-right">{{ $product->price }}€</td>
+                    <td class="text-right">{{ $product->pivot->unit_price }}€</td>
                 </tr>
             @empty
                 <p>{{ __('cart.no_products') }}</p>

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * @property string $user_id
+ * @property string|null $user_id
  * @property string $store_id
  * @property bool|int $is_open
  */
@@ -40,6 +40,6 @@ class Order extends Model
         // The order_lines pivot stores the quantity of each product in the order.
         return $this->belongsToMany(Product::class, 'order_lines')
             ->using(OrderLine::class)
-            ->withPivot('quantity');
+            ->withPivot('quantity', 'unit_price');
     }
 }

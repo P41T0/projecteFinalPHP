@@ -14,7 +14,7 @@ The home page (`home`) loads sections and eagerly loads visible products for vis
 
 Administration routes in `routes/web.php` use the `admin` middleware. `EnsureUserIsAdmin` calls `User::isAdmin()` and returns 404 for both guests and non-administrators. Administrators can create and edit products and sections and edit inventory quantities for existing stores. Empty controller methods do not imply that store creation or deletion is implemented.
 
-New products and sections are hidden by default. When a product is created, it is associated with each existing store with zero inventory. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated and replacing an image does not delete the previous file.
+New products and sections are hidden by default. Creating a product and associating it with each existing store at zero inventory is transactional. A newly uploaded image is removed if the database transaction fails, with cleanup failures logged. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated and replacing an image does not delete the previous file.
 
 The product detail view builds image URLs with `Storage::disk('public')->url()`, so they follow `APP_URL` or the optional `PUBLIC_STORAGE_URL`. A local installation needs `php artisan storage:link`; the Docker image includes the link, and both Compose files store uploads in the `uploads` volume. See the [README](../README.md#running-with-docker) before replacing an older app container.
 
@@ -36,7 +36,9 @@ Other route names are `home`, `catalog.product`, `contact`, `localization`, `das
 
 The cart form submits quantities and a store to `cart.update`. The request class and controller check order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
 
-Both confirmation routes check ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. The total uses the product's current price and pivot quantity, not a historical line price. The current flow does not implement payment or reserve or deduct stock on confirmation.
+Both confirmation routes check ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. Carts use current catalog prices, which administrators may change before confirmation. Confirmation locks the product rows and stores their server-side prices on the order lines; later catalog changes do not affect confirmed totals. Prices have two decimal places and totals use BCMath. Existing confirmed orders migrated without historical prices instead use the catalog price at migration time.
+
+Cart writes and account deletion lock the user row; updates and confirmation reload and lock the order before changing it. The database prevents duplicate product lines within an order. These locks rely on the database's row-locking behavior; SQLite does not provide equivalent concurrency guarantees. The current flow does not implement payment or reserve or deduct stock on confirmation.
 
 ## Data and relationships
 
@@ -46,9 +48,9 @@ Both confirmation routes check ownership. Confirming closes an open order with p
 | `sections` / `Section` | A section has many products; it has names and descriptions in three languages and `is_visible`. |
 | `products` / `Product` | Belongs to a section; has a price, optional image, `is_visible`, and relationships to stores and orders. |
 | `stores` / `Store` | Pickup store with town and contact details. |
-| `orders` / `Order` | Belongs to a user and has a `store_id`; `is_open` indicates cart state. |
+| `orders` / `Order` | Has a nullable `user_id` and a `store_id`; `is_open` indicates cart state. |
 | `store_inventory` / `StoreInventory` | Product-store pivot with `quantity`. |
-| `order_lines` / `OrderLine` | Product-order pivot with `quantity`. |
+| `order_lines` / `OrderLine` | Product-order pivot with `quantity` and the confirmed `unit_price`; product and order form a unique pair. |
 | `passkeys` / `Passkey` | WebAuthn credentials associated with users; the custom model is registered in `AppServiceProvider`. |
 
 Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `products(section_id, is_visible)` and `orders(user_id, is_open)`. Laravel's internal tables do not necessarily use the same key format.
@@ -87,6 +89,8 @@ Fortify enables registration, password reset, email verification, two-factor aut
 Password sign-in reports the same localized username-or-password error for an unknown email and an incorrect password, including for accounts with two-factor authentication. Missing fields retain their required-field validation messages; login throttling remains separate.
 
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
+
+Account deletion rechecks the password under a user-row lock, removes the user's database sessions, password-reset tokens and passkeys, detaches their orders, and deletes the user in one transaction. Other session drivers cannot authenticate the deleted user on a later request. Orders and their lines remain, as may data in backups, logs, and requests already in progress; this is not guaranteed legal anonymization. See the [upgrade precautions](../README.md#upgrading-order-prices-and-account-deletion).
 
 `/lang/{locale}` accepts `ca`, `en`, and `es`, stores `locale` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` migrates the former `idioma` session key without overriding a newer `locale` value and applies the selected or configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
 
