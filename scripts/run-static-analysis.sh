@@ -2,6 +2,8 @@
 
 set -e
 
+cd "$(dirname "$0")/.."
+
 echo "================================"
 echo "Static Analysis Suite"
 echo "================================"
@@ -16,7 +18,7 @@ fi
 
 # Run PHPStan
 echo "🔍 Running PHPStan..."
-vendor/bin/phpstan analyse app --level=max --no-progress || true
+vendor/bin/phpstan analyse app --level=max --no-progress --memory-limit=1G || true
 echo ""
 
 # Run Pest security tests

@@ -1,6 +1,8 @@
 # Static Analysis Suite for Windows
 # Run all static analysis tools
 
+Set-Location (Split-Path $PSScriptRoot -Parent)
+
 Write-Host "================================" -ForegroundColor Cyan
 Write-Host "Static Analysis Suite" -ForegroundColor Cyan
 Write-Host "================================" -ForegroundColor Cyan
@@ -15,7 +17,7 @@ if (-not (Test-Path "vendor")) {
 
 # Run PHPStan
 Write-Host "🔍 Running PHPStan..." -ForegroundColor Cyan
-& "vendor/bin/phpstan" analyse app --level=max --no-progress; $phpstan_result = $LASTEXITCODE
+& "vendor/bin/phpstan" analyse app --level=max --no-progress --memory-limit=1G; $phpstan_result = $LASTEXITCODE
 Write-Host ""
 
 # Run Pest security tests

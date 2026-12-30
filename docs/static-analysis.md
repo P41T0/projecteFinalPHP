@@ -9,7 +9,7 @@ This guide describes the repository's configured security and code-quality analy
 PHPStan is configured with Larastan in `phpstan.neon` at maximum level and analyzes `app/`.
 
 ```powershell
-vendor/bin/phpstan analyse app --level=max --no-progress
+vendor/bin/phpstan analyse app --level=max --no-progress --memory-limit=1G
 ```
 
 ### Semgrep
