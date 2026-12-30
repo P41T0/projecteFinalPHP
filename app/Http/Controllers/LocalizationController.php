@@ -14,6 +14,11 @@ class LocalizationController extends Controller
         // Persist the locale so subsequent requests use it too.
         session()->put('idioma', $idioma);
 
-        return redirect()->back();
+        // The previous URL comes from the Referer header, so never follow it to another host.
+        $previous = url()->previous();
+
+        return parse_url($previous, PHP_URL_HOST) === request()->getHost()
+            ? redirect()->to($previous)
+            : redirect()->route('inici');
     }
 }

@@ -58,7 +58,7 @@ class BotigaController extends Controller
         /** @var array{productes: array<array-key, int|string>} $validated */
         $validated = $request->validate([
             'productes' => ['required', 'array', 'min:1'],
-            'productes.*' => ['required', 'integer', 'min:0'],
+            'productes.*' => ['required', 'integer', 'min:0', 'max:1000000'],
         ]);
         $productes = $validated['productes'];
 

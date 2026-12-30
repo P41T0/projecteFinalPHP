@@ -20,7 +20,8 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
 
 COPY . .
-RUN rm -f bootstrap/cache/*.php \
+RUN rm -rf tests \
+    && rm -f bootstrap/cache/*.php \
     && composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scripts \
     && php artisan package:discover --ansi
 

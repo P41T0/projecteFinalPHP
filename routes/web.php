@@ -12,10 +12,12 @@ Route::get('/', [IniciController::class, 'index'])->name('inici');
 Route::get('/productes/{producte}', [IniciController::class, 'showProducte'])
     ->name('detall.producte');
 
-Route::get('/comprar/{producte}', [ComandaController::class, 'afegir'])->middleware(['auth'])->name('comprar');
-Route::get('/comprar', [ComandaController::class, 'afegir'])->middleware(['auth'])->name('comprarNP');
+// GET routes only read; POST routes change the order and are CSRF protected.
+Route::post('/comprar/{producte}', [ComandaController::class, 'afegir'])->middleware(['auth'])->name('comprar');
+Route::get('/comprar', [ComandaController::class, 'index'])->middleware(['auth'])->name('comprarNP');
 Route::post('/actualiza-quantitat/{comanda}', [ComandaController::class, 'canviQuantitat'])->middleware(['auth'])->name('actualiza.quantitat');
-Route::get('/confcompra/{comanda}', [ComandaController::class, 'confirmar'])->middleware(['auth'])->name('confirma.compres');
+Route::get('/confcompra/{comanda}', [ComandaController::class, 'show'])->middleware(['auth'])->name('confirma.compres');
+Route::post('/confcompra/{comanda}', [ComandaController::class, 'confirmar'])->middleware(['auth'])->name('confirma.compres.store');
 
 Route::get('/dashboard', [IniciController::class, 'index'])
     ->middleware(['auth', 'verified'])

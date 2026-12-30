@@ -33,14 +33,38 @@ class StaticAnalysisTest extends TestCase
 
     private const APP_DIR = __DIR__.'/../../app';
 
+    private const FIXTURE = __DIR__.'/../Fixtures/Security/VulnerableCodeExamples.php.fixture';
+
     /**
      * Test that dangerous functions are not used in the application code
      */
     public function test_no_dangerous_functions_used(): void
     {
+        $violations = $this->dangerousFunctions($this->getPhpFiles());
+
+        $this->assertEmpty(
+            $violations,
+            'Found dangerous functions in application code: '.json_encode($violations, JSON_PRETTY_PRINT)
+        );
+    }
+
+    /**
+     * Each detector must flag the intentionally vulnerable fixture, so a broken rule cannot pass silently.
+     */
+    public function test_detectors_flag_the_vulnerable_fixture(): void
+    {
+        $fixture = [new SplFileInfo(self::FIXTURE)];
+
+        foreach (['dangerousFunctions', 'weakRandomFunctions', 'sqlInjection', 'unprotectedModels', 'sensitiveLogging', 'hardcodedCredentials', 'pathTraversal', 'unboundQueries'] as $detector) {
+            $this->assertNotEmpty($this->{$detector}($fixture), "{$detector} did not flag the fixture");
+        }
+    }
+
+    private function dangerousFunctions(iterable $files): array
+    {
         $violations = [];
 
-        foreach ($this->getPhpFiles() as $file) {
+        foreach ($files as $file) {
             $content = file_get_contents($file->getRealPath());
 
             foreach (self::DANGEROUS_FUNCTIONS as $function => $risk) {
@@ -50,10 +74,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        $this->assertEmpty(
-            $violations,
-            'Found dangerous functions in application code: '.json_encode($violations, JSON_PRETTY_PRINT)
-        );
+        return $violations;
     }
 
     /**
@@ -61,9 +82,19 @@ class StaticAnalysisTest extends TestCase
      */
     public function test_no_weak_random_functions(): void
     {
+        $violations = $this->weakRandomFunctions($this->getPhpFiles());
+
+        $this->assertEmpty(
+            $violations,
+            'Found weak random functions: '.json_encode($violations, JSON_PRETTY_PRINT)
+        );
+    }
+
+    private function weakRandomFunctions(iterable $files): array
+    {
         $violations = [];
 
-        foreach ($this->getPhpFiles() as $file) {
+        foreach ($files as $file) {
             $content = file_get_contents($file->getRealPath());
 
             foreach (self::WEAK_RANDOM as $function => $risk) {
@@ -73,12 +104,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        // Note: Some uses might be legitimate (non-security)
-        $this->assertLessThanOrEqual(
-            2,
-            count($violations),
-            'Found weak random functions: '.json_encode($violations, JSON_PRETTY_PRINT)
-        );
+        return $violations;
     }
 
     /**
@@ -86,10 +112,19 @@ class StaticAnalysisTest extends TestCase
      */
     public function test_no_sql_injection_patterns(): void
     {
+        $violations = $this->sqlInjection($this->getPhpFiles());
+
+        $this->assertEmpty(
+            $violations,
+            'Found potential SQL injection patterns: '.json_encode($violations, JSON_PRETTY_PRINT)
+        );
+    }
+
+    private function sqlInjection(iterable $files): array
+    {
         $violations = [];
 
-        foreach ($this->getPhpFiles() as $file) {
-            $content = file_get_contents($file->getRealPath());
+        foreach ($files as $file) {
             $lines = file($file->getRealPath(), FILE_SKIP_EMPTY_LINES);
 
             foreach ($lines as $lineNum => $line) {
@@ -101,10 +136,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        $this->assertEmpty(
-            $violations,
-            'Found potential SQL injection patterns: '.json_encode($violations, JSON_PRETTY_PRINT)
-        );
+        return $violations;
     }
 
     /**
@@ -112,14 +144,19 @@ class StaticAnalysisTest extends TestCase
      */
     public function test_models_have_fillable_or_guarded(): void
     {
+        $violations = $this->unprotectedModels($this->getPhpFilesIn(self::APP_DIR.'/Models'));
+
+        $this->assertEmpty(
+            $violations,
+            'Models without mass assignment protection: '.implode(', ', $violations)
+        );
+    }
+
+    private function unprotectedModels(iterable $files): array
+    {
         $violations = [];
-        $modelsDir = self::APP_DIR.'/Models';
 
-        if (! is_dir($modelsDir)) {
-            $this->markTestSkipped('Models directory not found');
-        }
-
-        foreach ($this->getPhpFilesIn($modelsDir) as $file) {
+        foreach ($files as $file) {
             $content = file_get_contents($file->getRealPath());
 
             // Check if it's an Eloquent model (extends Model)
@@ -131,10 +168,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        $this->assertEmpty(
-            $violations,
-            'Models without mass assignment protection: '.implode(', ', $violations)
-        );
+        return $violations;
     }
 
     /**
@@ -157,7 +191,8 @@ class StaticAnalysisTest extends TestCase
                 // Check for unescaped output: {!! $variable !!}
                 if (preg_match('/\{!!\s*\$\w+.*!!\}/', $line)) {
                     // Check if it's not in a comment or intentional (HTML content)
-                    if (! preg_match('/@php|comment|\/\/|safe|html/i', $line)) {
+                    // The two-factor QR code is an SVG generated server-side by Fortify.
+                    if (! preg_match('/@php|comment|\/\/|safe|html|\$qrCodeSvg/i', $line)) {
                         $violations[$file->getRealPath()][] = 'Line '.($lineNum + 1).': Unescaped output {!! !!} - XSS risk';
                     }
                 }
@@ -165,9 +200,8 @@ class StaticAnalysisTest extends TestCase
         }
 
         // Note: Some uses might be legitimate for HTML content
-        $this->assertLessThanOrEqual(
-            10,
-            count($violations),
+        $this->assertEmpty(
+            $violations,
             'Found potential XSS vulnerabilities: '.json_encode($violations, JSON_PRETTY_PRINT)
         );
     }
@@ -190,7 +224,7 @@ class StaticAnalysisTest extends TestCase
             // Check if the controller has methods that might need authorization
             if (preg_match('/public\s+function\s+(update|delete|destroy|edit|show)\s*\(/', $content)) {
                 // These methods typically need authorization
-                if (! preg_match('/authorize\(|gate|policy|can\(|cannot\(|abort_unless|abort_if/', $content)) {
+                if (! preg_match('/authorize\(|authorizeAdmin\(|gate|policy|can\(|cannot\(|abort_unless|abort_if/', $content)) {
                     // Allow if it's a resource or index controller without sensitive operations
                     if (! preg_match('/index|create/i', $file->getFilename())) {
                         $violations[] = $file->getFilename().': May be missing authorization checks';
@@ -200,9 +234,8 @@ class StaticAnalysisTest extends TestCase
         }
 
         // Heuristic source scan only; framework conventions and indirect checks can cause false positives or misses.
-        $this->assertLessThanOrEqual(
-            5,
-            count($violations),
+        $this->assertEmpty(
+            $violations,
             'Review these controllers for authorization: '.implode(', ', $violations)
         );
     }
@@ -211,6 +244,16 @@ class StaticAnalysisTest extends TestCase
      * Test that sensitive data is not logged
      */
     public function test_no_sensitive_data_logging(): void
+    {
+        $violations = $this->sensitiveLogging($this->getPhpFiles());
+
+        $this->assertEmpty(
+            $violations,
+            'Found potential sensitive data logging: '.json_encode($violations, JSON_PRETTY_PRINT)
+        );
+    }
+
+    private function sensitiveLogging(iterable $files): array
     {
         $violations = [];
         $sensitivePatterns = [
@@ -221,7 +264,7 @@ class StaticAnalysisTest extends TestCase
             'credit_card' => 'Credit card data should not be logged',
         ];
 
-        foreach ($this->getPhpFiles() as $file) {
+        foreach ($files as $file) {
             $lines = file($file->getRealPath(), FILE_SKIP_EMPTY_LINES);
 
             foreach ($lines as $lineNum => $line) {
@@ -235,10 +278,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        $this->assertEmpty(
-            $violations,
-            'Found potential sensitive data logging: '.json_encode($violations, JSON_PRETTY_PRINT)
-        );
+        return $violations;
     }
 
     /**
@@ -265,9 +305,8 @@ class StaticAnalysisTest extends TestCase
         }
 
         // Heuristic source scan only; framework conventions and indirect checks can cause false positives or misses.
-        $this->assertLessThanOrEqual(
-            5,
-            count($violations),
+        $this->assertEmpty(
+            $violations,
             'Review these controllers for input validation: '.implode(', ', $violations)
         );
     }
@@ -276,6 +315,16 @@ class StaticAnalysisTest extends TestCase
      * Test for hardcoded credentials in code
      */
     public function test_no_hardcoded_credentials(): void
+    {
+        $violations = $this->hardcodedCredentials($this->getPhpFiles());
+
+        $this->assertEmpty(
+            $violations,
+            'Found hardcoded credentials: '.json_encode($violations, JSON_PRETTY_PRINT)
+        );
+    }
+
+    private function hardcodedCredentials(iterable $files): array
     {
         $violations = [];
         $patterns = [
@@ -286,7 +335,7 @@ class StaticAnalysisTest extends TestCase
             '/DATABASE_PASSWORD\s*=\s*["\'][^"\']+["\']/' => 'Database password in code',
         ];
 
-        foreach ($this->getPhpFiles() as $file) {
+        foreach ($files as $file) {
             $content = file_get_contents($file->getRealPath());
 
             // Skip .env files
@@ -301,10 +350,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        $this->assertEmpty(
-            $violations,
-            'Found hardcoded credentials: '.json_encode($violations, JSON_PRETTY_PRINT)
-        );
+        return $violations;
     }
 
     /**
@@ -312,10 +358,19 @@ class StaticAnalysisTest extends TestCase
      */
     public function test_no_path_traversal_patterns(): void
     {
+        $violations = $this->pathTraversal($this->getPhpFiles());
+
+        $this->assertEmpty(
+            $violations,
+            'Found potential path traversal vulnerabilities: '.json_encode($violations, JSON_PRETTY_PRINT)
+        );
+    }
+
+    private function pathTraversal(iterable $files): array
+    {
         $violations = [];
 
-        foreach ($this->getPhpFiles() as $file) {
-            $content = file_get_contents($file->getRealPath());
+        foreach ($files as $file) {
             $lines = file($file->getRealPath(), FILE_SKIP_EMPTY_LINES);
 
             foreach ($lines as $lineNum => $line) {
@@ -325,18 +380,14 @@ class StaticAnalysisTest extends TestCase
                     $contextLines = array_slice($lines, max(0, $lineNum - 5), 6);
                     $context = implode('', $contextLines);
 
-                    if (! preg_match('/(realpath|str_replace|preg_replace|filter|validate|basename|dirname|pathinfo)/', $context)) {
+                    if (! preg_match('/(realpath|getRealPath|str_replace|preg_replace|filter|validate|basename|dirname|pathinfo)/', $context)) {
                         $violations[$file->getRealPath()][] = 'Line '.($lineNum + 1).': Possible path traversal with $variable';
                     }
                 }
             }
         }
 
-        $this->assertLessThanOrEqual(
-            3,
-            count($violations),
-            'Found potential path traversal vulnerabilities: '.json_encode($violations, JSON_PRETTY_PRINT)
-        );
+        return $violations;
     }
 
     /**
@@ -369,9 +420,8 @@ class StaticAnalysisTest extends TestCase
         }
 
         // Shared layouts or middleware may provide CSRF protection outside the checked view file.
-        $this->assertLessThanOrEqual(
-            1,
-            count($violations),
+        $this->assertEmpty(
+            $violations,
             'Found forms without CSRF tokens: '.implode(', ', $violations)
         );
     }
@@ -416,10 +466,19 @@ class StaticAnalysisTest extends TestCase
      */
     public function test_database_queries_use_parameters(): void
     {
+        $violations = $this->unboundQueries($this->getPhpFiles());
+
+        $this->assertEmpty(
+            $violations,
+            'Found queries without proper parameter binding: '.json_encode($violations, JSON_PRETTY_PRINT)
+        );
+    }
+
+    private function unboundQueries(iterable $files): array
+    {
         $violations = [];
 
-        foreach ($this->getPhpFiles() as $file) {
-            $content = file_get_contents($file->getRealPath());
+        foreach ($files as $file) {
             $lines = file($file->getRealPath(), FILE_SKIP_EMPTY_LINES);
 
             foreach ($lines as $lineNum => $line) {
@@ -432,10 +491,7 @@ class StaticAnalysisTest extends TestCase
             }
         }
 
-        $this->assertEmpty(
-            $violations,
-            'Found queries without proper parameter binding: '.json_encode($violations, JSON_PRETTY_PRINT)
-        );
+        return $violations;
     }
 
     /**

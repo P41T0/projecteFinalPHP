@@ -14,10 +14,12 @@ use Illuminate\Validation\ValidationException;
 
 class ComandaController extends Controller
 {
-    public function afegir(Producte $producte): View
+    public function afegir(Producte $producte): RedirectResponse
     {
         $user = Auth::user();
         abort_unless($user instanceof User, 403);
+        // Hidden products and sections cannot be ordered, even with a handcrafted request.
+        abort_unless($producte->mostra_prod && $producte->seccio?->mostra_sec, 404);
 
         // Reuse the authenticated user's open order, or create one if it does not exist.
         $comanda = $user->comandes()->where('oberta', true)->first();
@@ -38,47 +40,29 @@ class ComandaController extends Controller
             // A new product starts in the order with quantity one.
             $comanda->productes()->attach($producte->id, ['quantitat' => $novaQuantitat]);
         }
-        // Count distinct product lines; quantities contribute only to the price total.
-        $preuTotal = 0;
-        $numProds = 0;
-        foreach ($comanda->productes as $prods) {
-            $preuTotal += $prods->preu_unitari * $prods->pivot->quantitat;
-            $numProds++;
-        }
-        $usuari = $user->id;
-        $botiga = Botiga::all();
 
-        return view('compres.detall', ['numProductes' => $numProds, 'comanda' => $comanda, 'preuTotal' => $preuTotal, 'usuari' => $usuari, 'botigues' => $botiga]);
+        return redirect()->route('comprarNP');
     }
 
-    public function confirmar(Comanda $comanda): View
+    public function confirmar(Comanda $comanda): RedirectResponse
     {
         // Orders are private: a logged-in user can only confirm their own order.
         abort_unless($comanda->usuari_id === Auth::id(), 403);
 
-        $missatge = '';
-        $preuTotal = 0;
-        $botiga = Botiga::findOrFail($comanda->botiga_id)->poblacio;
+        // A closed order is already confirmed and must not be changed again.
         if ($comanda->oberta != 1) {
-            // A closed order is already confirmed and must not be changed again.
-            foreach ($comanda->productes as $prods) {
-                $preuTotal += $prods->preu_unitari * $prods->pivot->quantitat;
-            }
-            $missatge = 0;
-        } elseif ($comanda->productes->isEmpty()) {
-            $missatge = 1;
-        } else {
-            // Closing the order represents the confirmation of the purchase.
-            $comanda->oberta = false;
-            $comanda->save();
-
-            foreach ($comanda->productes as $prods) {
-                $preuTotal += $prods->preu_unitari * $prods->pivot->quantitat;
-            }
-            $missatge = 2;
+            return redirect()->route('confirma.compres', $comanda->id);
         }
 
-        return view('compres.confirma', compact('comanda', 'missatge', 'preuTotal', 'botiga'));
+        if ($comanda->productes->isEmpty()) {
+            return redirect()->route('comprarNP');
+        }
+
+        // Closing the order represents the confirmation of the purchase.
+        $comanda->oberta = false;
+        $comanda->save();
+
+        return redirect()->route('confirma.compres', $comanda->id)->with('confirmed', true);
     }
 
     public function canviQuantitat(Request $request, Comanda $comanda): RedirectResponse
@@ -132,9 +116,24 @@ class ComandaController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * Show the open order without creating or changing it.
      */
-    public function index(): void {}
+    public function index(): View
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        $comanda = $user->comandes()->where('oberta', true)->first();
+        // Count distinct product lines; quantities contribute only to the price total.
+        $preuTotal = 0;
+        $numProds = 0;
+        foreach ($comanda->productes ?? [] as $prods) {
+            $preuTotal += $prods->preu_unitari * $prods->pivot->quantitat;
+            $numProds++;
+        }
+
+        return view('compres.detall', ['numProductes' => $numProds, 'comanda' => $comanda, 'preuTotal' => $preuTotal, 'botigues' => Botiga::all()]);
+    }
 
     /**
      * Show the form for creating a new resource.
@@ -147,9 +146,26 @@ class ComandaController extends Controller
     public function store(Request $request): void {}
 
     /**
-     * Display the specified resource.
+     * Show a confirmed order. Open orders are sent back to the cart.
      */
-    public function show(Comanda $comanda): void {}
+    public function show(Comanda $comanda): View|RedirectResponse
+    {
+        abort_unless($comanda->usuari_id === Auth::id(), 403);
+
+        if ($comanda->oberta == 1) {
+            return redirect()->route('comprarNP');
+        }
+
+        $preuTotal = 0;
+        foreach ($comanda->productes as $prods) {
+            $preuTotal += $prods->preu_unitari * $prods->pivot->quantitat;
+        }
+        // State 2 announces a fresh confirmation; state 0 is a later visit.
+        $missatge = session('confirmed') ? 2 : 0;
+        $botiga = Botiga::findOrFail($comanda->botiga_id)->poblacio;
+
+        return view('compres.confirma', compact('comanda', 'missatge', 'preuTotal', 'botiga'));
+    }
 
     /**
      * Show the form for editing the specified resource.

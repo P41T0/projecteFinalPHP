@@ -27,6 +27,11 @@ class SetSecurityHeaders
         // Inline scripts and eval remain allowed for existing frontend integrations.
         $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';");
 
+        // Browsers ignore HSTS over plain HTTP, so only send it on secure requests.
+        if ($request->secure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
+        }
+
         // Send a referrer only with details appropriate for the cross-origin policy.
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 

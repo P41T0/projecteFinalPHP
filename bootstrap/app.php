@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Reject forged Host headers: only the APP_URL host and its subdomains are accepted.
+        $middleware->trustHosts();
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToGroup('web', SetSecurityHeaders::class);
 

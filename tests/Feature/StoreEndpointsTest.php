@@ -135,8 +135,8 @@ test('cart counts, order messages and validation follow the selected locale', fu
 
     $this->actingAs($user)->withSession(['idioma' => $locale]);
 
-    $this->get(route('comprar', $product))->assertOk()->assertSee($single);
-    $this->get(route('comprar', $second))->assertOk()->assertSee($plural);
+    $this->followingRedirects()->post(route('comprar', $product))->assertOk()->assertSee($single);
+    $this->followingRedirects()->post(route('comprar', $second))->assertOk()->assertSee($plural);
 
     $order = $user->comandes()->where('oberta', true)->firstOrFail();
     $this->postJson(route('actualiza.quantitat', $order), [
@@ -144,7 +144,7 @@ test('cart counts, order messages and validation follow the selected locale', fu
         'productes' => [$other->id => 1],
     ])->assertUnprocessable()->assertJsonPath('errors.productes.0', $error);
 
-    $this->get(route('confirma.compres', $order))
+    $this->followingRedirects()->post(route('confirma.compres.store', $order))
         ->assertOk()
         ->assertSee($confirmed)
         ->assertSee('200')
@@ -248,11 +248,11 @@ test('the cart looks up an open order without loading closed orders', function (
 
     DB::enableQueryLog();
     DB::flushQueryLog();
-    $response = $this->actingAs($user)->get(route('comprar', $product));
+    $response = $this->actingAs($user)->post(route('comprar', $product));
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    $response->assertOk();
+    $response->assertRedirect(route('comprarNP'));
     $this->assertDatabaseHas('linia_comanda', ['comanda_id' => $order->id, 'producte_id' => $product->id]);
     $orderQueries = collect($queries)->filter(
         fn (array $query) => preg_match('/\bfrom\s+[`"]?comanda[`"]?/i', $query['query'])
@@ -698,11 +698,15 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     $store = endpointStore();
     $owner = User::factory()->create();
 
-    $this->get(route('comprar', $product))
+    $this->get(route('comprar', $product))->assertMethodNotAllowed();
+    $this->post(route('comprar', $product))
+        ->assertRedirect(route('login'));
+    $this->post(route('confirma.compres.store', (string) Str::uuid7()))
         ->assertRedirect(route('login'));
 
     $this->actingAs($owner)
-        ->get(route('comprar', $product))
+        ->followingRedirects()
+        ->post(route('comprar', $product))
         ->assertOk()
         ->assertSee($product->nom_en);
 
@@ -762,12 +766,71 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     ])->assertForbidden();
 
     $this->get(route('confirma.compres', $otherOrder))->assertForbidden();
+    $this->post(route('confirma.compres.store', $otherOrder))->assertForbidden();
+    $this->assertDatabaseHas('comanda', ['id' => $otherOrder->id, 'oberta' => true]);
 
-    $this->get(route('confirma.compres', $order))->assertOk();
+    // Following a link must never confirm an order.
+    $this->get(route('confirma.compres', $order))->assertRedirect(route('comprarNP'));
+    $this->assertDatabaseHas('comanda', ['id' => $order->id, 'oberta' => true]);
+
+    $this->post(route('confirma.compres.store', $order))->assertRedirect(route('confirma.compres', $order));
     $this->assertDatabaseHas('comanda', ['id' => $order->id, 'oberta' => false]);
+    $this->get(route('confirma.compres', $order))->assertOk();
 });
+
+test('viewing the cart does not create an order', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('comprarNP'))
+        ->assertOk()
+        ->assertSee(__('cart.empty'));
+
+    $this->assertDatabaseCount('comanda', 0);
+});
+
+test('hidden products cannot be added to the cart', function (bool $productVisible, bool $sectionVisible) {
+    $product = endpointProduct(endpointSection(['mostra_sec' => $sectionVisible]), ['mostra_prod' => $productVisible]);
+    endpointStore();
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('comprar', $product))
+        ->assertNotFound();
+
+    $this->assertDatabaseCount('comanda', 0);
+    $this->assertDatabaseCount('linia_comanda', 0);
+})->with([
+    'hidden product' => [false, true],
+    'hidden section' => [true, false],
+]);
 
 test('locale endpoint accepts supported locales and rejects unknown locales', function () {
     $this->get('/lang/ca')->assertRedirect();
     $this->get('/lang/fr')->assertNotFound();
+});
+
+test('locale switching only returns to pages on the same host', function () {
+    $this->from(route('contacte'))->get('/lang/ca')->assertRedirect(route('contacte'));
+    $this->from('https://attacker.example/phishing')->get('/lang/ca')->assertRedirect(route('inici'));
+});
+
+test('transport security is only announced over https', function () {
+    $this->get('http://localhost/')->assertHeaderMissing('Strict-Transport-Security');
+    $this->get('https://localhost/')->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+});
+
+test('prices and stock above the allowed maximum are rejected', function () {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+    $store->productes()->attach($product->id, ['quantitat' => 3]);
+    $this->actingAs(endpointAdmin());
+
+    foreach ([route('productes.store'), route('productes.update', $product)] as $url) {
+        $this->putJson($url, endpointProductPayload($section->id, ['preu' => '1000001']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('preu');
+    }
+
+    $this->putJson(route('botigues.update', $store), ['productes' => [$product->id => 1000001]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors("productes.{$product->id}");
 });
