@@ -143,12 +143,18 @@ docker run --rm project-frontend-audit pnpm audit
 | --- | --- |
 | Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: malformed input, admin-only pages and writes for guests and non-administrators, authentication, ownership, unchanged data on rejection, and queries. |
 | Product image uploads | `tests/Feature/StoreEndpointsTest.php`: rejected disguised and malformed files, size and dimension limits, supported formats, and generated storage names. |
-| Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, PHP translation keys, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
-| Login, registration, recovery, or two-factor authentication | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php`; login tests cover localized generic credential failures, missing fields, and two-factor accounts. Registration tests cover invalid input, duplicate emails, and rejected admin assignment. |
+| Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, PHP translation keys, absence of JSON phrase catalogs, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
+| Login, registration, recovery, or two-factor authentication | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php`; login tests cover localized generic credential failures in rendered pages and JSON responses, missing fields, and two-factor accounts. Registration tests cover invalid input, duplicate emails, and rejected admin assignment. |
 | Profile, appearance, password, or passkeys | `tests/Feature/Settings/`. |
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
 
 For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies. The browser workflow only runs when its token is available and uses an external suite; do not assume browser tests are available locally.
+
+For focused localization, storefront, error-page, and password sign-in checks in a disposable SQLite container, run:
+
+```powershell
+docker compose --profile test run --build --rm test php artisan test tests/Feature/LocalizationTest.php tests/Feature/ErrorPagesTest.php tests/Feature/StoreEndpointsTest.php tests/Feature/Auth/AuthenticationTest.php
+```
 
 For focused SQLite validation of identifier migration and passkey authentication in Docker, run:
 

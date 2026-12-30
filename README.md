@@ -21,6 +21,10 @@ The obsolete Volt provider was removed because the application uses Livewire 4 p
 
 The default application name is `Electronics store`. Existing installations keep their configured `APP_NAME`; update it in the deployment environment if necessary. It is also used in notification titles and, by default, the mail sender name.
 
+## Languages
+
+The interface supports Catalan, Spanish, and English. The language switcher stores the selection in the session; catalog names and descriptions are stored separately for each language. See the [architecture guide](docs/architecture.md#authentication-and-locale) for translation conventions and limitations.
+
 ## Official Documentation
 
 - [Laravel 13](https://laravel.com/docs/13.x)
