@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 
 test('selected locale is retained for authentication and settings pages', function (string $locale, string $loginText, string $settingsText) {
     $this->get('/lang/'.$locale);
@@ -59,4 +62,20 @@ test('passkey prompts translate their placeholders in every supported locale', f
     ['ca', 'clau d\'accés «Phone»'],
     ['es', 'clave de acceso «Phone»'],
     ['en', 'passkey "Phone"'],
+]);
+
+test('new validation and password rules return localized messages', function (string $locale, string $lowercase, string $mixed, string $numbers) {
+    App::setLocale($locale);
+
+    $validator = Validator::make(
+        ['code' => 'ABC', 'password' => 'lowercase'],
+        ['code' => ['lowercase'], 'password' => [Password::min(4)->mixedCase()->numbers()]],
+    );
+
+    expect($validator->errors()->get('code'))->toContain($lowercase)
+        ->and($validator->errors()->get('password'))->toContain($mixed, $numbers);
+})->with([
+    ['ca', 'El camp code ha d’estar en minúscules.', 'El camp contrasenya ha de contenir almenys una lletra majúscula i una de minúscula.', 'El camp contrasenya ha de contenir almenys un número.'],
+    ['es', 'El campo code debe estar en minúsculas.', 'El campo contraseña debe contener al menos una letra mayúscula y una minúscula.', 'El campo contraseña debe contener al menos un número.'],
+    ['en', 'The code field must be lowercase.', 'The password field must contain at least one uppercase and one lowercase letter.', 'The password field must contain at least one number.'],
 ]);
