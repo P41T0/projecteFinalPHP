@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
@@ -89,3 +91,58 @@ test('the retained welcome template supports every locale', function (string $lo
     ['es', 'Empecemos', 'Documentación'],
     ['en', "Let's get started", 'Documentation'],
 ]);
+
+test('literal translation calls use keys available in every locale', function () {
+    $violations = [];
+    $files = [...File::allFiles(app_path()), ...File::allFiles(resource_path('views'))];
+
+    foreach ($files as $file) {
+        if ($file->getExtension() !== 'php') {
+            continue;
+        }
+
+        preg_match_all('~\b(?:__|trans|trans_choice)\(\s*([\'"])([^\'"]*)\1~', $file->getContents(), $matches);
+
+        foreach ($matches[2] as $key) {
+            if (! preg_match('/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/', $key)) {
+                $violations[] = "{$file->getRelativePathname()}: invalid key {$key}";
+
+                continue;
+            }
+
+            foreach (['ca', 'es', 'en'] as $locale) {
+                if (! Lang::hasForLocale($key, $locale)) {
+                    $violations[] = "{$file->getRelativePathname()}: missing {$key} in {$locale}";
+                }
+            }
+        }
+    }
+
+    $this->assertSame([], $violations, implode("\n", $violations));
+});
+
+test('application translation groups have matching keys and placeholders', function () {
+    foreach (['account', 'admin', 'cart', 'errors', 'storefront', 'welcome'] as $group) {
+        $english = require lang_path("en/{$group}.php");
+        $englishKeys = array_keys($english);
+        sort($englishKeys);
+
+        foreach (['ca', 'es'] as $locale) {
+            $translated = require lang_path("{$locale}/{$group}.php");
+            $translatedKeys = array_keys($translated);
+            sort($translatedKeys);
+            $this->assertSame($englishKeys, $translatedKeys, "{$locale}/{$group} keys differ");
+
+            foreach ($english as $key => $value) {
+                preg_match_all('/:[a-z][a-z0-9_]*/i', $value, $expected);
+                preg_match_all('/:[a-z][a-z0-9_]*/i', $translated[$key], $actual);
+                $expectedPlaceholders = array_unique($expected[0]);
+                $actualPlaceholders = array_unique($actual[0]);
+                sort($expectedPlaceholders);
+                sort($actualPlaceholders);
+
+                $this->assertSame($expectedPlaceholders, $actualPlaceholders, "{$locale}/{$group}.{$key} placeholders differ");
+            }
+        }
+    }
+});
