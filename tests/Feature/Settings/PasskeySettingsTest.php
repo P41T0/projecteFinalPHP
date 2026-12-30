@@ -38,6 +38,14 @@ test('passkey security settings require authentication and password confirmation
         ->assertRedirect(route('password.confirm'));
 });
 
+test('passkey security page title follows the selected locale', function () {
+    $this->actingAs(User::factory()->create())
+        ->withSession(['auth.password_confirmed_at' => time(), 'idioma' => 'es'])
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertSee('<title>Configuración de seguridad</title>', false);
+});
+
 test('passkey security settings list only the authenticated user passkeys', function () {
     $user = User::factory()->create();
     $otherUser = User::factory()->create();

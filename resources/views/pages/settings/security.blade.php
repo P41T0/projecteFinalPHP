@@ -5,7 +5,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Title('Security settings')] class extends Component {
+new #[Title('account.security_settings')] class extends Component {
     #[Locked]
     public array $passkeys = [];
 
