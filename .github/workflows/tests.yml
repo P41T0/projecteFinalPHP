@@ -30,7 +30,7 @@ jobs:
         uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: gd
+          extensions: bcmath, gd
           tools: composer:v2
           coverage: xdebug
 

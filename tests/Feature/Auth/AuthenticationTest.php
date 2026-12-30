@@ -39,7 +39,7 @@ test('users can authenticate using the login screen', function () {
 test('invalid login credentials show the same localized error', function (string $locale, string $message, string $invalidCredential, bool $twoFactor) {
     $user = $twoFactor ? User::factory()->withTwoFactor()->create() : User::factory()->create();
 
-    $response = $this->withSession(['idioma' => $locale])
+    $response = $this->withSession(['locale' => $locale])
         ->from(route('login'))
         ->post(route('login.store'), [
             'email' => $invalidCredential !== 'password' ? 'unknown@example.com' : $user->email,
@@ -61,7 +61,7 @@ test('invalid login credentials show the same localized error', function (string
 test('invalid login credentials return the localized error in JSON', function () {
     $user = User::factory()->create();
 
-    $this->withSession(['idioma' => 'es'])
+    $this->withSession(['locale' => 'es'])
         ->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['email' => 'Usuario o contraseña incorrecta.']);
@@ -70,7 +70,7 @@ test('invalid login credentials return the localized error in JSON', function ()
 });
 
 test('missing login fields retain their required validation errors', function (array $credentials, array $missing) {
-    $response = $this->withSession(['idioma' => 'ca'])
+    $response = $this->withSession(['locale' => 'ca'])
         ->post(route('login.store'), $credentials);
 
     $response->assertSessionHasErrors($missing);
@@ -109,7 +109,7 @@ test('users can logout', function () {
 
     $response = $this->actingAs($user)->post(route('logout'));
 
-    $response->assertRedirect(route('inici'));
+    $response->assertRedirect(route('home'));
 
     $this->assertGuest();
 });

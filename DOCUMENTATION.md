@@ -27,14 +27,17 @@ This is the entry point for the Electronics Store project documentation. The REA
 | `app/Http/Middleware/` | Locale and administrator middleware and security headers |
 | `app/Models/` | Eloquent models and UUIDv7 application relationships |
 | `app/Actions/Fortify/`, `app/Concerns/`, `app/Providers/` | Authentication actions, shared validation, and Fortify/passkey configuration |
-| `app/Examples/` | Intentionally vulnerable examples used only to exercise static security tests |
 | `resources/views/` | Blade storefront, administration pages, layouts, and Livewire page components |
 | `resources/css/`, `resources/js/`, `vite.config.js` | Tailwind CSS, Vite Plus, and passkey frontend integration |
 | `lang/` | Interface translations for Catalan, Spanish, and English |
 | `database/migrations/`, `database/seeders/` | Schema, indexes, UUID migrations, and demonstration data |
 | `tests/Feature/` | Pest feature tests, including administration, cart, auth, settings, locale, and migrations |
 | `tests/Security/` | Static security-analysis tests |
+| `tests/Fixtures/Security/` | Intentionally vulnerable code used only by the security tests; excluded from the production image |
 | `.github/workflows/` | Lint, test, security, CodeQL, and optional browser CI |
+| `app/Http/Requests/` | Validation and authorization for store administration and cart input |
+| `compose.yaml`, `compose.prod.yaml` | Local development and production Docker configurations |
+| `scripts/` | Local static-analysis helper scripts |
 | `docs/` | Architecture, validation, CI, formatting, and static-analysis guides |
 
 ## Quick start
@@ -65,7 +68,7 @@ Do not run `composer setup`, migrations, seeders, or rollback operations against
 | Frontend | Livewire 4 and Flux UI |
 | Styling | Tailwind CSS 4 |
 | Authentication | Fortify 1.45+, passkeys 0.3.1+, optional two-factor authentication |
-| Frontend tooling | Vite Plus 1.11, pnpm 12.30.1 |
+| Frontend tooling | Vite Plus 1.12, pnpm 12.31.0 |
 | PHP | 8.5+ with GD support |
 | Node.js | 22.18.0, 24.11.0, or 26+ |
 | Database | MySQL 26.10 in Docker; SQLite in the default test environment |
@@ -105,19 +108,16 @@ Use [docs/validation.md](docs/validation.md) to select the right test file and t
 - Passkeys require HTTPS or `localhost`, and `APP_KEY` must remain stable.
 - Product uploads accept JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 x 4096 pixels.
 - Original uploaded files are retained and are not re-encoded or sanitized.
-- Docker Compose persists MySQL data but does not persist `storage/app/public` uploads.
+- Docker Compose persists MySQL data and `storage/app/public` uploads in volumes.
+- Production uses [compose.prod.yaml](compose.prod.yaml); see the [README](README.md#production-with-docker).
 - The current cart and order flow does not implement payment, inventory reservation, or stock deduction.
 
 Keep credentials, `.env`, and uploaded sensitive files out of source control. Review [SECURITY.md](SECURITY.md) for vulnerability reporting and [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes.
 
-## Security and formatting reports
+## Security and formatting checks
 
-- [SECURITY_FIX_REPORT.md](SECURITY_FIX_REPORT.md) describes previously identified security fixes and their validation.
-- [SECURITY_TESTS_MAPPING.md](SECURITY_TESTS_MAPPING.md) maps static tests to vulnerability categories.
-- [VULNERABLE_EXAMPLES_TEST_RESULTS.md](VULNERABLE_EXAMPLES_TEST_RESULTS.md) documents vulnerable-example test behavior.
-- [tests/Security/StaticAnalysisTest.php](tests/Security/StaticAnalysisTest.php) contains the static checks.
+- [tests/Security/StaticAnalysisTest.php](tests/Security/StaticAnalysisTest.php) contains the static security checks.
 - [tests/Feature/FormattingTest.php](tests/Feature/FormattingTest.php) contains formatting validation coverage.
-- [PRETTIER_SETUP_SUMMARY.md](PRETTIER_SETUP_SUMMARY.md) documents the Prettier integration.
 
 ## Status
 

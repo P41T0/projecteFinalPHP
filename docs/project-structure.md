@@ -44,7 +44,7 @@ The main route files are:
 
 The web middleware group includes `SetLocale` and `SetSecurityHeaders`. `EnsureUserIsAdmin` implements the `admin` alias and returns 404 for guests and non-administrators. Individual routes may additionally require `auth`, `verified`, or `password.confirm`.
 
-Existing state-changing routes use the HTTP methods declared in `routes/web.php`; do not assume REST semantics when changing them. Before adding a route, review the existing names and verbs and preserve authorization.
+Cart and order changes use `POST` or `PUT`; `GET` routes must not change data (the language switcher only stores a session preference). Some creation routes use `PUT`, so do not assume REST semantics. Before adding a route, review the existing names and verbs and preserve authorization.
 
 ## Controllers
 
@@ -52,15 +52,23 @@ Controllers are in `app/Http/Controllers/` and group operations by domain:
 
 | Controller | Responsibility |
 | --- | --- |
-| `IniciController` | Home page, public product detail, and contact page. |
-| `ProducteController` | Product selection, creation, editing, and image uploads. |
-| `SeccioController` | Section selection and management. |
-| `BotigaController` | Store selection and inventory editing. |
-| `ComandaController` | Open-order reuse, cart quantities, pickup store, and confirmation. |
+| `HomeController` | Home page, public product detail, and contact page. |
+| `ProductController` | Product selection, creation, editing, and image uploads. |
+| `SectionController` | Section selection and management. |
+| `StoreController` | Store selection and inventory editing. |
+| `OrderController` | Open-order reuse, cart quantities, pickup store, and confirmation. |
 | `LocalizationController` | Locale changes between `ca`, `es`, and `en`. |
 | `Controller` | Base controller and administrator helper. |
 
-Controllers validate incoming data and raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
+Form Requests in `app/Http/Requests/` validate incoming store data:
+
+| Request | Used by |
+| --- | --- |
+| `AdminRequest` | Base class that authorizes administrators. |
+| `ProductRequest`, `SectionRequest`, `InventoryRequest` | Product, section, and inventory changes. |
+| `CartRequest` | Cart updates; authorizes the order owner. |
+
+Controllers raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
 
 ## Models and database
 
@@ -69,27 +77,27 @@ Eloquent models are in `app/Models/` and represent store entities and pivots:
 | Model | Main data and relationships |
 | --- | --- |
 | `User` | Users, administrator status, orders, and passkeys. |
-| `Seccio` | Sections with three-language names/descriptions and visibility. |
-| `Producte` | Catalog data, price, image, visibility, stores, and orders. |
-| `Botiga` | Pickup population, address, phone, and email. |
-| `Comanda` | User, pickup store, and `oberta` state. |
-| `EstocBotiga` | Product-store pivot containing inventory quantity. |
-| `LiniaComanda` | Order-product pivot containing purchased quantity. |
+| `Section` | Sections with three-language names/descriptions and visibility. |
+| `Product` | Catalog data, price, image, visibility, stores, and orders. |
+| `Store` | Pickup town, address, phone, and email. |
+| `Order` | Nullable user, pickup store, and `is_open` state. |
+| `StoreInventory` | Product-store pivot containing inventory quantity. |
+| `OrderLine` | Order-product pivot containing quantity and confirmed unit price. |
 | `Passkey` | WebAuthn credential associated with a user. |
 
 Application entities and pivots use UUIDv7 through `HasUuids`. Laravel-owned internal tables may use different identifier formats.
 
-Files in `database/migrations/` define the schema, query indexes, and identifier migrations. `DatabaseSeeder` creates demonstration data only when every table it checks is empty and wraps the load in a transaction.
+Files in `database/migrations/` define the schema, query indexes, identifier migrations, and the store schema rename. Historical migration filenames remain unchanged; see the [schema mapping](architecture.md#data-and-relationships) and [deployment precautions](../README.md#upgrading-store-schema-names). `DatabaseSeeder` creates demonstration data only when every table it checks is empty and wraps the load in a transaction.
 
 ## Interface and assets
 
 ### Blade and Livewire views
 
-- `resources/views/inici.blade.php` and catalog pages are Blade storefront views.
-- `resources/views/productes/`, `seccions/`, `botigues/`, and `compres/` contain domain screens.
-- `resources/views/components/` contains reusable layouts and components such as language switching and passkeys.
+- `resources/views/home.blade.php` and catalog pages are Blade storefront views.
+- `resources/views/products/`, `sections/`, `stores/`, and `orders/` contain domain screens.
+- `resources/views/components/` contains reusable components such as language switching and passkeys.
 - `resources/views/pages/` contains authentication and Livewire account pages.
-- `resources/views/layouts/` and `resources/views/components/layouts/` contain primary layouts.
+- `resources/views/layouts/` contains all application and authentication layouts, used as `<x-layouts::app>` and `<x-layouts::auth>`. The authentication layouts use the green storefront theme.
 - `resources/views/errors/` contains custom error pages.
 
 Livewire routes are registered in `routes/settings.php`. Fortify authentication views are selected in `App\Providers\FortifyServiceProvider`.
@@ -101,39 +109,39 @@ Livewire routes are registered in `routes/settings.php`. Fortify authentication 
 - `resources/js/passkeys.js` integrates the WebAuthn flow.
 - `vite.config.js` registers CSS/JavaScript entries and the Laravel Vite plugin.
 
-Application interface translations use English `file.key` identifiers in matching domain files under `lang/{ca,es,en}/`; add every new key in all three locales. Use Laravel placeholders and pluralization for variable text. Laravel's framework groups retain their required keys, but literal phrase lookups from the former JSON catalogs are no longer supported. Catalog text is stored in `nom`, `nom_es`, `nom_en`, `descripcio`, `descripcio_es`, and `descripcio_en`.
+Application interface translations use English `file.key` identifiers in matching domain files under `lang/{ca,es,en}/`; add every new key in all three locales. Use Laravel placeholders and pluralization for variable text. Laravel's framework groups retain their required keys, but literal phrase lookups from the former JSON catalogs are no longer supported. Catalog text is stored in `name_ca`, `name_es`, `name_en`, `description_ca`, `description_es`, and `description_en`.
 
 ## Main flows
 
 ### Catalog and administration
 
-1. `IniciController` loads visible sections and their visible products.
+1. `HomeController` loads visible sections and their visible products.
 2. A Blade view selects the name and description for the active locale.
 3. Administration routes pass through the `admin` middleware.
 4. Product and section controllers validate and persist changes.
-5. Creating a product associates every existing store with zero inventory.
+5. Creating a product and associating every existing store with zero inventory is transactional.
 
 Visibility filters the storefront catalog; direct access to a product detail is not an access restriction.
 
 ### Cart and orders
 
 1. Purchase routes require authentication.
-2. `ComandaController::afegir` reuses the first open order or creates a new one.
-3. Lines are stored in `linia_comanda` with a quantity.
-4. `canviQuantitat` validates ownership, open state, pickup store, and quantities from 0 to 10.
-5. `confirmar` prevents changes to another user's order and closes an open order with lines.
+2. `OrderController::add` rejects hidden products, then reuses the first open order or creates a new one.
+3. Lines are stored in `order_lines` with a quantity.
+4. `CartRequest` and `updateCart` validate ownership, open state, pickup store, and quantities from 0 to 10.
+5. `confirm` prevents changes to another user's order, snapshots server-side prices, and closes an open order with lines.
 
-Totals use current product prices and pivot quantities. The current flow does not reserve or deduct inventory and does not process payments.
+Open-cart totals use current product prices; confirmed totals use the saved line prices. Account deletion detaches retained orders before deleting the user. The current flow does not reserve or deduct inventory and does not process payments.
 
 ### Authentication and passkeys
 
-Fortify manages most authentication flows. Laravel Passkeys provides optional WebAuthn credentials. Settings routes are in `routes/settings.php`; Livewire views reuse the settings layouts and components.
+Fortify manages most authentication flows. Laravel Passkeys provides optional WebAuthn credentials. Settings routes are in `routes/settings.php`; Livewire views reuse the layout in `resources/views/pages/settings/` and shared components.
 
 Passkey secrets and keys must not be committed to the repository. Production requires HTTPS and a stable `APP_KEY`.
 
 ## Tests and quality
 
-`tests/Feature/` contains Pest feature tests. `tests/Unit/` contains unit tests, and `tests/Security/` contains static security tests.
+`tests/Feature/` contains Pest feature tests. `tests/Unit/` contains unit tests, `tests/Security/` contains static security tests, and `tests/Fixtures/Security/` holds deliberately vulnerable code that those tests read as text.
 
 `tests/Pest.php` and `tests/TestCase.php` configure the base context and `RefreshDatabase` for feature tests. `phpunit.xml` uses SQLite and in-memory services by default.
 
@@ -144,6 +152,7 @@ Passkey secrets and keys must not be committed to the repository. Production req
 | Profile, password, appearance, or passkeys | `tests/Feature/Settings/` |
 | Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php` |
 | UUIDs or passkey migrations | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php` |
+| Store schema rename | `tests/Feature/StoreSchemaMigrationTest.php` |
 | Formatting | `tests/Feature/FormattingTest.php` |
 
 Commands and test selection are summarized in [validation.md](validation.md). GitHub Actions workflows and Docker stages are described in [ci.md](ci.md).

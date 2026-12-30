@@ -1,6 +1,14 @@
 <?php
 
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Section;
+use App\Models\Store;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 test('profile page is displayed', function () {
@@ -124,4 +132,104 @@ test('correct password must be provided to delete account', function () {
     $response->assertHasErrors(['password']);
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('deleting an account removes credentials and preserves unlinked order lines', function () {
+    $user = User::factory()->create();
+    $originalEmail = $user->email;
+    $user->forceFill([
+        'admin' => true,
+        'remember_token' => 'previous-token',
+        'two_factor_secret' => 'secret',
+        'two_factor_recovery_codes' => 'recovery',
+        'passkey_user_handle' => 'handle',
+    ])->save();
+    $passkey = $user->passkeys()->create([
+        'name' => 'Device',
+        'credential_id' => 'credential-to-remove',
+        'credential' => [],
+    ]);
+    $store = new Store;
+    $store->town = 'Test';
+    $store->address = 'Test';
+    $store->phone = '000';
+    $store->email = 'store@example.test';
+    $store->save();
+    $order = new Order;
+    $order->user_id = $user->id;
+    $order->store_id = $store->id;
+    $order->save();
+    $section = new Section;
+    $section->name_ca = $section->name_es = $section->name_en = 'Section';
+    $section->description_ca = $section->description_es = $section->description_en = 'Section';
+    $section->is_visible = true;
+    $section->save();
+    $product = new Product;
+    $product->name_ca = $product->name_es = $product->name_en = 'Product';
+    $product->description_ca = $product->description_es = $product->description_en = 'Product';
+    $product->section_id = $section->id;
+    $product->price = '9.99';
+    $product->is_visible = true;
+    $product->save();
+    $order->products()->attach($product->id, ['quantity' => 2, 'unit_price' => '9.99']);
+    $staleUser = $user->fresh();
+
+    DB::table('password_reset_tokens')->insert(['email' => $originalEmail, 'token' => 'reset-token']);
+    DB::table('sessions')->insert(['id' => 'other-session', 'user_id' => $user->id, 'payload' => '', 'last_activity' => time()]);
+
+    Livewire::actingAs($user)->test('pages::settings.delete-user-form')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasNoErrors()
+        ->assertRedirect('/');
+
+    $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    $this->assertDatabaseHas('orders', ['id' => $order->id, 'user_id' => null]);
+    $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 2, 'unit_price' => '9.99']);
+    $this->assertDatabaseMissing('passkeys', ['id' => $passkey->id]);
+    $this->assertDatabaseMissing('password_reset_tokens', ['email' => $originalEmail]);
+    $this->assertDatabaseMissing('sessions', ['id' => 'other-session']);
+
+    $staleUser->forceFill(['name' => 'Stale update'])->save();
+    $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    expect(fn () => $staleUser->passkeys()->create([
+        'name' => 'Stale passkey', 'credential_id' => 'stale-credential', 'credential' => [],
+    ]))->toThrow(QueryException::class);
+
+    expect(auth()->check())->toBeFalse();
+    $sessionKey = Auth::guard('web')->getName();
+    Auth::forgetGuards();
+    $this->withSession([$sessionKey => $user->id])->get(route('cart.show'))->assertRedirect(route('login'));
+    expect(auth()->check())->toBeFalse();
+});
+
+test('account deletion rolls back without logging out if persistence fails', function () {
+    $user = User::factory()->create();
+    $store = new Store;
+    $store->town = 'Test';
+    $store->address = 'Test';
+    $store->phone = '000';
+    $store->email = 'store@example.test';
+    $store->save();
+    $order = new Order;
+    $order->user_id = $user->id;
+    $order->store_id = $store->id;
+    $order->save();
+    $this->withoutExceptionHandling();
+
+    $failOnce = true;
+    DB::listen(function (QueryExecuted $query) use (&$failOnce): void {
+        if ($failOnce && str_contains(strtolower($query->sql), 'delete from') && str_contains($query->sql, 'users')) {
+            $failOnce = false;
+            throw new RuntimeException('Simulated account deletion failure');
+        }
+    });
+
+    expect(fn () => Livewire::actingAs($user)->test('pages::settings.delete-user-form')
+        ->set('password', 'password')
+        ->call('deleteUser'))->toThrow(RuntimeException::class, 'Simulated account deletion failure');
+
+    $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => $user->email]);
+    $this->assertDatabaseHas('orders', ['id' => $order->id, 'user_id' => $user->id]);
+    expect(auth()->id())->toBe($user->id);
 });

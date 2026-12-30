@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 use Symfony\Component\HttpFoundation\Response;
 
 class SetSecurityHeaders
@@ -25,7 +26,12 @@ class SetSecurityHeaders
         $response->headers->set('X-XSS-Protection', '1; mode=block');
 
         // Inline scripts and eval remain allowed for existing frontend integrations.
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';");
+        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src {$this->imageSources()};");
+
+        // Browsers ignore HSTS over plain HTTP, so only send it on secure requests.
+        if ($request->secure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
+        }
 
         // Send a referrer only with details appropriate for the cross-origin policy.
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -34,5 +40,19 @@ class SetSecurityHeaders
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
         return $response;
+    }
+
+    // Product images may be served from the origin configured for the public disk.
+    private function imageSources(): string
+    {
+        $url = parse_url(Config::string('filesystems.disks.public.url'));
+
+        if (! isset($url['scheme'], $url['host'])) {
+            return "'self'";
+        }
+
+        $port = isset($url['port']) ? ":{$url['port']}" : '';
+
+        return "'self' {$url['scheme']}://{$url['host']}{$port}";
     }
 }

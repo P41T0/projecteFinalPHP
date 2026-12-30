@@ -10,36 +10,73 @@ The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry
 
 ## Catalog and administration
 
-The home page (`inici`) loads sections and eagerly loads visible products for visible sections; the view filters hidden items. Product detail is public and displays inventory by store. Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
+The home page (`home`) loads sections and eagerly loads visible products for visible sections; the view filters hidden items. Product detail is public and displays inventory by store at `GET /products/{product}` (`catalog.product`). Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
 
 Administration routes in `routes/web.php` use the `admin` middleware. `EnsureUserIsAdmin` calls `User::isAdmin()` and returns 404 for both guests and non-administrators. Administrators can create and edit products and sections and edit inventory quantities for existing stores. Empty controller methods do not imply that store creation or deletion is implemented.
 
-New products and sections are hidden by default. When a product is created, it is associated with each existing store with zero inventory. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated and replacing an image does not delete the previous file.
+New products and sections are hidden by default. Creating a product and associating it with each existing store at zero inventory is transactional. A newly uploaded image is removed if the database transaction fails, with cleanup failures logged. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated and replacing an image does not delete the previous file.
 
-A local installation may need `php artisan storage:link` to expose the public disk. However, the product detail view currently constructs image URLs using a hard-coded external host rather than the configured disk URL. Docker Compose does not mount persistent storage for uploads; see the [README](../README.md#running-with-docker) before replacing an app container.
+The product detail view builds image URLs with `Storage::disk('public')->url()`, so they follow `APP_URL` or the optional `PUBLIC_STORAGE_URL`. A local installation needs `php artisan storage:link`; the Docker image includes the link, and both Compose files store uploads in the `uploads` volume. See the [README](../README.md#running-with-docker) before replacing an older app container.
 
 ## Orders
 
-Purchase routes require authentication. `ComandaController::afegir` finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store.
+Purchase routes require authentication. Requests that change an order use CSRF-protected `POST` (or `PUT`) routes; `GET` routes only display it.
 
-The cart form submits quantities and a store to `actualiza.quantitat`. The controller checks order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
+| Route name | Method and URL | Action |
+| --- | --- | --- |
+| `cart.show` | `GET /cart` | Shows the open order, or an empty cart. Does not create an order. |
+| `cart.add` | `POST /cart/products/{product}` | Adds a product and redirects to the cart. |
+| `cart.update` | `POST /cart/{order}` | Updates quantities and the pickup store. |
+| `orders.show` | `GET /orders/{order}` | Shows a closed order; an open order redirects to the cart. |
+| `orders.confirm` | `POST /orders/{order}` | Confirms the order. |
 
-`confirma.compres` also checks ownership: an open order with products is closed, an empty order is not closed, and a closed order is displayed again. The total uses the product's current price and pivot quantity, not a historical line price. The current flow does not implement payment or reserve or deduct stock on confirmation. Adding and confirming use state-changing `GET` routes; consider this when changing HTTP behavior or security.
+Other route names are `home`, `catalog.product`, `contact`, `localization`, `dashboard`, and `stores.*`, `products.*`, and `sections.*` for administration (`index`, `create`, `store`, `edit`, and `update` where implemented). Contact is at `GET /contact`. Administration uses `/dashboard/stores`, `/dashboard/products`, and `/dashboard/sections`, with `/create` and `/{id}/edit` for applicable forms. Creation remains `PUT`, as do updates. The previous Catalan URLs are removed without redirects; update bookmarks and integrations before deployment.
+
+`OrderController::add` returns 404 for a product that is hidden or belongs to a hidden section. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Products that are hidden after being added stay in the order.
+
+The cart form submits quantities and a store to `cart.update`. The request class and controller check order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
+
+Both confirmation routes check ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. Carts use current catalog prices, which administrators may change before confirmation. Confirmation locks the product rows and stores their server-side prices on the order lines; later catalog changes do not affect confirmed totals. Prices have two decimal places and totals use BCMath. Existing confirmed orders migrated without historical prices instead use the catalog price at migration time.
+
+Cart writes and account deletion lock the user row; updates and confirmation reload and lock the order before changing it. The database prevents duplicate product lines within an order. These locks rely on the database's row-locking behavior; SQLite does not provide equivalent concurrency guarantees. The current flow does not implement payment or reserve or deduct stock on confirmation.
 
 ## Data and relationships
 
 | Table / model | Relationships and relevant data |
 | --- | --- |
-| `users` / `User` | A user has many `comanda` records via `usuari_id`; `admin` controls administrative access. |
-| `seccio` / `Seccio` | A section has many products; it has names and descriptions in three languages and `mostra_sec`. |
-| `producte` / `Producte` | Belongs to a section; has a price, optional image, `mostra_prod`, and relationships to stores and orders. |
-| `botiga` / `Botiga` | Pickup store with population name and contact details. |
-| `comanda` / `Comanda` | Belongs to a user and has a `botiga_id`; `oberta` indicates cart state. |
-| `estoc_botiga` / `EstocBotiga` | Product-store pivot with `quantitat`. |
-| `linia_comanda` / `LiniaComanda` | Product-order pivot with `quantitat`. |
+| `users` / `User` | A user has many `orders` records via `user_id`; `admin` controls administrative access. |
+| `sections` / `Section` | A section has many products; it has names and descriptions in three languages and `is_visible`. |
+| `products` / `Product` | Belongs to a section; has a price, optional image, `is_visible`, and relationships to stores and orders. |
+| `stores` / `Store` | Pickup store with town and contact details. |
+| `orders` / `Order` | Has a nullable `user_id` and a `store_id`; `is_open` indicates cart state. |
+| `store_inventory` / `StoreInventory` | Product-store pivot with `quantity`. |
+| `order_lines` / `OrderLine` | Product-order pivot with `quantity` and the confirmed `unit_price`; product and order form a unique pair. |
 | `passkeys` / `Passkey` | WebAuthn credentials associated with users; the custom model is registered in `AppServiceProvider`. |
 
-Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `producte(seccio_id, mostra_prod)` and `comanda(usuari_id, oberta)`. Laravel's internal tables do not necessarily use the same key format.
+Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `products(section_id, is_visible)` and `orders(user_id, is_open)`. Laravel's internal tables do not necessarily use the same key format.
+
+The schema rename migration preserves existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. Store forms use English field names: `name_ca`, `name_es`, `name_en`, `description_ca`, `description_es`, `description_en`, `image`, `price`, `section_id`, `is_visible`, `products`, and `store_id` as applicable. Old form field names are not accepted; update external clients. Read the [README](../README.md#upgrading-store-schema-names) before deploying or rolling back the rename.
+
+| Previous table | Current table |
+| --- | --- |
+| `seccio` | `sections` |
+| `producte` | `products` |
+| `botiga` | `stores` |
+| `comanda` | `orders` |
+| `estoc_botiga` | `store_inventory` |
+| `linia_comanda` | `order_lines` |
+
+| Current table | Previous columns to current columns |
+| --- | --- |
+| `sections`, `products` | `nom` to `name_ca`, `nom_es` to `name_es`, `nom_en` to `name_en`; `descripcio` to `description_ca`, `descripcio_es` to `description_es`, `descripcio_en` to `description_en` |
+| `sections` | `mostra_sec` to `is_visible` |
+| `products` | `preu_unitari` to `price`, `seccio_id` to `section_id`, `foto` to `image`, `mostra_prod` to `is_visible` |
+| `stores` | `poblacio` to `town`, `adreca` to `address`, `correu` to `email`, `telefon` to `phone` |
+| `orders` | `usuari_id` to `user_id`, `botiga_id` to `store_id`, `oberta` to `is_open` |
+| `store_inventory` | `producte_id` to `product_id`, `botiga_id` to `store_id`, `quantitat` to `quantity` |
+| `order_lines` | `producte_id` to `product_id`, `comanda_id` to `order_id`, `quantitat` to `quantity` |
+
+Identifiers and timestamps retain their existing values. Existing database index and foreign-key constraint names may still contain the original names.
 
 The identifier migrations convert legacy numeric passkey IDs and non-UUIDv7 IDs in the application tables above. The latter migration updates user references in orders and passkeys, section references in products, product and store references in inventory and orders, and order references in order lines. IDs already using UUIDv7 are left unchanged. Database sessions for users whose IDs change are deleted; links, queued payloads, and references outside these tables are not rewritten.
 
@@ -53,9 +90,11 @@ Password sign-in reports the same localized username-or-password error for an un
 
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
 
-`/lang/{idioma}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
+Account deletion rechecks the password under a user-row lock, removes the user's database sessions, password-reset tokens and passkeys, detaches their orders, and deletes the user in one transaction. Other session drivers cannot authenticate the deleted user on a later request. Orders and their lines remain, as may data in backups, logs, and requests already in progress; this is not guaranteed legal anonymization. See the [upgrade precautions](../README.md#upgrading-order-prices-and-account-deletion).
 
-Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `nom`, `nom_es`, `nom_en`, and corresponding description fields instead of interface translation files.
+`/lang/{locale}` accepts `ca`, `en`, and `es`, stores `locale` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` migrates the former `idioma` session key without overriding a newer `locale` value and applies the selected or configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
+
+Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `name_ca`, `name_es`, `name_en`, and corresponding description fields instead of interface translation files.
 
 ## Security
 
@@ -67,14 +106,18 @@ The application implements comprehensive security measures:
 - `X-Content-Type-Options: nosniff` - Prevents MIME sniffing attacks
 - `X-Frame-Options: SAMEORIGIN` - Prevents cross-origin framing
 - `X-XSS-Protection: 1; mode=block` - Mitigates XSS attacks
-- `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS
-- `Content-Security-Policy` - Prevents injection attacks
+- `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS; sent only on HTTPS requests
+- `Content-Security-Policy` - Prevents injection attacks; images are limited to the application and the public disk origin
 - `Referrer-Policy` - Controls referrer information
+
+### Trusted Hosts
+
+`bootstrap/app.php` enables Laravel's `trustHosts()` middleware: outside the `local` environment and tests, only the `APP_URL` host and its subdomains are accepted. Other `Host` headers receive HTTP 400, so `APP_URL` must be correct in production, and health checks must use an accepted host name. Behind a TLS-terminating proxy, set `TRUSTED_PROXIES` (read by `config/trustedproxy.php`) to the proxy addresses so Laravel detects HTTPS. No proxy is trusted by default.
 
 ### Mass Assignment Protection
 
 All Eloquent models define `$fillable` to prevent unauthorized property assignment:
-- `Producte`, `Comanda`, `Botiga`, `Seccio`, `LiniaComanda`, `EstocBotiga`
+- `Product`, `Order`, `Store`, `Section`, `OrderLine`, `StoreInventory`
 
 ### Authorization
 
@@ -87,9 +130,10 @@ Administrative routes enforce authorization via `EnsureUserIsAdmin` middleware:
 ### Input Validation
 
 All user inputs are validated:
-- Controllers use `$request->validate()`
+- Form Requests in `app/Http/Requests/` validate store administration and cart input; `AdminRequest` also authorizes administrators, and `CartRequest` checks order ownership
 - Product and section creation requires validation
 - Cart updates validate quantities (0-10 range) and store existence
+- Product prices and store inventory quantities cannot exceed 1,000,000
 - Order confirmation validates order state and ownership
 
 ### Database Security
@@ -101,7 +145,7 @@ All user inputs are validated:
 
 ### Code Security Tests
 
-The application includes 13 comprehensive security analysis tests in `tests/Security/StaticAnalysisTest.php`:
+`tests/Security/StaticAnalysisTest.php` scans production code with the checks below. One additional test verifies that the detectors flag the deliberately vulnerable fixture in `tests/Fixtures/Security/`, which is never autoloaded and is removed from the production image.
 
 1. **No dangerous functions** - Detects eval, exec, system, unserialize, etc.
 2. **No weak random functions** - Prevents use of mt_rand/rand for security
@@ -117,7 +161,7 @@ The application includes 13 comprehensive security analysis tests in `tests/Secu
 12. **Security headers** - Confirms headers configured
 13. **Parameterized queries** - Checks for safe query binding
 
-See [Static Analysis Guide](static-analysis.md) for detailed test information and [Security Test Mapping](../SECURITY_TESTS_MAPPING.md) for coverage details.
+See the [Static Analysis Guide](static-analysis.md) for detailed test information.
 
 ### Code Formatting & Linting
 

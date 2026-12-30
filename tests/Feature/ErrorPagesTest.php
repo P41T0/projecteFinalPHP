@@ -26,7 +26,7 @@ test('http errors render their custom pages', function (int $status, string $tit
 test('not found errors from web routes follow the selected locale', function (string $locale, string $title, string $home) {
     Route::middleware('web')->get('/test-localized-missing', fn () => abort(404));
 
-    $this->withSession(['idioma' => $locale])
+    $this->withSession(['locale' => $locale])
         ->get('/test-localized-missing')
         ->assertNotFound()
         ->assertSee($title)

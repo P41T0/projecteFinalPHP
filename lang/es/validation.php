@@ -201,6 +201,17 @@ return [
     */
 
     'attributes' => [
+        'name_ca' => 'nombre en catalán',
+        'name_es' => 'nombre en español',
+        'name_en' => 'nombre en inglés',
+        'description_ca' => 'descripción en catalán',
+        'description_es' => 'descripción en español',
+        'description_en' => 'descripción en inglés',
+        'image' => 'imagen',
+        'section_id' => 'sección',
+        'products' => 'productos',
+        'products.*' => 'cantidad',
+        'store_id' => 'tienda',
         'address' => 'dirección',
         'age' => 'edad',
         'body' => 'contenido',

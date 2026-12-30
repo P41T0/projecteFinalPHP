@@ -1,13 +1,13 @@
 <?php
 
-use App\Models\Seccio;
+use App\Models\Section;
 use App\Models\User;
 
 test('guests are redirected to the login page', function () {
     foreach ([
         route('dashboard'),
-        route('contacte'),
-        route('comprarNP'),
+        route('contact'),
+        route('cart.show'),
         route('profile.edit'),
         route('user-password.edit'),
         route('appearance.edit'),
@@ -22,17 +22,17 @@ test('authenticated dashboard shows the same storefront as the home page', funct
     $user->forceFill(['email_verified_at' => now()])->save();
     $this->actingAs($user);
 
-    $section = new Seccio;
-    $section->nom = 'Secció compartida';
-    $section->nom_es = 'Sección compartida';
-    $section->nom_en = 'Shared storefront section';
-    $section->descripcio = 'Descripció compartida';
-    $section->descripcio_es = 'Descripción compartida';
-    $section->descripcio_en = 'Shared storefront description';
-    $section->mostra_sec = true;
+    $section = new Section;
+    $section->name_ca = 'Secció compartida';
+    $section->name_es = 'Sección compartida';
+    $section->name_en = 'Shared storefront section';
+    $section->description_ca = 'Descripció compartida';
+    $section->description_es = 'Descripción compartida';
+    $section->description_en = 'Shared storefront description';
+    $section->is_visible = true;
     $section->save();
 
-    $homeResponse = $this->get(route('inici'))->assertOk();
+    $homeResponse = $this->get(route('home'))->assertOk();
     $dashboardResponse = $this->get(route('dashboard'))->assertOk();
 
     $homeResponse->assertSee('Shared storefront section')
@@ -48,7 +48,7 @@ test('authenticated users see the contact link but not administration', function
 
     $this->get(route('dashboard'))
         ->assertOk()
-        ->assertSee(route('contacte'))
+        ->assertSee(route('contact'))
         ->assertSee(__('storefront.contact'))
         ->assertDontSee(__('storefront.administration'))
         ->assertDontSee('Laravel Starter Kit')
@@ -63,8 +63,8 @@ test('administrators see links to contact and administration', function () {
 
     $this->get(route('dashboard'))
         ->assertOk()
-        ->assertSee(route('contacte'))
-        ->assertSee(route('botigues.select'))
+        ->assertSee(route('contact'))
+        ->assertSee(route('stores.index'))
         ->assertSee(__('storefront.contact'))
         ->assertSee(__('storefront.administration'))
         ->assertDontSee('Laravel Starter Kit')

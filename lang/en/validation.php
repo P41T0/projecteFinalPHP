@@ -198,6 +198,19 @@ return [
     |
     */
 
-    'attributes' => [],
+    'attributes' => [
+        'name_ca' => 'Catalan name',
+        'name_es' => 'Spanish name',
+        'name_en' => 'English name',
+        'description_ca' => 'Catalan description',
+        'description_es' => 'Spanish description',
+        'description_en' => 'English description',
+        'image' => 'image',
+        'price' => 'price',
+        'section_id' => 'section',
+        'products' => 'products',
+        'products.*' => 'quantity',
+        'store_id' => 'store',
+    ],
 
 ];

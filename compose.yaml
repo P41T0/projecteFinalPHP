@@ -11,6 +11,7 @@ services:
       APP_KEY: ${APP_KEY:-}
       APP_DEBUG: ${APP_DEBUG:-true}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      PUBLIC_STORAGE_URL: ${PUBLIC_STORAGE_URL:-}
       LOG_CHANNEL: ${LOG_CHANNEL:-stack}
       DB_CONNECTION: mysql
       DB_HOST: db
@@ -21,6 +22,8 @@ services:
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
+    volumes:
+      - uploads:/var/www/html/storage/app/public
     depends_on:
       db:
         condition: service_healthy
@@ -65,3 +68,4 @@ services:
 
 volumes:
   db_data:
+  uploads:

@@ -5,6 +5,3 @@ parameters:
     level: max
     paths:
         - app
-    excludePaths:
-        analyseAndScan:
-            - app/Examples/VulnerableCodeExamples.php

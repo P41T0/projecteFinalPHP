@@ -4,14 +4,15 @@
 
 This application uses Laravel 13, Livewire 4, Tailwind CSS 4, Fortify, and the [Flux UI](https://fluxui.dev) component library.
 
-PHP 8.5 or later requires the GD extension (`ext-gd` `^8.5`) with JPEG, PNG, GIF, and WebP support for product image uploads. The Docker image includes GD with these formats.
+PHP 8.5 or later requires BCMath for exact price calculations and the GD extension with JPEG, PNG, GIF, and WebP support for product image uploads. The Docker image includes both extensions.
 
 ## Project structure
 
 - See the [agent guide](AGENTS.md), [internal project organization](docs/project-structure.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
 - `app/Http/Controllers`, `app/Models`, and `app/Actions` contain the application's PHP code.
 - `resources/views/pages` contains full-page Livewire components and authentication views.
-- `resources/views/components` contains reusable Blade components and layouts.
+- `resources/views/layouts` contains the application and authentication layouts.
+- `resources/views/components` contains reusable Blade components.
 - `resources/views` also contains the storefront's Blade pages.
 - `resources/css` and `resources/js` contain the Vite entry points.
 
@@ -39,7 +40,11 @@ Laravel follows its standard default and discards deprecation logs when `LOG_DEP
 
 Administrators can optionally upload an image when creating or editing a product. The server accepts JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 × 4096 pixels, checks the detected type and dimensions, and attempts to decode the image with GD. Files are stored on Laravel's public disk under generated names and content-derived extensions.
 
-The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated, and replacing an image does not remove the previous file. A local installation may need `php artisan storage:link` to expose the public disk. The product detail view currently uses a hard-coded image host rather than the configured public disk URL, so this link alone does not ensure images display in other environments.
+The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated, and replacing an image does not remove the previous file.
+
+Image URLs come from the public disk: `APP_URL` followed by `/storage`, unless `PUBLIC_STORAGE_URL` sets another base URL. The Content Security Policy allows images from that origin. A local installation needs `php artisan storage:link` to expose the public disk; the Docker image already includes the link.
+
+**Existing installations that served images from another path** (the product page previously used `https://www.p41t.com/storage/app/public`) must set `PUBLIC_STORAGE_URL` to that base URL before deploying, or expose the files at `/storage`.
 
 ## Passkeys and frontend tooling
 
@@ -59,7 +64,25 @@ For migrated users with passkeys, the migration preserves the existing WebAuthn 
 
 The identifier conversion is irreversible: restore the backup to recover old IDs. Rollback refuses to remove preserved passkey user handles while any remain. If a migration fails, investigate and correct the cause before retrying; the identifier updates are transactional, although schema changes may already have been applied.
 
-The frontend uses Vite Plus and pnpm 12.30.1. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. Only update to dependency releases published at least 24 hours earlier; see the [validation guide](docs/validation.md#dependency-updates) for the Docker update procedure and checks.
+The frontend uses Vite Plus and pnpm 12.31.0. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. Only update to dependency releases published at least 24 hours earlier; see the [validation guide](docs/validation.md#dependency-updates) for the Docker update procedure and checks.
+
+### Upgrading store schema names
+
+The store schema migration renames the application tables and columns to English without replacing their data. Existing migration filenames remain unchanged. Store URLs, route names, and form field names are now English; previous Catalan URLs and form field names are no longer supported. Update bookmarks, external links, integrations, and code that refers to the renamed routes, form fields, model relationships, models, or views. The [architecture guide](docs/architecture.md) lists the routes and database name changes.
+
+Before deploying, back up the database and verify that it can be restored. Drain or replace queued jobs and other persisted payloads that refer to the old model class names. Stop all application instances and workers, then run migrations in maintenance mode; do not mix old and new application versions against the same database.
+
+Schema renames may fail partway through, and MySQL schema changes are not transactional. If that happens, restore the backup before retrying. To roll back, back up first, stop the application and workers, and roll back the schema migration together with the application version. Laravel's default rollback reverts the entire last migration batch, which may include earlier migrations that drop tables; verify migration status and the recovery plan first.
+
+### Upgrading order prices and account deletion
+
+The order-price migration converts catalog prices from floating point to two-decimal `DECIMAL`, records a unit price for each confirmed order line, prevents duplicate lines, and allows retained orders to be detached when their user is deleted. Prices already lost to floating-point rounding cannot be recovered. Existing confirmed lines receive the **current catalog price**, not their unavailable historical price; open carts continue using current prices until confirmation.
+
+Before deploying, verify a database backup can be restored, stop application instances and workers, and run migrations in maintenance mode. The migration stops before schema changes if any order contains duplicate product lines or a user has multiple open carts; review and reconcile these records manually without discarding needed data, then retry. MySQL schema changes are not transactional: if a later step fails, restore the backup before retrying. Do not mix application versions.
+
+Rollback refuses to discard saved unit prices or orders detached from deleted users; restoring a backup is required in those cases. Laravel may roll back an entire migration batch, so inspect migration status and plan recovery before running a rollback.
+
+Deleting an account removes the user, passkeys, existing password-reset tokens, and database sessions, while retaining orders without the user ID. Other session backends lose access when they next resolve the deleted user. Orders, backups, logs, or requests already in progress may still contain personal information; this is not a guarantee of legal anonymization.
 
 ## Running with Docker
 
@@ -83,7 +106,41 @@ Docker Compose runs the Laravel application with Apache and a persistent MySQL d
 
 The application is available at <http://localhost:8080>. Database migrations and seeders run when the application container starts. Use `docker compose down` to stop the services; the MySQL data remains in the `db_data` volume.
 
-The Compose configuration does not persist the application's uploaded files: `storage/app/public` is inside the app container and can be lost when it is replaced. Configure persistent storage and back up existing uploads before recreating the container if they need to be retained; the `db_data` volume only persists MySQL data.
+Uploaded files are kept in the `uploads` volume, mounted at `storage/app/public`. **If a container created before this volume existed holds uploads, copy them out before recreating it**, then copy them into the new container:
+
+```powershell
+docker compose cp app:/var/www/html/storage/app/public ./uploads-backup
+docker compose up --build -d
+docker compose cp ./uploads-backup/. app:/var/www/html/storage/app/public
+```
+
+`compose.yaml` is for local development only: it seeds demonstration accounts with known passwords.
+
+## Production with Docker
+
+[`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads and MySQL data in volumes, and publishes the application only on `127.0.0.1:8080`. Put a TLS-terminating reverse proxy in front of it.
+
+Create a `.env.production` file (ignored by Git and excluded from the image) with these values:
+
+| Variable | Value |
+| --- | --- |
+| `APP_KEY` | Required. Generate it once and keep it stable. |
+| `APP_URL` | Required. The public HTTPS origin. |
+| `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | Required. Use strong, unique passwords. |
+| `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges of the reverse proxy, as seen by the container. Without it, Laravel does not detect HTTPS behind the proxy. |
+| `PUBLIC_STORAGE_URL` | Optional base URL for product images. |
+| `APP_BIND` | Optional published address and port; defaults to `127.0.0.1:8080`. |
+| `MAIL_*` | Mail server settings. The default `log` mailer does not send messages. |
+
+```powershell
+docker compose --env-file .env.production -f compose.prod.yaml up --build -d
+```
+
+Migrations run at startup. Because nothing is seeded, the database starts without stores or users: register the first account and set its `admin` column to `1`, and insert stores directly in the database (the interface cannot create them, and ordering requires at least one).
+
+The Compose project is named `botiga-prod`, so its volumes are new and empty. An existing deployment must back up its database and uploads and restore them into these volumes.
+
+Requests for hosts other than the `APP_URL` host and its subdomains are rejected; see the [architecture guide](docs/architecture.md#trusted-hosts).
 
 The storefront and open-order lookup use composite database indexes. Existing installations must run the new migrations (`php artisan migrate --force`); Docker Compose runs them automatically on startup.
 
@@ -98,7 +155,7 @@ docker compose --profile test run --build --rm test
 ```
 
 This runs all tests including:
-- Security analysis tests (13 comprehensive checks)
+- Security analysis tests
 - Formatting tests (PHP, JavaScript, CSS)
 - Feature and unit tests
 - Pest test suite
@@ -143,7 +200,7 @@ composer test:format
 
 ### Security Testing
 
-The application includes a comprehensive security analysis suite with 13 tests covering:
+The application includes a security analysis suite covering:
 
 - Dangerous functions (eval, exec, system, etc.)
 - Weak random functions
@@ -166,9 +223,8 @@ Run security tests only:
 
 For detailed security information, see:
 - [Security Analysis Guide](docs/static-analysis.md)
-- [Security Test Mapping](SECURITY_TESTS_MAPPING.md)
-- [Vulnerable Code Examples](VULNERABLE_EXAMPLES_TEST_RESULTS.md)
-- [Security Fix Report](SECURITY_FIX_REPORT.md)
+- [Security tests](tests/Security/StaticAnalysisTest.php)
+- [Vulnerability reporting](SECURITY.md)
 
 ### Code Formatting Guide
 

@@ -14,7 +14,17 @@ This starts the Laravel server, queue listener, and Vite. For frontend developme
 
 ## Dependency updates
 
-Update dependencies in Docker so the PHP and Node versions match the project images. The Composer command applies a 24-hour release cooldown; pnpm uses `minimumReleaseAge: 1440` from `pnpm-workspace.yaml`.
+Update dependencies in Docker so the PHP and Node versions match the project images.
+
+The repository rejects releases published less than 24 hours ago by default:
+
+| Tool | Setting | Notes |
+| --- | --- | --- |
+| Composer | `config.policy.cooldown` in `composer.json` | Requires Composer 2.11 or later; older versions do not apply it. It filters `update` and `require`, not `install` from an existing lockfile. |
+| pnpm | `minimumReleaseAge: 1440` and `minimumReleaseAgeStrict: true` in `pnpm-workspace.yaml` | Also verifies the lockfile. |
+| npm | `min-release-age=1` in `.npmrc` | Fallback only; use pnpm for this project. |
+
+Command-line options and environment variables can still override these settings (for example, `composer update --no-cooldown`). Do not use them.
 
 From the repository root in PowerShell:
 
@@ -24,11 +34,11 @@ docker build --target app-test -t project-tests:local .
 
 # Update composer.lock, excluding versions published in the last 24 hours
 $mount = "type=bind,source=$($PWD.Path),target=/var/www/html"
-docker run --rm --mount $mount -w /var/www/html -e 'COMPOSER_POLICY_COOLDOWN_PERIOD=24 hours' project-tests:local composer update --no-interaction --no-scripts --no-install --no-progress
+docker run --rm --mount $mount -w /var/www/html project-tests:local composer update --no-interaction --no-scripts --no-install --no-progress
 
 # Update package.json and pnpm-lock.yaml under the workspace's 24-hour policy
 $mount = "type=bind,source=$($PWD.Path),target=/app"
-docker run --rm --mount $mount -w /app node:26-alpine sh -c 'npm install --global pnpm@12.30.1 --allow-scripts=pnpm && pnpm update --latest --lockfile-only --reporter=append-only'
+docker run --rm --mount $mount -w /app node:26-alpine sh -c 'npm install --global pnpm@12.31.0 --allow-scripts=pnpm && pnpm update --latest --lockfile-only --reporter=append-only'
 ```
 
 Composer resolves within the constraints in `composer.json`; pnpm's `--latest` option can upgrade across major versions and rewrites the selected ranges in `package.json`. Review the manifest and lockfile diffs and the packages' upgrade notes, then run the checks below, including both dependency audits.
@@ -83,7 +93,7 @@ See [Formatting Documentation](../docs/formatting.md) for detailed configuration
 
 #### Security Analysis Tests
 
-The application includes 13 comprehensive security tests covering common PHP/Laravel vulnerabilities:
+The security suite runs as part of `php artisan test`. It checks production code for common PHP/Laravel vulnerabilities and verifies that the detectors flag the fixture in `tests/Fixtures/Security/`. To run it alone:
 
 ```powershell
 ./vendor/bin/pest tests/Security/StaticAnalysisTest.php
@@ -104,7 +114,7 @@ Security tests verify:
 12. Security headers configured
 13. Database queries use parameterized binding
 
-See [Security Analysis Guide](../docs/static-analysis.md) and [Security Test Mapping](../SECURITY_TESTS_MAPPING.md) for detailed information.
+See the [Security Analysis Guide](static-analysis.md) for detailed information.
 
 #### Formatting Test File
 
@@ -141,12 +151,13 @@ docker run --rm project-frontend-audit pnpm audit
 
 | Change | Starting point |
 | --- | --- |
-| Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: malformed input, admin-only pages and writes for guests and non-administrators, authentication, ownership, unchanged data on rejection, and queries. |
+| Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: English routes and fields, authorization, input validation, product transaction rollback, exact confirmed prices, and ownership. |
 | Product image uploads | `tests/Feature/StoreEndpointsTest.php`: rejected disguised and malformed files, size and dimension limits, supported formats, and generated storage names. |
-| Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, PHP translation keys, absence of JSON phrase catalogs, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
+| Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, migration of the legacy session key, PHP translation keys, absence of JSON phrase catalogs, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
 | Login, registration, recovery, or two-factor authentication | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php`; login tests cover localized generic credential failures in rendered pages and JSON responses, missing fields, and two-factor accounts. Registration tests cover invalid input, duplicate emails, and rejected admin assignment. |
 | Profile, appearance, password, or passkeys | `tests/Feature/Settings/`. |
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
+| Store schema or order-price migration | `tests/Feature/StoreSchemaMigrationTest.php`; run on both SQLite and a disposable MySQL database to check data, duplicate preflight, price backfill, foreign keys, indexes, and guarded rollback. |
 
 For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies. The browser workflow only runs when its token is available and uses an external suite; do not assume browser tests are available locally.
 
@@ -156,12 +167,12 @@ For focused localization, storefront, error-page, and password sign-in checks in
 docker compose --profile test run --build --rm test php artisan test tests/Feature/LocalizationTest.php tests/Feature/ErrorPagesTest.php tests/Feature/StoreEndpointsTest.php tests/Feature/Auth/AuthenticationTest.php
 ```
 
-For focused SQLite validation of identifier migration and passkey authentication in Docker, run:
+For focused SQLite validation of the store schema rename, identifier migration, and passkey authentication in Docker, run:
 
 ```powershell
-docker compose --profile test run --build --rm test php artisan test tests/Feature/UuidIdsTest.php tests/Feature/PasskeyIdMigrationTest.php
+docker compose --profile test run --build --rm test php artisan test tests/Feature/StoreSchemaMigrationTest.php tests/Feature/UuidIdsTest.php tests/Feature/PasskeyIdMigrationTest.php
 ```
 
-These tests cover relationship updates, unchanged UUIDv7 IDs, database-session invalidation, retry after a simulated failure, numeric passkey conversion, and authentication with a preserved WebAuthn handle. The Compose test service uses in-memory SQLite; also run these tests against a disposable MySQL database when changing the migrations, since foreign-key handling differs.
+The schema test checks existing records, renamed columns, foreign-key enforcement, and rollback. The identifier and passkey tests cover relationship updates, unchanged UUIDv7 IDs, database-session invalidation, retry after a simulated failure, numeric passkey conversion, and authentication with a preserved WebAuthn handle. The Compose test service uses in-memory SQLite; also run these tests against a disposable MySQL database when changing the migrations, since foreign-key handling differs. The MySQL job in `.github/workflows/tests.yml` shows the required test environment and runs the full suite.
 
 Do not run `migrate:fresh`, rollback, seeders, or other potentially destructive operations against shared or production databases. Compose runs migrations and the seeder when the application starts; the seeder skips all demonstration data if any table it checks already contains data.

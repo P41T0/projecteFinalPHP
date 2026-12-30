@@ -198,6 +198,18 @@ return [
     */
 
     'attributes' => [
+        'name_ca' => 'nom en català',
+        'name_es' => 'nom en castellà',
+        'name_en' => 'nom en anglès',
+        'description_ca' => 'descripció en català',
+        'description_es' => 'descripció en castellà',
+        'description_en' => 'descripció en anglès',
+        'image' => 'imatge',
+        'price' => 'preu',
+        'section_id' => 'secció',
+        'products' => 'productes',
+        'products.*' => 'quantitat',
+        'store_id' => 'botiga',
         'name' => 'nom',
         'username' => 'usuari',
         'email' => 'correu electrònic',

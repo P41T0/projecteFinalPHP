@@ -2,7 +2,7 @@
 
 ## Context
 
-This repository contains an electronics store with a catalog, pickup orders, and inventory administration. It uses PHP 8.5+, Laravel 13, Livewire 4, Fortify, Flux UI, Tailwind CSS 4, and Vite Plus. The frontend package manager is pnpm 12.30.1; supported Node versions are listed in `package.json`.
+This repository contains an electronics store with a catalog, pickup orders, and inventory administration. It uses PHP 8.5+, Laravel 13, Livewire 4, Fortify, Flux UI, Tailwind CSS 4, and Vite Plus. The frontend package manager is pnpm 12.31.0; supported Node versions are listed in `package.json`. Do not bypass the 24-hour dependency release cooldown.
 
 Before changing the project, read the [README](README.md) for setup and deployment and the [architecture guide](docs/architecture.md) for existing flows and limitations. The [validation guide](docs/validation.md) maps changes to relevant tests.
 
@@ -15,6 +15,7 @@ For the internal directory map and request flow, read [docs/project-structure.md
 | `routes/web.php` | Catalog, cart, language, and administration routes. |
 | `routes/settings.php` | Livewire account settings pages. Fortify registers authentication routes. |
 | `app/Http/Controllers/` | HTTP logic for the catalog, orders, stores, products, and sections. |
+| `app/Http/Requests/` | Validation and authorization for store administration and cart input. |
 | `app/Http/Middleware/` | Session locale and administrator checks; registered in `bootstrap/app.php`. |
 | `app/Models/` | Eloquent models, relationships, and UUID pivot models. |
 | `app/Actions/Fortify/`, `app/Concerns/`, `app/Providers/` | Registration, passwords, shared validation, and Fortify and passkey configuration. |
@@ -23,11 +24,13 @@ For the internal directory map and request flow, read [docs/project-structure.md
 | `lang/` | Interface and Laravel translations for `ca`, `es`, and `en`. |
 | `database/migrations/`, `database/seeders/` | Schema, indexes, and demonstration data. |
 | `tests/Feature/`, `tests/Unit/` | Pest tests; feature tests use `RefreshDatabase`. |
-| `Dockerfile`, `compose.yaml`, `.github/workflows/` | Containers and CI automation. |
+| `tests/Security/`, `tests/Fixtures/Security/` | Static security checks and the vulnerable fixture they read; never move that code into `app/`. |
+| `Dockerfile`, `compose.yaml`, `compose.prod.yaml`, `.github/workflows/` | Containers (development and production) and CI automation. |
+| `scripts/` | Local static-analysis helper scripts. |
 
 ## Change guidelines
 
-- Follow existing Laravel, Blade, and Livewire conventions. Check actual route names and methods before adding routes; some existing routes use `PUT` to create and `GET` to change state.
+- Follow existing Laravel, Blade, and Livewire conventions. Check actual route names and methods before adding routes; some existing routes use `PUT` to create. Routes that change data must not use `GET`.
 - New application entity and pivot identifiers are UUIDv7. Do not assume numeric identifiers; Laravel's internal tables may use other formats.
 - Preserve `admin` authorization, order ownership checks, and validation of associated items. Add authorization and input tests when changing these flows.
 - Maintain `ca`, `es`, and `en`: add interface translations as English `file.key` identifiers in the corresponding PHP files, using placeholders and `trans_choice()` where appropriate. Do not rely on removed JSON phrase catalogs; catalog names and descriptions use separate language columns.
