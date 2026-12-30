@@ -19,6 +19,8 @@ The Livewire page routes are declared with `Route::livewire` in `routes/settings
 
 The obsolete Volt provider was removed because the application uses Livewire 4 page components and does not depend on `livewire/volt`.
 
+The default application name is `Electronics store`. Existing installations keep their configured `APP_NAME`; update it in the deployment environment if necessary. It is also used in notification titles and, by default, the mail sender name.
+
 ## Official Documentation
 
 - [Laravel 13](https://laravel.com/docs/13.x)

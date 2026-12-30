@@ -11,7 +11,7 @@
                         <x-app-logo-icon class="size-9 fill-current text-black dark:text-white" />
                     </span>
 
-                    <span class="sr-only">{{ config('app.name', 'Laravel') }}</span>
+                    <span class="sr-only">{{ config('app.name', 'Electronics store') }}</span>
                 </a>
 
                 <div class="rounded-2xl border border-green-200/80 bg-white/90 p-6 shadow-xl shadow-green-950/5 backdrop-blur sm:p-8 dark:border-zinc-800 dark:bg-zinc-900/90 dark:shadow-black/20">

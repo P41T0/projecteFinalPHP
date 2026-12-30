@@ -4,12 +4,21 @@ use App\Models\User;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function () {
+    config(['app.name' => 'Electronics store']);
+
     $response = $this->get(route('login'));
 
     $response->assertOk()
         ->assertSee('Electronics store')
         ->assertSee('window.matchMedia')
+        ->assertDontSee('laravel.com')
         ->assertDontSee('class="dark"');
+});
+
+test('login screen uses the configured application name', function () {
+    config(['app.name' => 'Custom store']);
+
+    $this->get(route('login'))->assertOk()->assertSee('<title>Custom store</title>', false);
 });
 
 test('users can authenticate using the login screen', function () {

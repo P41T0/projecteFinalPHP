@@ -82,14 +82,21 @@ test('new validation and password rules return localized messages', function (st
     ['en', 'The code field must be lowercase.', 'The password field must contain at least one uppercase and one lowercase letter.', 'The password field must contain at least one number.'],
 ]);
 
-test('the retained welcome template supports every locale', function (string $locale, string $heading, string $documentation) {
+test('the retained welcome template supports every locale without framework branding', function (string $locale, string $heading, string $suggestion) {
     App::setLocale($locale);
+    config(['app.name' => 'Electronics store']);
 
-    $this->view('welcome')->assertSee($heading)->assertSee($documentation);
+    $this->view('welcome')
+        ->assertSee($heading)
+        ->assertSee($suggestion)
+        ->assertSee(route('inici'))
+        ->assertDontSee('Laravel')
+        ->assertDontSee('laravel.com')
+        ->assertDontSee('Laracasts');
 })->with([
-    ['ca', 'Comencem', 'Documentació'],
-    ['es', 'Empecemos', 'Documentación'],
-    ['en', "Let's get started", 'Documentation'],
+    ['ca', 'Comencem', 'Descobreix els productes de la nostra botiga.'],
+    ['es', 'Empecemos', 'Descubre los productos de nuestra tienda.'],
+    ['en', "Let's get started", 'Explore the products in our store.'],
 ]);
 
 test('literal translation calls use keys available in every locale', function () {
