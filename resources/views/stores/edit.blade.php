@@ -1,6 +1,6 @@
 <x-layouts::app>
     <div class="mx-auto my-12 max-w-4xl rounded-2xl border border-green-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 class="text-3xl text-center font-extrabold">{{ __('admin.store_products', ['store' => $botiga->poblacio]) }}</h2>
+        <h2 class="text-3xl text-center font-extrabold">{{ __('admin.store_products', ['store' => $botiga->town]) }}</h2>
 
 
         @if (Session::has('message'))
@@ -22,8 +22,8 @@
             @forelse ($botiga->productes as $prod)
             <label class="block py-2">
                 <caption>{{ __('admin.stock_quantity') }} </caption>
-              <span class="text-gray-700 dark:text-zinc-200">{{$prod->nom}}
-                    <input class="rounded-lg" type="number" name="productes[{{$prod->id}}]" min="0" value="{{$prod->pivot->quantitat}}" id="">
+              <span class="text-gray-700 dark:text-zinc-200">{{$prod->name_ca}}
+                    <input class="rounded-lg" type="number" name="productes[{{$prod->id}}]" min="0" value="{{$prod->pivot->quantity}}" id="">
               </span>
             </label>
             @empty

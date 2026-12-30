@@ -13,14 +13,14 @@
             @forelse ($comanda->productes as $prod)
                 <tr>
                     @if (App::getLocale() == 'ca')
-                        <td>{{ $prod->nom }}</td>
+                        <td>{{ $prod->name_ca }}</td>
                     @elseif(App::getLocale() == 'es')
-                        <td>{{ $prod->nom_es }}</td>
+                        <td>{{ $prod->name_es }}</td>
                     @elseif(App::getLocale() == 'en')
-                        <td>{{ $prod->nom_en }}</td>
+                        <td>{{ $prod->name_en }}</td>
                     @endif
-                    <td class="text-right">{{ $prod->pivot->quantitat }}</td>
-                    <td class="text-right">{{ $prod->preu_unitari }}€</td>
+                    <td class="text-right">{{ $prod->pivot->quantity }}</td>
+                    <td class="text-right">{{ $prod->price }}€</td>
                 </tr>
             @empty
                 <p>{{ __('cart.no_products') }}</p>

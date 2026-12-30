@@ -66,6 +66,14 @@ The identifier conversion is irreversible: restore the backup to recover old IDs
 
 The frontend uses Vite Plus and pnpm 12.31.0. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. Only update to dependency releases published at least 24 hours earlier; see the [validation guide](docs/validation.md#dependency-updates) for the Docker update procedure and checks.
 
+### Upgrading store schema names
+
+The store schema migration renames the application tables and columns to English without replacing their data. Existing migration filenames remain unchanged; public URLs, route names, and form field names are unchanged. Update integrations, direct SQL queries, and code that refers to the renamed models or views; the [architecture guide](docs/architecture.md#data-and-relationships) lists the database name changes.
+
+Before deploying, back up the database and verify that it can be restored. Drain or replace queued jobs and other persisted payloads that refer to the old model class names. Stop all application instances and workers, then run migrations in maintenance mode; do not mix old and new application versions against the same database.
+
+Schema renames may fail partway through, and MySQL schema changes are not transactional. If that happens, restore the backup before retrying. To roll back, back up first, stop the application and workers, and roll back the schema migration together with the application version. Laravel's default rollback reverts the entire last migration batch, which may include earlier migrations that drop tables; verify migration status and the recovery plan first.
+
 ## Running with Docker
 
 Docker Compose runs the Laravel application with Apache and a persistent MySQL database.

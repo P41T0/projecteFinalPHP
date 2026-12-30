@@ -77,24 +77,24 @@ Eloquent models are in `app/Models/` and represent store entities and pivots:
 | Model | Main data and relationships |
 | --- | --- |
 | `User` | Users, administrator status, orders, and passkeys. |
-| `Seccio` | Sections with three-language names/descriptions and visibility. |
-| `Producte` | Catalog data, price, image, visibility, stores, and orders. |
-| `Botiga` | Pickup population, address, phone, and email. |
-| `Comanda` | User, pickup store, and `oberta` state. |
-| `EstocBotiga` | Product-store pivot containing inventory quantity. |
-| `LiniaComanda` | Order-product pivot containing purchased quantity. |
+| `Section` | Sections with three-language names/descriptions and visibility. |
+| `Product` | Catalog data, price, image, visibility, stores, and orders. |
+| `Store` | Pickup town, address, phone, and email. |
+| `Order` | User, pickup store, and `is_open` state. |
+| `StoreInventory` | Product-store pivot containing inventory quantity. |
+| `OrderLine` | Order-product pivot containing purchased quantity. |
 | `Passkey` | WebAuthn credential associated with a user. |
 
 Application entities and pivots use UUIDv7 through `HasUuids`. Laravel-owned internal tables may use different identifier formats.
 
-Files in `database/migrations/` define the schema, query indexes, and identifier migrations. `DatabaseSeeder` creates demonstration data only when every table it checks is empty and wraps the load in a transaction.
+Files in `database/migrations/` define the schema, query indexes, identifier migrations, and the store schema rename. Historical migration filenames remain unchanged; see the [schema mapping](architecture.md#data-and-relationships) and [deployment precautions](../README.md#upgrading-store-schema-names). `DatabaseSeeder` creates demonstration data only when every table it checks is empty and wraps the load in a transaction.
 
 ## Interface and assets
 
 ### Blade and Livewire views
 
-- `resources/views/inici.blade.php` and catalog pages are Blade storefront views.
-- `resources/views/productes/`, `seccions/`, `botigues/`, and `compres/` contain domain screens.
+- `resources/views/home.blade.php` and catalog pages are Blade storefront views.
+- `resources/views/products/`, `sections/`, `stores/`, and `orders/` contain domain screens.
 - `resources/views/components/` contains reusable components such as language switching and passkeys.
 - `resources/views/pages/` contains authentication and Livewire account pages.
 - `resources/views/layouts/` contains all application and authentication layouts, used as `<x-layouts::app>` and `<x-layouts::auth>`. The authentication layouts use the green storefront theme.
@@ -109,7 +109,7 @@ Livewire routes are registered in `routes/settings.php`. Fortify authentication 
 - `resources/js/passkeys.js` integrates the WebAuthn flow.
 - `vite.config.js` registers CSS/JavaScript entries and the Laravel Vite plugin.
 
-Application interface translations use English `file.key` identifiers in matching domain files under `lang/{ca,es,en}/`; add every new key in all three locales. Use Laravel placeholders and pluralization for variable text. Laravel's framework groups retain their required keys, but literal phrase lookups from the former JSON catalogs are no longer supported. Catalog text is stored in `nom`, `nom_es`, `nom_en`, `descripcio`, `descripcio_es`, and `descripcio_en`.
+Application interface translations use English `file.key` identifiers in matching domain files under `lang/{ca,es,en}/`; add every new key in all three locales. Use Laravel placeholders and pluralization for variable text. Laravel's framework groups retain their required keys, but literal phrase lookups from the former JSON catalogs are no longer supported. Catalog text is stored in `name_ca`, `name_es`, `name_en`, `description_ca`, `description_es`, and `description_en`.
 
 ## Main flows
 
@@ -127,7 +127,7 @@ Visibility filters the storefront catalog; direct access to a product detail is 
 
 1. Purchase routes require authentication.
 2. `OrderController::afegir` rejects hidden products, then reuses the first open order or creates a new one.
-3. Lines are stored in `linia_comanda` with a quantity.
+3. Lines are stored in `order_lines` with a quantity.
 4. `CartRequest` and `canviQuantitat` validate ownership, open state, pickup store, and quantities from 0 to 10.
 5. `confirmar` prevents changes to another user's order and closes an open order with lines.
 
@@ -152,6 +152,7 @@ Passkey secrets and keys must not be committed to the repository. Production req
 | Profile, password, appearance, or passkeys | `tests/Feature/Settings/` |
 | Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php` |
 | UUIDs or passkey migrations | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php` |
+| Store schema rename | `tests/Feature/StoreSchemaMigrationTest.php` |
 | Formatting | `tests/Feature/FormattingTest.php` |
 
 Commands and test selection are summarized in [validation.md](validation.md). GitHub Actions workflows and Docker stages are described in [ci.md](ci.md).

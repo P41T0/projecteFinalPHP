@@ -20,32 +20,32 @@
         {{ method_field('PUT') }}
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }}:
-                <input class=" w-full rounded-lg" type="text" name="nom" value="{{ $seccio->nom }}">
+                <input class=" w-full rounded-lg" type="text" name="nom" value="{{ $seccio->name_ca }}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }} ({{ __('admin.spanish') }}):
-                <input class=" w-full rounded-lg" type="text" name="nomEs" value="{{ $seccio->nom_es }}">
+                <input class=" w-full rounded-lg" type="text" name="nomEs" value="{{ $seccio->name_es }}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_name') }} ({{ __('admin.english') }}):
-                <input class=" w-full rounded-lg" type="text" name="nomEn" value="{{ $seccio->nom_en}}">
+                <input class=" w-full rounded-lg" type="text" name="nomEn" value="{{ $seccio->name_en}}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }}:
-                <input class=" w-full rounded-lg" type="text" name="descripcio" value="{{ $seccio->descripcio}}">
+                <input class=" w-full rounded-lg" type="text" name="descripcio" value="{{ $seccio->description_ca}}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }} ({{ __('admin.spanish') }}):
-                <input class=" w-full rounded-lg" type="text" name="descripcioEs" value="{{ $seccio->descripcio_es}}">
+                <input class=" w-full rounded-lg" type="text" name="descripcioEs" value="{{ $seccio->description_es}}">
         </label>
         <label class="block py-2">
             <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section_description') }} ({{ __('admin.english') }}):
-                <input class=" w-full rounded-lg" type="text" name="descripcioEn" value="{{ $seccio->descripcio_en}}">
+                <input class=" w-full rounded-lg" type="text" name="descripcioEn" value="{{ $seccio->description_en}}">
         </label>
     </label>
     <label class="block py-2">
         <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.show_section') }}:
-            <input type="checkbox" name="mostraSec" {{$seccio->mostra_sec ? 'checked' : ''}} id="">
+            <input type="checkbox" name="mostraSec" {{$seccio->is_visible ? 'checked' : ''}} id="">
     </label>
 
 

@@ -157,6 +157,7 @@ docker run --rm project-frontend-audit pnpm audit
 | Login, registration, recovery, or two-factor authentication | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php`; login tests cover localized generic credential failures in rendered pages and JSON responses, missing fields, and two-factor accounts. Registration tests cover invalid input, duplicate emails, and rejected admin assignment. |
 | Profile, appearance, password, or passkeys | `tests/Feature/Settings/`. |
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
+| Store schema migration | `tests/Feature/StoreSchemaMigrationTest.php`; run on both SQLite and a disposable MySQL database to check data, foreign keys, indexes, and rollback. |
 
 For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies. The browser workflow only runs when its token is available and uses an external suite; do not assume browser tests are available locally.
 
@@ -166,12 +167,12 @@ For focused localization, storefront, error-page, and password sign-in checks in
 docker compose --profile test run --build --rm test php artisan test tests/Feature/LocalizationTest.php tests/Feature/ErrorPagesTest.php tests/Feature/StoreEndpointsTest.php tests/Feature/Auth/AuthenticationTest.php
 ```
 
-For focused SQLite validation of identifier migration and passkey authentication in Docker, run:
+For focused SQLite validation of the store schema rename, identifier migration, and passkey authentication in Docker, run:
 
 ```powershell
-docker compose --profile test run --build --rm test php artisan test tests/Feature/UuidIdsTest.php tests/Feature/PasskeyIdMigrationTest.php
+docker compose --profile test run --build --rm test php artisan test tests/Feature/StoreSchemaMigrationTest.php tests/Feature/UuidIdsTest.php tests/Feature/PasskeyIdMigrationTest.php
 ```
 
-These tests cover relationship updates, unchanged UUIDv7 IDs, database-session invalidation, retry after a simulated failure, numeric passkey conversion, and authentication with a preserved WebAuthn handle. The Compose test service uses in-memory SQLite; also run these tests against a disposable MySQL database when changing the migrations, since foreign-key handling differs.
+The schema test checks existing records, renamed columns, foreign-key enforcement, and rollback. The identifier and passkey tests cover relationship updates, unchanged UUIDv7 IDs, database-session invalidation, retry after a simulated failure, numeric passkey conversion, and authentication with a preserved WebAuthn handle. The Compose test service uses in-memory SQLite; also run these tests against a disposable MySQL database when changing the migrations, since foreign-key handling differs. The MySQL job in `.github/workflows/tests.yml` shows the required test environment and runs the full suite.
 
 Do not run `migrate:fresh`, rollback, seeders, or other potentially destructive operations against shared or production databases. Compose runs migrations and the seeder when the application starts; the seeder skips all demonstration data if any table it checks already contains data.

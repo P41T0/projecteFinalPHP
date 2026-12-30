@@ -9,8 +9,8 @@
 @foreach ($productes as $producte)
     <div class="m-2 rounded-xl border border-green-200 bg-white p-3 hover:bg-green-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800">
         <a href="{{route('productes.edit', $producte->id)}} ">
-        <p>{{$producte->nom}} {{ $producte->mostra_prod ? __('admin.visible') : __('admin.hidden') }}</p>
-        <p>{{$producte->descripcio}}</p>
+        <p>{{$producte->name_ca}} {{ $producte->is_visible ? __('admin.visible') : __('admin.hidden') }}</p>
+        <p>{{$producte->description_ca}}</p>
         </a>
     </div>
 @endforeach

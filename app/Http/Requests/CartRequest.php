@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Comanda;
+use App\Models\Order;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CartRequest extends FormRequest
@@ -12,7 +12,7 @@ class CartRequest extends FormRequest
     {
         $comanda = $this->route('comanda');
 
-        return $comanda instanceof Comanda && $comanda->usuari_id === $this->user()?->getAuthIdentifier();
+        return $comanda instanceof Order && $comanda->user_id === $this->user()?->getAuthIdentifier();
     }
 
     /**
@@ -23,14 +23,14 @@ class CartRequest extends FormRequest
         $comanda = $this->route('comanda');
 
         // A closed order is redirected to its summary, so its input is ignored.
-        if (! $comanda instanceof Comanda || $comanda->oberta != 1) {
+        if (! $comanda instanceof Order || $comanda->is_open != 1) {
             return [];
         }
 
         return [
             'productes' => ['required', 'array', 'min:1'],
             'productes.*' => ['required', 'integer', 'min:0', 'max:10'],
-            'botiga' => ['required', 'uuid', 'exists:botiga,id'],
+            'botiga' => ['required', 'uuid', 'exists:stores,id'],
         ];
     }
 }

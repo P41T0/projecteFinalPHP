@@ -30,24 +30,24 @@
                 @forelse ($comanda->productes as $prod)
                     <tr>
                         @if (App::getLocale() == 'ca')
-                            <td>{{ $prod->nom }}</td>
+                            <td>{{ $prod->name_ca }}</td>
                         @elseif(App::getLocale() == 'es')
-                            <td>{{ $prod->nom_es }}</td>
+                            <td>{{ $prod->name_es }}</td>
                         @elseif(App::getLocale() == 'en')
-                            <td>{{ $prod->nom_en }}</td>
+                            <td>{{ $prod->name_en }}</td>
                         @endif
 
                         <td class="text-right">
                             {{-- Zero removes the line; the input is limited to one through ten units. --}}
                             <input class="rounded-lg m-2 border-none text-right" type="number"
                                 name="productes[{{ $prod->id }}]"
-                                value="{{ old('productes.' . $prod->id, $prod->pivot->quantitat) }}" min="0"
+                                value="{{ old('productes.' . $prod->id, $prod->pivot->quantity) }}" min="0"
                                 max="10" required>
                             @error('productes.' . $prod->id)
                                 <span class="text-red-500">{{ $message }}</span>
                             @enderror
                         </td>
-                        <td class="text-right">{{ $prod->preu_unitari }}€</td>
+                        <td class="text-right">{{ $prod->price }}€</td>
                     </tr>
                 @empty
                     <p>{{ __('cart.no_products') }}</p>
@@ -58,8 +58,8 @@
             <p>{{ __('cart.select_store') }}</p>
             <select class=" rounded-lg" name="botiga" id="" class="px-4 py-3 rounded-full">
                 @foreach ($botigues as $botiga)
-                    <option value="{{ $botiga->id }}" {{ $botiga->id == $comanda->botiga_id ? 'selected' : '' }}>
-                        {{ $botiga->poblacio }}
+                    <option value="{{ $botiga->id }}" {{ $botiga->id == $comanda->store_id ? 'selected' : '' }}>
+                        {{ $botiga->town }}
                     </option>
                 @endforeach
             </select>

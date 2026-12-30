@@ -66,7 +66,7 @@
                     <select class="px-4 py-3 w-full rounded-full" name="seccio">
                         @foreach ($seccions as $seccio)
                             <option value="{{ $seccio->id }}">
-                                {{ $seccio->nom }}</option>
+                                {{ $seccio->name_ca }}</option>
                         @endforeach
                     </select>
 

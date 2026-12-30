@@ -9,8 +9,8 @@
 @foreach ($botigues as $botiga)
     <div class="m-2 rounded-xl border border-green-200 bg-white p-3 hover:bg-green-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800">
         <a href="{{route('botigues.edit', $botiga->id)}}">
-        <p>{{$botiga->poblacio}}</p>
-        <p>{{$botiga->adreca}}</p>
+        <p>{{$botiga->town}}</p>
+        <p>{{$botiga->address}}</p>
         </a>
     </div>
 @endforeach

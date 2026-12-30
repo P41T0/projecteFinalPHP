@@ -21,36 +21,36 @@
             {{ method_field('PUT') }}
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_name') }}:
-                    <input class=" w-full rounded-lg" type="text" name="nom" value="{{ $producte->nom }}">
+                    <input class=" w-full rounded-lg" type="text" name="nom" value="{{ $producte->name_ca }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_name') }} ({{ __('admin.spanish') }}):
-                    <input class=" w-full rounded-lg" type="text" name="nomEs" value="{{ $producte->nom_es }}">
+                    <input class=" w-full rounded-lg" type="text" name="nomEs" value="{{ $producte->name_es }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_name') }} ({{ __('admin.english') }}):
-                    <input class=" w-full rounded-lg" type="text" name="nomEn" value="{{ $producte->nom_en }}">
+                    <input class=" w-full rounded-lg" type="text" name="nomEn" value="{{ $producte->name_en }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_description') }}:
-                    <input class=" w-full rounded-lg" type="text" name="descripcio" value="{{ $producte->descripcio }}">
+                    <input class=" w-full rounded-lg" type="text" name="descripcio" value="{{ $producte->description_ca }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_description') }} ({{ __('admin.spanish') }}):
-                    <input class=" w-full rounded-lg" type="text" name="descripcioEs" value="{{ $producte->descripcio_es }}">
+                    <input class=" w-full rounded-lg" type="text" name="descripcioEs" value="{{ $producte->description_es }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_description') }} ({{ __('admin.english') }}):
-                    <input class=" w-full rounded-lg" type="text" name="descripcioEn" value="{{ $producte->descripcio_en }}">
+                    <input class=" w-full rounded-lg" type="text" name="descripcioEn" value="{{ $producte->description_en }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.image') }}
                     
-                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="imatge" id="" data-defaultvalue="{{ $producte->foto ? Storage::disk('public')->url($producte->foto) : '' }}">
+                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="imatge" id="" data-defaultvalue="{{ $producte->image ? Storage::disk('public')->url($producte->image) : '' }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.price') }}
-                    <input class=" rounded-lg" type="number" name="preu" step="0.01" min="0" id="" value={{$producte->preu_unitari}}>
+                    <input class=" rounded-lg" type="number" name="preu" step="0.01" min="0" id="" value={{$producte->price}}>
                     
             </label>
 
@@ -58,15 +58,15 @@
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section') }}:
                     <select class="px-4 py-3 w-full rounded-full" name="seccio" >
                         @foreach ($seccions as $seccio)
-                        <option value="{{$seccio->id}}" {{ $seccio->id == $producte->seccio_id ? 'selected' : '' }}>
-                            {{$seccio->nom}}</option>
+                        <option value="{{$seccio->id}}" {{ $seccio->id == $producte->section_id ? 'selected' : '' }}>
+                            {{$seccio->name_ca}}</option>
                         @endforeach
                     </select>
 
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.show_product') }}:
-                    <input type="checkbox" name="mostraProd" {{$producte->mostra_prod ? 'checked' : ''}} id="">
+                    <input type="checkbox" name="mostraProd" {{$producte->is_visible ? 'checked' : ''}} id="">
             </label>
 
             <br /><br />

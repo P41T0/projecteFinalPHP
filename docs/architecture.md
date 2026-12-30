@@ -42,16 +42,39 @@ Both confirmation routes check ownership. Confirming closes an open order with p
 
 | Table / model | Relationships and relevant data |
 | --- | --- |
-| `users` / `User` | A user has many `comanda` records via `usuari_id`; `admin` controls administrative access. |
-| `seccio` / `Seccio` | A section has many products; it has names and descriptions in three languages and `mostra_sec`. |
-| `producte` / `Producte` | Belongs to a section; has a price, optional image, `mostra_prod`, and relationships to stores and orders. |
-| `botiga` / `Botiga` | Pickup store with population name and contact details. |
-| `comanda` / `Comanda` | Belongs to a user and has a `botiga_id`; `oberta` indicates cart state. |
-| `estoc_botiga` / `EstocBotiga` | Product-store pivot with `quantitat`. |
-| `linia_comanda` / `LiniaComanda` | Product-order pivot with `quantitat`. |
+| `users` / `User` | A user has many `orders` records via `user_id`; `admin` controls administrative access. |
+| `sections` / `Section` | A section has many products; it has names and descriptions in three languages and `is_visible`. |
+| `products` / `Product` | Belongs to a section; has a price, optional image, `is_visible`, and relationships to stores and orders. |
+| `stores` / `Store` | Pickup store with town and contact details. |
+| `orders` / `Order` | Belongs to a user and has a `store_id`; `is_open` indicates cart state. |
+| `store_inventory` / `StoreInventory` | Product-store pivot with `quantity`. |
+| `order_lines` / `OrderLine` | Product-order pivot with `quantity`. |
 | `passkeys` / `Passkey` | WebAuthn credentials associated with users; the custom model is registered in `AppServiceProvider`. |
 
-Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `producte(seccio_id, mostra_prod)` and `comanda(usuari_id, oberta)`. Laravel's internal tables do not necessarily use the same key format.
+Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `products(section_id, is_visible)` and `orders(user_id, is_open)`. Laravel's internal tables do not necessarily use the same key format.
+
+The schema rename migration preserves existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. URLs, route names and existing form field names remain unchanged. Read the [README](../README.md#upgrading-store-schema-names) before deploying or rolling back the rename.
+
+| Previous table | Current table |
+| --- | --- |
+| `seccio` | `sections` |
+| `producte` | `products` |
+| `botiga` | `stores` |
+| `comanda` | `orders` |
+| `estoc_botiga` | `store_inventory` |
+| `linia_comanda` | `order_lines` |
+
+| Current table | Previous columns to current columns |
+| --- | --- |
+| `sections`, `products` | `nom` to `name_ca`, `nom_es` to `name_es`, `nom_en` to `name_en`; `descripcio` to `description_ca`, `descripcio_es` to `description_es`, `descripcio_en` to `description_en` |
+| `sections` | `mostra_sec` to `is_visible` |
+| `products` | `preu_unitari` to `price`, `seccio_id` to `section_id`, `foto` to `image`, `mostra_prod` to `is_visible` |
+| `stores` | `poblacio` to `town`, `adreca` to `address`, `correu` to `email`, `telefon` to `phone` |
+| `orders` | `usuari_id` to `user_id`, `botiga_id` to `store_id`, `oberta` to `is_open` |
+| `store_inventory` | `producte_id` to `product_id`, `botiga_id` to `store_id`, `quantitat` to `quantity` |
+| `order_lines` | `producte_id` to `product_id`, `comanda_id` to `order_id`, `quantitat` to `quantity` |
+
+Identifiers and timestamps retain their existing values. Existing database index and foreign-key constraint names may still contain the original names.
 
 The identifier migrations convert legacy numeric passkey IDs and non-UUIDv7 IDs in the application tables above. The latter migration updates user references in orders and passkeys, section references in products, product and store references in inventory and orders, and order references in order lines. IDs already using UUIDv7 are left unchanged. Database sessions for users whose IDs change are deleted; links, queued payloads, and references outside these tables are not rewritten.
 
@@ -67,7 +90,7 @@ Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the o
 
 `/lang/{idioma}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
 
-Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `nom`, `nom_es`, `nom_en`, and corresponding description fields instead of interface translation files.
+Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `name_ca`, `name_es`, `name_en`, and corresponding description fields instead of interface translation files.
 
 ## Security
 
@@ -90,7 +113,7 @@ The application implements comprehensive security measures:
 ### Mass Assignment Protection
 
 All Eloquent models define `$fillable` to prevent unauthorized property assignment:
-- `Producte`, `Comanda`, `Botiga`, `Seccio`, `LiniaComanda`, `EstocBotiga`
+- `Product`, `Order`, `Store`, `Section`, `OrderLine`, `StoreInventory`
 
 ### Authorization
 

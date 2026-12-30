@@ -91,11 +91,11 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * @return HasMany<Comanda, $this>
+     * @return HasMany<Order, $this>
      */
     public function comandes(): HasMany
     {
-        return $this->hasMany(Comanda::class, 'usuari_id');
+        return $this->hasMany(Order::class, 'user_id');
     }
 
     public function isAdmin(): bool

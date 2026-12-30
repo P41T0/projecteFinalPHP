@@ -22,7 +22,7 @@ class ProductRequest extends AdminRequest
             'descripcioEn' => 'required|string|max:255',
             'imatge' => $this->imageRules(),
             'preu' => 'required|numeric|gte:0|lte:1000000',
-            'seccio' => 'required|uuid|exists:seccio,id',
+            'seccio' => 'required|uuid|exists:sections,id',
         ];
     }
 

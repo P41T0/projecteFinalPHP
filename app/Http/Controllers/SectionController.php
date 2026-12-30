@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SectionRequest;
-use App\Models\Seccio;
+use App\Models\Section;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Session;
@@ -15,9 +15,9 @@ class SectionController extends Controller
      */
     public function index(): View
     {
-        $seccio = Seccio::all();
+        $seccio = Section::all();
 
-        return view('seccions.selSeccio', ['seccions' => $seccio]);
+        return view('sections.select', ['seccions' => $seccio]);
     }
 
     /**
@@ -27,7 +27,7 @@ class SectionController extends Controller
     {
         $this->authorizeAdmin();
 
-        return view('seccions.create');
+        return view('sections.create');
     }
 
     /**
@@ -39,15 +39,15 @@ class SectionController extends Controller
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
         $validated = $request->validated();
-        $seccio = new Seccio;
-        $seccio->nom = $validated['nom'];
-        $seccio->nom_es = $validated['nomEs'];
-        $seccio->nom_en = $validated['nomEn'];
-        $seccio->descripcio = $validated['descripcio'];
-        $seccio->descripcio_es = $validated['descripcioEs'];
-        $seccio->descripcio_en = $validated['descripcioEn'];
+        $seccio = new Section;
+        $seccio->name_ca = $validated['nom'];
+        $seccio->name_es = $validated['nomEs'];
+        $seccio->name_en = $validated['nomEn'];
+        $seccio->description_ca = $validated['descripcio'];
+        $seccio->description_es = $validated['descripcioEs'];
+        $seccio->description_en = $validated['descripcioEn'];
         // New sections remain hidden until an administrator publishes them.
-        $seccio->mostra_sec = false;
+        $seccio->is_visible = false;
         $seccio->save();
         Session::flash('message', __('admin.section_saved'));
 
@@ -57,17 +57,17 @@ class SectionController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Seccio $seccio): void {}
+    public function show(Section $seccio): void {}
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Seccio $seccio): View
+    public function edit(Section $seccio): View
     {
         $this->authorizeAdmin();
 
         return View(
-            'seccions.edit',
+            'sections.edit',
             ['seccio' => $seccio]
         );
     }
@@ -75,20 +75,20 @@ class SectionController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(SectionRequest $request, Seccio $seccio): RedirectResponse
+    public function update(SectionRequest $request, Section $seccio): RedirectResponse
     {
         $this->authorizeAdmin();
 
         /** @var array{nom: string, nomEs: string, nomEn: string, descripcio: string, descripcioEs: string, descripcioEn: string} $validated */
         $validated = $request->validated();
 
-        $seccio->nom = $validated['nom'];
-        $seccio->nom_es = $validated['nomEs'];
-        $seccio->nom_en = $validated['nomEn'];
-        $seccio->descripcio = $validated['descripcio'];
-        $seccio->descripcio_es = $validated['descripcioEs'];
-        $seccio->descripcio_en = $validated['descripcioEn'];
-        $seccio->mostra_sec = $request->boolean('mostraSec');
+        $seccio->name_ca = $validated['nom'];
+        $seccio->name_es = $validated['nomEs'];
+        $seccio->name_en = $validated['nomEn'];
+        $seccio->description_ca = $validated['descripcio'];
+        $seccio->description_es = $validated['descripcioEs'];
+        $seccio->description_en = $validated['descripcioEn'];
+        $seccio->is_visible = $request->boolean('mostraSec');
         $seccio->save();
         Session::flash('message', __('admin.section_saved'));
 
@@ -98,7 +98,7 @@ class SectionController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Seccio $seccio): void
+    public function destroy(Section $seccio): void
     {
         $this->authorizeAdmin();
     }

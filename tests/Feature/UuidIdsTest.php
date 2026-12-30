@@ -1,14 +1,15 @@
 <?php
 
-use App\Models\Botiga;
-use App\Models\Comanda;
-use App\Models\Producte;
-use App\Models\Seccio;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Section;
+use App\Models\Store;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 
@@ -17,12 +18,12 @@ test('seeded application records use uuid version 7 ids and foreign keys', funct
 
     $uuidColumns = [
         'users' => ['id'],
-        'seccio' => ['id'],
-        'producte' => ['id', 'seccio_id'],
-        'botiga' => ['id'],
-        'comanda' => ['id', 'usuari_id', 'botiga_id'],
-        'estoc_botiga' => ['id', 'producte_id', 'botiga_id'],
-        'linia_comanda' => ['id', 'producte_id', 'comanda_id'],
+        'sections' => ['id'],
+        'products' => ['id', 'section_id'],
+        'stores' => ['id'],
+        'orders' => ['id', 'user_id', 'store_id'],
+        'store_inventory' => ['id', 'product_id', 'store_id'],
+        'order_lines' => ['id', 'product_id', 'order_id'],
     ];
 
     foreach ($uuidColumns as $table => $columns) {
@@ -33,45 +34,45 @@ test('seeded application records use uuid version 7 ids and foreign keys', funct
         }
     }
 
-    $producte = Producte::query()->with(['Seccio', 'Botiga'])->firstOrFail();
-    $comanda = Comanda::query()->with(['usuari', 'productes'])->firstOrFail();
+    $producte = Product::query()->with(['Seccio', 'Botiga'])->firstOrFail();
+    $comanda = Order::query()->with(['usuari', 'productes'])->firstOrFail();
 
     expect(Str::isUuid($producte->getKey(), 7))->toBeTrue()
-        ->and($producte->Seccio)->toBeInstanceOf(Seccio::class)
+        ->and($producte->Seccio)->toBeInstanceOf(Section::class)
         ->and($producte->Botiga)->not->toBeEmpty()
         ->and($comanda->usuari)->toBeInstanceOf(User::class)
         ->and($comanda->productes)->not->toBeEmpty();
 
-    $botiga = new Botiga;
-    $botiga->poblacio = 'UUID test';
-    $botiga->adreca = 'Test';
-    $botiga->telefon = '000000000';
-    $botiga->correu = 'uuid-test@example.com';
+    $botiga = new Store;
+    $botiga->town = 'UUID test';
+    $botiga->address = 'Test';
+    $botiga->phone = '000000000';
+    $botiga->email = 'uuid-test@example.com';
     $botiga->save();
 
-    $producte->Botiga()->attach($botiga->id, ['quantitat' => 1]);
-    $estocId = DB::table('estoc_botiga')
-        ->where('botiga_id', $botiga->id)
+    $producte->Botiga()->attach($botiga->id, ['quantity' => 1]);
+    $estocId = DB::table('store_inventory')
+        ->where('store_id', $botiga->id)
         ->value('id');
 
     expect(Str::isUuid($estocId, 7))->toBeTrue();
 
-    $newProducte = new Producte;
-    $newProducte->nom = 'Test';
-    $newProducte->nom_es = 'Test';
-    $newProducte->nom_en = 'Test';
-    $newProducte->descripcio = 'Test';
-    $newProducte->descripcio_es = 'Test';
-    $newProducte->descripcio_en = 'Test';
-    $newProducte->preu_unitari = 1;
-    $newProducte->seccio_id = $producte->seccio_id;
-    $newProducte->mostra_prod = false;
+    $newProducte = new Product;
+    $newProducte->name_ca = 'Test';
+    $newProducte->name_es = 'Test';
+    $newProducte->name_en = 'Test';
+    $newProducte->description_ca = 'Test';
+    $newProducte->description_es = 'Test';
+    $newProducte->description_en = 'Test';
+    $newProducte->price = 1;
+    $newProducte->section_id = $producte->section_id;
+    $newProducte->is_visible = false;
     $newProducte->save();
 
-    $comanda->productes()->attach($newProducte->id, ['quantitat' => 1]);
-    $orderLineId = DB::table('linia_comanda')
-        ->where('comanda_id', $comanda->id)
-        ->where('producte_id', $newProducte->id)
+    $comanda->productes()->attach($newProducte->id, ['quantity' => 1]);
+    $orderLineId = DB::table('order_lines')
+        ->where('order_id', $comanda->id)
+        ->where('product_id', $newProducte->id)
         ->value('id');
 
     expect(Str::isUuid($orderLineId, 7))->toBeTrue();
@@ -80,7 +81,7 @@ test('seeded application records use uuid version 7 ids and foreign keys', funct
 test('demo seeding is repeatable without replacing existing records', function () {
     Artisan::call('db:seed');
 
-    $tables = ['users', 'seccio', 'producte', 'botiga', 'comanda', 'estoc_botiga', 'linia_comanda'];
+    $tables = ['users', 'sections', 'products', 'stores', 'orders', 'store_inventory', 'order_lines'];
     $ids = [];
 
     foreach ($tables as $table) {
@@ -94,7 +95,7 @@ test('demo seeding is repeatable without replacing existing records', function (
         expect(DB::table($table)->orderBy('id')->pluck('id')->all())->toBe($ids[$table]);
     }
 
-    $this->assertDatabaseHas('seccio', ['nom' => 'Telefonia mòbil']);
+    $this->assertDatabaseHas('sections', ['name_ca' => 'Telefonia mòbil']);
 });
 
 test('demo seeding leaves a populated database unchanged', function () {
@@ -104,95 +105,123 @@ test('demo seeding leaves a populated database unchanged', function () {
 
     $this->assertDatabaseCount('users', 1);
     $this->assertDatabaseHas('users', ['id' => $user->id, 'admin' => false]);
-    $this->assertDatabaseCount('seccio', 0);
-    $this->assertDatabaseCount('producte', 0);
+    $this->assertDatabaseCount('sections', 0);
+    $this->assertDatabaseCount('products', 0);
 });
 
 test('legacy identifiers are migrated without breaking relationships or changing uuid7 identifiers', function () {
-    $ids = [];
-    foreach (['users', 'seccio', 'producte', 'botiga', 'comanda', 'estoc_botiga', 'linia_comanda', 'passkeys'] as $table) {
-        $ids[$table] = (string) Str::uuid();
+    $original = DB::getDefaultConnection();
+    $config = config("database.connections.{$original}");
+    $config['prefix'] = 'uuid_'.strtolower(Str::random(8)).'_';
+    if ($config['driver'] === 'sqlite') {
+        $config['database'] = ':memory:';
     }
+    config(['database.connections.uuid_legacy_test' => $config]);
+    DB::setDefaultConnection('uuid_legacy_test');
 
-    $user = User::factory()->create(['id' => $ids['users']]);
-    $unchanged = User::factory()->create();
-    $withoutPasskey = User::factory()->create(['id' => (string) Str::uuid()]);
-    $handle = random_bytes(32);
-    DB::table('seccio')->insert([
-        'id' => $ids['seccio'], 'nom' => 'Section', 'nom_es' => 'Section', 'nom_en' => 'Section',
-        'descripcio' => 'Section', 'descripcio_es' => 'Section', 'descripcio_en' => 'Section', 'mostra_sec' => true,
-    ]);
-    DB::table('producte')->insert([
-        'id' => $ids['producte'], 'seccio_id' => $ids['seccio'], 'nom' => 'Product', 'nom_es' => 'Product',
-        'nom_en' => 'Product', 'descripcio' => 'Product', 'descripcio_es' => 'Product',
-        'descripcio_en' => 'Product', 'preu_unitari' => 1, 'mostra_prod' => true,
-    ]);
-    DB::table('botiga')->insert([
-        'id' => $ids['botiga'], 'poblacio' => 'Store', 'adreca' => 'Address',
-        'correu' => 'store@example.test', 'telefon' => '123456789',
-    ]);
-    DB::table('comanda')->insert([
-        'id' => $ids['comanda'], 'usuari_id' => $ids['users'], 'botiga_id' => $ids['botiga'],
-    ]);
-    DB::table('estoc_botiga')->insert([
-        'id' => $ids['estoc_botiga'], 'producte_id' => $ids['producte'], 'botiga_id' => $ids['botiga'], 'quantitat' => 3,
-    ]);
-    DB::table('linia_comanda')->insert([
-        'id' => $ids['linia_comanda'], 'producte_id' => $ids['producte'], 'comanda_id' => $ids['comanda'], 'quantitat' => 2,
-    ]);
-    DB::table('passkeys')->insert([
-        'id' => $ids['passkeys'], 'user_id' => $ids['users'], 'name' => 'Device',
-        'credential_id' => 'credential', 'credential' => json_encode(['userHandle' => Base64UrlSafe::encodeUnpadded($handle)]),
-    ]);
-    DB::table('sessions')->insert([
-        'id' => 'old-session', 'user_id' => $ids['users'], 'payload' => '', 'last_activity' => time(),
-    ]);
+    try {
+        Artisan::call('migrate', ['--database' => 'uuid_legacy_test', '--force' => true]);
+        $schemaMigration = require database_path('migrations/2026_12_30_000000_rename_store_schema_to_english.php');
+        $schemaMigration->down();
 
-    $migration = require database_path('migrations/2026_11_22_000002_migrate_application_ids_to_uuid7.php');
-    $failOnce = true;
-    DB::listen(function (QueryExecuted $query) use (&$failOnce) {
-        if ($failOnce && str_starts_with(strtolower($query->sql), 'update ') && str_contains($query->sql, 'producte')) {
-            $failOnce = false;
-            throw new RuntimeException('Simulated identifier migration failure');
+        $ids = [];
+        foreach (['users', 'seccio', 'producte', 'botiga', 'comanda', 'estoc_botiga', 'linia_comanda', 'passkeys'] as $table) {
+            $ids[$table] = (string) Str::uuid();
         }
-    });
-    expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'Simulated identifier migration failure');
-    foreach ($ids as $table => $oldId) {
-        expect(DB::table($table)->where('id', $oldId)->exists())->toBeTrue();
-    }
-    expect(DB::table('sessions')->where('id', 'old-session')->exists())->toBeTrue();
 
-    $migration->up();
-    $migration->up();
+        $user = User::factory()->create(['id' => $ids['users']]);
+        $unchanged = User::factory()->create();
+        $withoutPasskey = User::factory()->create(['id' => (string) Str::uuid()]);
+        $handle = random_bytes(32);
+        DB::table('seccio')->insert([
+            'id' => $ids['seccio'], 'nom' => 'Section', 'nom_es' => 'Section', 'nom_en' => 'Section',
+            'descripcio' => 'Section', 'descripcio_es' => 'Section', 'descripcio_en' => 'Section', 'mostra_sec' => true,
+        ]);
+        DB::table('producte')->insert([
+            'id' => $ids['producte'], 'seccio_id' => $ids['seccio'], 'nom' => 'Product', 'nom_es' => 'Product',
+            'nom_en' => 'Product', 'descripcio' => 'Product', 'descripcio_es' => 'Product',
+            'descripcio_en' => 'Product', 'preu_unitari' => 1, 'mostra_prod' => true,
+        ]);
+        DB::table('botiga')->insert([
+            'id' => $ids['botiga'], 'poblacio' => 'Store', 'adreca' => 'Address',
+            'correu' => 'store@example.test', 'telefon' => '123456789',
+        ]);
+        DB::table('comanda')->insert([
+            'id' => $ids['comanda'], 'usuari_id' => $ids['users'], 'botiga_id' => $ids['botiga'],
+        ]);
+        DB::table('estoc_botiga')->insert([
+            'id' => $ids['estoc_botiga'], 'producte_id' => $ids['producte'], 'botiga_id' => $ids['botiga'], 'quantitat' => 3,
+        ]);
+        DB::table('linia_comanda')->insert([
+            'id' => $ids['linia_comanda'], 'producte_id' => $ids['producte'], 'comanda_id' => $ids['comanda'], 'quantitat' => 2,
+        ]);
+        DB::table('passkeys')->insert([
+            'id' => $ids['passkeys'], 'user_id' => $ids['users'], 'name' => 'Device',
+            'credential_id' => 'credential', 'credential' => json_encode(['userHandle' => Base64UrlSafe::encodeUnpadded($handle)]),
+        ]);
+        DB::table('sessions')->insert([
+            'id' => 'old-session', 'user_id' => $ids['users'], 'payload' => '', 'last_activity' => time(),
+        ]);
 
-    foreach ($ids as $table => $oldId) {
-        expect(DB::table($table)->where('id', $oldId)->exists())->toBeFalse();
-        foreach (DB::table($table)->pluck('id') as $id) {
-            expect(Str::isUuid($id, 7))->toBeTrue();
+        $migration = require database_path('migrations/2026_11_22_000002_migrate_application_ids_to_uuid7.php');
+        $failOnce = true;
+        DB::listen(function (QueryExecuted $query) use (&$failOnce) {
+            if ($failOnce && str_starts_with(strtolower($query->sql), 'update ') && str_contains($query->sql, 'producte')) {
+                $failOnce = false;
+                throw new RuntimeException('Simulated identifier migration failure');
+            }
+        });
+        expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'Simulated identifier migration failure');
+        foreach ($ids as $table => $oldId) {
+            expect(DB::table($table)->where('id', $oldId)->exists())->toBeTrue();
         }
+        expect(DB::table('sessions')->where('id', 'old-session')->exists())->toBeTrue();
+
+        $migration->up();
+        $migration->up();
+
+        foreach ($ids as $table => $oldId) {
+            expect(DB::table($table)->where('id', $oldId)->exists())->toBeFalse();
+            foreach (DB::table($table)->pluck('id') as $id) {
+                expect(Str::isUuid($id, 7))->toBeTrue();
+            }
+        }
+
+        $schemaMigration->up();
+
+        $migrated = User::query()->where('email', $user->email)->firstOrFail();
+        $order = Order::query()->with(['usuari', 'productes'])->firstOrFail();
+        $product = Product::query()->with(['Seccio', 'Botiga'])->firstOrFail();
+        expect($migrated->getPasskeyUserHandle())->toBe($handle)
+            ->and(User::query()->findOrFail($unchanged->id)->passkey_user_handle)->toBeNull()
+            ->and(User::query()->where('email', $withoutPasskey->email)->firstOrFail()->passkey_user_handle)->toBeNull()
+            ->and($order->usuari->id)->toBe($migrated->id)
+            ->and($order->productes->first()->id)->toBe($product->id)
+            ->and($order->store_id)->toBe($product->Botiga->first()->id)
+            ->and($product->Seccio->name_ca)->toBe('Section')
+            ->and($migrated->passkeys()->firstOrFail()->credential_id)->toBe('credential')
+            ->and(DB::table('sessions')->where('id', 'old-session')->exists())->toBeFalse();
+
+        expect(fn () => $migration->down())->toThrow(LogicException::class);
+    } finally {
+        Schema::disableForeignKeyConstraints();
+        foreach (['order_lines', 'store_inventory', 'orders', 'products', 'stores', 'sections',
+            'linia_comanda', 'estoc_botiga', 'comanda', 'producte', 'botiga', 'seccio',
+            'passkeys', 'sessions', 'password_reset_tokens', 'users', 'cache', 'cache_locks',
+            'jobs', 'job_batches', 'failed_jobs', 'migrations'] as $table) {
+            Schema::dropIfExists($table);
+        }
+        Schema::enableForeignKeyConstraints();
+        DB::setDefaultConnection($original);
+        DB::purge('uuid_legacy_test');
     }
-
-    $migrated = User::query()->where('email', $user->email)->firstOrFail();
-    $order = Comanda::query()->with(['usuari', 'productes'])->firstOrFail();
-    $product = Producte::query()->with(['Seccio', 'Botiga'])->firstOrFail();
-    expect($migrated->getPasskeyUserHandle())->toBe($handle)
-        ->and(User::query()->findOrFail($unchanged->id)->passkey_user_handle)->toBeNull()
-        ->and(User::query()->where('email', $withoutPasskey->email)->firstOrFail()->passkey_user_handle)->toBeNull()
-        ->and($order->usuari->id)->toBe($migrated->id)
-        ->and($order->productes->first()->id)->toBe($product->id)
-        ->and($order->botiga_id)->toBe($product->Botiga->first()->id)
-        ->and($product->Seccio->nom)->toBe('Section')
-        ->and($migrated->passkeys()->firstOrFail()->credential_id)->toBe('credential')
-        ->and(DB::table('sessions')->where('id', 'old-session')->exists())->toBeFalse();
-
-    expect(fn () => $migration->down())->toThrow(LogicException::class);
 });
 
 test('inventory rejects references to missing products and stores', function () {
-    expect(fn () => DB::table('estoc_botiga')->insert([
+    expect(fn () => DB::table('store_inventory')->insert([
         'id' => (string) Str::uuid7(),
-        'producte_id' => (string) Str::uuid7(),
-        'botiga_id' => (string) Str::uuid7(),
-        'quantitat' => 1,
+        'product_id' => (string) Str::uuid7(),
+        'store_id' => (string) Str::uuid7(),
+        'quantity' => 1,
     ]))->toThrow(QueryException::class);
 });

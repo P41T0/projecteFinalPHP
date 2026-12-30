@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\InventoryRequest;
-use App\Models\Botiga;
+use App\Models\Store;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,9 +16,9 @@ class StoreController extends Controller
      */
     public function index(): View
     {
-        $botiga = Botiga::All();
+        $botiga = Store::All();
 
-        return view('botigues.selBotiga', ['botigues' => $botiga]);
+        return view('stores.select', ['botigues' => $botiga]);
     }
 
     /**
@@ -34,17 +34,17 @@ class StoreController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Botiga $botiga): void {}
+    public function show(Store $botiga): void {}
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Botiga $botiga): View
+    public function edit(Store $botiga): View
     {
         $this->authorizeAdmin();
 
         return View(
-            'botigues.edit',
+            'stores.edit',
 
             ['botiga' => $botiga]);
     }
@@ -52,7 +52,7 @@ class StoreController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(InventoryRequest $request, Botiga $botiga): RedirectResponse
+    public function update(InventoryRequest $request, Store $botiga): RedirectResponse
     {
         $this->authorizeAdmin();
 
@@ -62,8 +62,8 @@ class StoreController extends Controller
 
         $producteIds = array_keys($productes);
         $attachedIds = $botiga->productes()
-            ->whereIn('producte.id', $producteIds)
-            ->pluck('producte.id')
+            ->whereIn('products.id', $producteIds)
+            ->pluck('products.id')
             ->all();
 
         // Inventory can only be changed for products already associated with this store.
@@ -74,7 +74,7 @@ class StoreController extends Controller
         }
 
         foreach ($productes as $producteId => $quantitat) {
-            $botiga->productes()->updateExistingPivot($producteId, ['quantitat' => (int) $quantitat]);
+            $botiga->productes()->updateExistingPivot($producteId, ['quantity' => (int) $quantitat]);
         }
 
         return redirect()->route('botigues.index');
@@ -83,7 +83,7 @@ class StoreController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Botiga $botiga): void
+    public function destroy(Store $botiga): void
     {
         $this->authorizeAdmin();
     }
