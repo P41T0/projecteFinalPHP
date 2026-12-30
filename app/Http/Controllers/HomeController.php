@@ -6,7 +6,7 @@ use App\Models\Producte;
 use App\Models\Seccio;
 use Illuminate\Contracts\View\View;
 
-class IniciController extends Controller
+class HomeController extends Controller
 {
     public function index(): View
     {

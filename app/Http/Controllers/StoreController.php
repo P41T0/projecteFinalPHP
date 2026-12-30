@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\InventariRequest;
+use App\Http\Requests\InventoryRequest;
 use App\Models\Botiga;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-class BotigaController extends Controller
+class StoreController extends Controller
 {
     /**
      * Display a listing of the resource.
@@ -52,7 +52,7 @@ class BotigaController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(InventariRequest $request, Botiga $botiga): RedirectResponse
+    public function update(InventoryRequest $request, Botiga $botiga): RedirectResponse
     {
         $this->authorizeAdmin();
 

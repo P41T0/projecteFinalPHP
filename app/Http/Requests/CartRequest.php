@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Comanda;
 use Illuminate\Foundation\Http\FormRequest;
 
-class CistellaRequest extends FormRequest
+class CartRequest extends FormRequest
 {
     // Prevent users from modifying another user's order.
     public function authorize(): bool

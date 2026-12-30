@@ -32,7 +32,7 @@ Purchase routes require authentication. Requests that change an order use CSRF-p
 
 Other store route names are `inici`, `cataleg.producte`, `contacte`, `localization`, `dashboard`, and `botigues.*`, `productes.*`, and `seccions.*` for administration (`index`, `create`, `store`, `edit`, and `update` where implemented).
 
-`ComandaController::afegir` returns 404 for a product that is hidden or belongs to a hidden section. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Products that are hidden after being added stay in the order.
+`OrderController::afegir` returns 404 for a product that is hidden or belongs to a hidden section. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Products that are hidden after being added stay in the order.
 
 The cart form submits quantities and a store to `cistella.update`. The request class and controller check order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
 
@@ -103,7 +103,7 @@ Administrative routes enforce authorization via `EnsureUserIsAdmin` middleware:
 ### Input Validation
 
 All user inputs are validated:
-- Form Requests in `app/Http/Requests/` validate store administration and cart input; `AdminRequest` also authorizes administrators, and `CistellaRequest` checks order ownership
+- Form Requests in `app/Http/Requests/` validate store administration and cart input; `AdminRequest` also authorizes administrators, and `CartRequest` checks order ownership
 - Product and section creation requires validation
 - Cart updates validate quantities (0-10 range) and store existence
 - Product prices and store inventory quantities cannot exceed 1,000,000

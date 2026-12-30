@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-class SeccioRequest extends AdminRequest
+class SectionRequest extends AdminRequest
 {
     /**
      * @return array<string, string>

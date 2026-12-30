@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ProducteRequest;
+use App\Http\Requests\ProductRequest;
 use App\Models\Botiga;
 use App\Models\Producte;
 use App\Models\Seccio;
@@ -12,7 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Session;
 use RuntimeException;
 
-class ProducteController extends Controller
+class ProductController extends Controller
 {
     /**
      * Display a listing of the resource.
@@ -37,7 +37,7 @@ class ProducteController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(ProducteRequest $request): RedirectResponse
+    public function store(ProductRequest $request): RedirectResponse
     {
         $this->authorizeAdmin();
 
@@ -92,7 +92,7 @@ class ProducteController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(ProducteRequest $request, Producte $producte): RedirectResponse
+    public function update(ProductRequest $request, Producte $producte): RedirectResponse
     {
         $this->authorizeAdmin();
 

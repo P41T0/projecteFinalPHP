@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\CistellaRequest;
+use App\Http\Requests\CartRequest;
 use App\Models\Botiga;
 use App\Models\Comanda;
 use App\Models\Producte;
@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
-class ComandaController extends Controller
+class OrderController extends Controller
 {
     public function afegir(Producte $producte): RedirectResponse
     {
@@ -66,7 +66,7 @@ class ComandaController extends Controller
         return redirect()->route('comandes.show', $comanda->id)->with('confirmed', true);
     }
 
-    public function canviQuantitat(CistellaRequest $request, Comanda $comanda): RedirectResponse
+    public function canviQuantitat(CartRequest $request, Comanda $comanda): RedirectResponse
     {
         // Prevent users from modifying another user's order.
         abort_unless($comanda->usuari_id === Auth::id(), 403);

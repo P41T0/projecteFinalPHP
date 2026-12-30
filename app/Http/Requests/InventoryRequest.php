@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-class InventariRequest extends AdminRequest
+class InventoryRequest extends AdminRequest
 {
     /**
      * @return array<string, list<string>>

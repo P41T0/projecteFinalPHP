@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\SeccioRequest;
+use App\Http\Requests\SectionRequest;
 use App\Models\Seccio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Session;
 
-class SeccioController extends Controller
+class SectionController extends Controller
 {
     /**
      * Display a listing of the resource.
@@ -33,7 +33,7 @@ class SeccioController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(SeccioRequest $request): RedirectResponse
+    public function store(SectionRequest $request): RedirectResponse
     {
         $this->authorizeAdmin();
 
@@ -75,7 +75,7 @@ class SeccioController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(SeccioRequest $request, Seccio $seccio): RedirectResponse
+    public function update(SectionRequest $request, Seccio $seccio): RedirectResponse
     {
         $this->authorizeAdmin();
 

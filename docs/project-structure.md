@@ -52,11 +52,11 @@ Controllers are in `app/Http/Controllers/` and group operations by domain:
 
 | Controller | Responsibility |
 | --- | --- |
-| `IniciController` | Home page, public product detail, and contact page. |
-| `ProducteController` | Product selection, creation, editing, and image uploads. |
-| `SeccioController` | Section selection and management. |
-| `BotigaController` | Store selection and inventory editing. |
-| `ComandaController` | Open-order reuse, cart quantities, pickup store, and confirmation. |
+| `HomeController` | Home page, public product detail, and contact page. |
+| `ProductController` | Product selection, creation, editing, and image uploads. |
+| `SectionController` | Section selection and management. |
+| `StoreController` | Store selection and inventory editing. |
+| `OrderController` | Open-order reuse, cart quantities, pickup store, and confirmation. |
 | `LocalizationController` | Locale changes between `ca`, `es`, and `en`. |
 | `Controller` | Base controller and administrator helper. |
 
@@ -65,8 +65,8 @@ Form Requests in `app/Http/Requests/` validate incoming store data:
 | Request | Used by |
 | --- | --- |
 | `AdminRequest` | Base class that authorizes administrators. |
-| `ProducteRequest`, `SeccioRequest`, `InventariRequest` | Product, section, and inventory changes. |
-| `CistellaRequest` | Cart updates; authorizes the order owner. |
+| `ProductRequest`, `SectionRequest`, `InventoryRequest` | Product, section, and inventory changes. |
+| `CartRequest` | Cart updates; authorizes the order owner. |
 
 Controllers raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
 
@@ -115,7 +115,7 @@ Application interface translations use English `file.key` identifiers in matchin
 
 ### Catalog and administration
 
-1. `IniciController` loads visible sections and their visible products.
+1. `HomeController` loads visible sections and their visible products.
 2. A Blade view selects the name and description for the active locale.
 3. Administration routes pass through the `admin` middleware.
 4. Product and section controllers validate and persist changes.
@@ -126,9 +126,9 @@ Visibility filters the storefront catalog; direct access to a product detail is 
 ### Cart and orders
 
 1. Purchase routes require authentication.
-2. `ComandaController::afegir` rejects hidden products, then reuses the first open order or creates a new one.
+2. `OrderController::afegir` rejects hidden products, then reuses the first open order or creates a new one.
 3. Lines are stored in `linia_comanda` with a quantity.
-4. `CistellaRequest` and `canviQuantitat` validate ownership, open state, pickup store, and quantities from 0 to 10.
+4. `CartRequest` and `canviQuantitat` validate ownership, open state, pickup store, and quantities from 0 to 10.
 5. `confirmar` prevents changes to another user's order and closes an open order with lines.
 
 Totals use current product prices and pivot quantities. The current flow does not reserve or deduct inventory and does not process payments.

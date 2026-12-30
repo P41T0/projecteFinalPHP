@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\UploadedFile;
 use RuntimeException;
 
-class ProducteRequest extends AdminRequest
+class ProductRequest extends AdminRequest
 {
     /**
      * @return array<string, mixed>
