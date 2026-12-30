@@ -101,7 +101,7 @@ Livewire routes are registered in `routes/settings.php`. Fortify authentication 
 - `resources/js/passkeys.js` integrates the WebAuthn flow.
 - `vite.config.js` registers CSS/JavaScript entries and the Laravel Vite plugin.
 
-Interface translations are in `lang/*.json` and `lang/{ca,es,en}/`. Catalog text is stored in `nom`, `nom_es`, `nom_en`, `descripcio`, `descripcio_es`, and `descripcio_en`.
+Application interface translations use English `file.key` identifiers in matching domain files under `lang/{ca,es,en}/`; add every new key in all three locales. Use Laravel placeholders and pluralization for variable text. Laravel's framework groups retain their required keys, and `lang/*.json` retains phrase-based translations for framework and package compatibility. Catalog text is stored in `nom`, `nom_es`, `nom_en`, `descripcio`, `descripcio_es`, and `descripcio_en`.
 
 ## Main flows
 
