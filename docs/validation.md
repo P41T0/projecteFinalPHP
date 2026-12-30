@@ -83,7 +83,7 @@ See [Formatting Documentation](../docs/formatting.md) for detailed configuration
 
 #### Security Analysis Tests
 
-The application includes 13 comprehensive security tests covering common PHP/Laravel vulnerabilities:
+The security suite runs as part of `php artisan test`. It checks production code for common PHP/Laravel vulnerabilities and verifies that the detectors flag the fixture in `tests/Fixtures/Security/`. To run it alone:
 
 ```powershell
 ./vendor/bin/pest tests/Security/StaticAnalysisTest.php

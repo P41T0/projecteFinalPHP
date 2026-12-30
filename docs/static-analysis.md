@@ -6,7 +6,7 @@ This guide describes the repository's configured security and code-quality analy
 
 ### PHPStan with Larastan
 
-PHPStan is configured with Larastan in `phpstan.neon` at maximum level and analyzes `app/`. The file `app/Examples/VulnerableCodeExamples.php` is excluded because it intentionally contains vulnerable examples.
+PHPStan is configured with Larastan in `phpstan.neon` at maximum level and analyzes `app/`.
 
 ```powershell
 vendor/bin/phpstan analyse app --level=max --no-progress
@@ -32,7 +32,7 @@ The Pest class `tests/Security/StaticAnalysisTest.php` scans application files f
 ./vendor/bin/pest tests/Security/StaticAnalysisTest.php
 ```
 
-The vulnerable examples directory is intentionally excluded from normal production assumptions and is used to verify that heuristic tests detect insecure patterns.
+The deliberately vulnerable code lives in `tests/Fixtures/Security/VulnerableCodeExamples.php.fixture`. It is not autoloaded or executed, and the production image excludes `tests/`. One test reads it to verify that the detectors flag insecure patterns; all other checks must pass on production code. The suite is part of `php artisan test` (the `Security` testsuite in `phpunit.xml`).
 
 ## GitHub Actions workflows
 

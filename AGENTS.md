@@ -23,11 +23,12 @@ For the internal directory map and request flow, read [docs/project-structure.md
 | `lang/` | Interface and Laravel translations for `ca`, `es`, and `en`. |
 | `database/migrations/`, `database/seeders/` | Schema, indexes, and demonstration data. |
 | `tests/Feature/`, `tests/Unit/` | Pest tests; feature tests use `RefreshDatabase`. |
+| `tests/Security/`, `tests/Fixtures/Security/` | Static security checks and the vulnerable fixture they read; never move that code into `app/`. |
 | `Dockerfile`, `compose.yaml`, `.github/workflows/` | Containers and CI automation. |
 
 ## Change guidelines
 
-- Follow existing Laravel, Blade, and Livewire conventions. Check actual route names and methods before adding routes; some existing routes use `PUT` to create and `GET` to change state.
+- Follow existing Laravel, Blade, and Livewire conventions. Check actual route names and methods before adding routes; some existing routes use `PUT` to create. Routes that change data must not use `GET`.
 - New application entity and pivot identifiers are UUIDv7. Do not assume numeric identifiers; Laravel's internal tables may use other formats.
 - Preserve `admin` authorization, order ownership checks, and validation of associated items. Add authorization and input tests when changing these flows.
 - Maintain `ca`, `es`, and `en`: add interface translations as English `file.key` identifiers in the corresponding PHP files, using placeholders and `trans_choice()` where appropriate. Do not rely on removed JSON phrase catalogs; catalog names and descriptions use separate language columns.

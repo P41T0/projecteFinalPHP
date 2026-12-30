@@ -1,5 +1,7 @@
 # Documentation Updates Summary
 
+> Historical summary: paths and test counts below may be outdated. The vulnerable examples now live in `tests/Fixtures/Security/`.
+
 ## Overview
 
 Updated all project documentation to reflect recent security enhancements and code formatting improvements. The documentation now provides comprehensive guidance on security testing, code quality, and development practices.

@@ -27,13 +27,13 @@ This is the entry point for the Electronics Store project documentation. The REA
 | `app/Http/Middleware/` | Locale and administrator middleware and security headers |
 | `app/Models/` | Eloquent models and UUIDv7 application relationships |
 | `app/Actions/Fortify/`, `app/Concerns/`, `app/Providers/` | Authentication actions, shared validation, and Fortify/passkey configuration |
-| `app/Examples/` | Intentionally vulnerable examples used only to exercise static security tests |
 | `resources/views/` | Blade storefront, administration pages, layouts, and Livewire page components |
 | `resources/css/`, `resources/js/`, `vite.config.js` | Tailwind CSS, Vite Plus, and passkey frontend integration |
 | `lang/` | Interface translations for Catalan, Spanish, and English |
 | `database/migrations/`, `database/seeders/` | Schema, indexes, UUID migrations, and demonstration data |
 | `tests/Feature/` | Pest feature tests, including administration, cart, auth, settings, locale, and migrations |
 | `tests/Security/` | Static security-analysis tests |
+| `tests/Fixtures/Security/` | Intentionally vulnerable code used only by the security tests; excluded from the production image |
 | `.github/workflows/` | Lint, test, security, CodeQL, and optional browser CI |
 | `docs/` | Architecture, validation, CI, formatting, and static-analysis guides |
 
@@ -65,7 +65,7 @@ Do not run `composer setup`, migrations, seeders, or rollback operations against
 | Frontend | Livewire 4 and Flux UI |
 | Styling | Tailwind CSS 4 |
 | Authentication | Fortify 1.45+, passkeys 0.3.1+, optional two-factor authentication |
-| Frontend tooling | Vite Plus 1.11, pnpm 12.30.1 |
+| Frontend tooling | Vite Plus 1.12, pnpm 12.30.1 |
 | PHP | 8.5+ with GD support |
 | Node.js | 22.18.0, 24.11.0, or 26+ |
 | Database | MySQL 26.10 in Docker; SQLite in the default test environment |

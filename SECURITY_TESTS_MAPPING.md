@@ -2,6 +2,8 @@
 
 This document shows exactly which test detects each vulnerable code example.
 
+> The examples now live in `tests/Fixtures/Security/VulnerableCodeExamples.php.fixture`. Line numbers below are approximate and refer to the original files.
+
 ## Test-to-Vulnerability Mapping
 
 ### Test 1: "No Dangerous Functions"
@@ -34,7 +36,7 @@ Detects: `mt_rand()`, `rand()`, `srand()`, `lcg_value()` used for security
 | `srand(time()); $value = rand()` | Line 111-114 | srand() | HIGH | ✅* |
 | `$token = (int)(lcg_value() * 1000000)` | Line 119-122 | lcg_value() | HIGH | ✅* |
 
-**Note:** Examples are in `app/Examples/` directory, which is excluded from this check. Test still detects the patterns when they appear in production code.
+**Note:** The fixture is not part of the production scan; a dedicated test checks that the detector flags it.
 
 ---
 
@@ -61,7 +63,7 @@ Detects: Eloquent models without mass assignment protection
 |---|---|---|---|---|
 | `class VulnerableModel extends Model` (no $fillable/$guarded) | Line 196-201 | VulnerableModel | MEDIUM | ✅* |
 
-**Note:** Example model in `app/Examples/` is excluded. Production models all have proper protection.
+**Note:** The fixture is not part of the production scan. Production models all have proper protection.
 
 ---
 
@@ -149,7 +151,7 @@ Detects: Unvalidated file operations (reading, writing, including)
 | `include($file)` - no validation | Line 376-380 | include() | CRITICAL | ✅* |
 | `require_once($file)` - no validation | Line 385-389 | require() | CRITICAL | ✅* |
 
-**Note:** Examples in `app/Examples/` are detected. No path traversal in production code.
+**Note:** No path traversal in production code.
 
 ---
 
@@ -233,17 +235,15 @@ docker compose --profile test run --build --rm test ./vendor/bin/pest tests/Secu
 ./vendor/bin/pest tests/Security/StaticAnalysisTest.php
 ```
 
-Expected output:
-- **Production code:** 8 passed (no vulnerabilities)
-- **With examples:** 5 failed, 8 passed (examples correctly detected as vulnerable)
+All tests are expected to pass, including the one that verifies the fixture is flagged.
 
 ---
 
 ## Important Notes
 
 1. **Example File is NOT for Production**
-   - `app/Examples/VulnerableCodeExamples.php` demonstrates security flaws
-   - This file should NEVER be deployed to production environments
+   - `tests/Fixtures/Security/VulnerableCodeExamples.php.fixture` demonstrates security flaws
+   - The production Docker image removes `tests/`; other deployment methods must exclude it too
    - It's purely for security testing and educational purposes
 
 2. **Heuristic Detection**

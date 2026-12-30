@@ -37,7 +37,7 @@ Before submitting a pull request, ensure:
    - JavaScript/CSS passes Prettier formatting
 
 2. **Security** - Run `./vendor/bin/pest tests/Security/StaticAnalysisTest.php`
-   - All 13 security checks pass
+   - All security checks pass
    - No dangerous functions or SQL injection patterns
    - Authorization and validation in place
 

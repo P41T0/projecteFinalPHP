@@ -44,7 +44,7 @@ The main route files are:
 
 The web middleware group includes `SetLocale` and `SetSecurityHeaders`. `EnsureUserIsAdmin` implements the `admin` alias and returns 404 for guests and non-administrators. Individual routes may additionally require `auth`, `verified`, or `password.confirm`.
 
-Existing state-changing routes use the HTTP methods declared in `routes/web.php`; do not assume REST semantics when changing them. Before adding a route, review the existing names and verbs and preserve authorization.
+Cart and order changes use `POST` or `PUT`; `GET` routes must not change data (the language switcher only stores a session preference). Some creation routes use `PUT`, so do not assume REST semantics. Before adding a route, review the existing names and verbs and preserve authorization.
 
 ## Controllers
 
@@ -87,9 +87,9 @@ Files in `database/migrations/` define the schema, query indexes, and identifier
 
 - `resources/views/inici.blade.php` and catalog pages are Blade storefront views.
 - `resources/views/productes/`, `seccions/`, `botigues/`, and `compres/` contain domain screens.
-- `resources/views/components/` contains reusable layouts and components such as language switching and passkeys.
+- `resources/views/components/` contains reusable components such as language switching and passkeys.
 - `resources/views/pages/` contains authentication and Livewire account pages.
-- `resources/views/layouts/` and `resources/views/components/layouts/` contain primary layouts.
+- `resources/views/layouts/` contains all application and authentication layouts, used as `<x-layouts::app>` and `<x-layouts::auth>`. The authentication layouts use the green storefront theme.
 - `resources/views/errors/` contains custom error pages.
 
 Livewire routes are registered in `routes/settings.php`. Fortify authentication views are selected in `App\Providers\FortifyServiceProvider`.
@@ -118,7 +118,7 @@ Visibility filters the storefront catalog; direct access to a product detail is 
 ### Cart and orders
 
 1. Purchase routes require authentication.
-2. `ComandaController::afegir` reuses the first open order or creates a new one.
+2. `ComandaController::afegir` rejects hidden products, then reuses the first open order or creates a new one.
 3. Lines are stored in `linia_comanda` with a quantity.
 4. `canviQuantitat` validates ownership, open state, pickup store, and quantities from 0 to 10.
 5. `confirmar` prevents changes to another user's order and closes an open order with lines.
@@ -133,7 +133,7 @@ Passkey secrets and keys must not be committed to the repository. Production req
 
 ## Tests and quality
 
-`tests/Feature/` contains Pest feature tests. `tests/Unit/` contains unit tests, and `tests/Security/` contains static security tests.
+`tests/Feature/` contains Pest feature tests. `tests/Unit/` contains unit tests, `tests/Security/` contains static security tests, and `tests/Fixtures/Security/` holds deliberately vulnerable code that those tests read as text.
 
 `tests/Pest.php` and `tests/TestCase.php` configure the base context and `RefreshDatabase` for feature tests. `phpunit.xml` uses SQLite and in-memory services by default.
 

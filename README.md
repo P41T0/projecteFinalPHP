@@ -11,7 +11,8 @@ PHP 8.5 or later requires the GD extension (`ext-gd` `^8.5`) with JPEG, PNG, GIF
 - See the [agent guide](AGENTS.md), [internal project organization](docs/project-structure.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
 - `app/Http/Controllers`, `app/Models`, and `app/Actions` contain the application's PHP code.
 - `resources/views/pages` contains full-page Livewire components and authentication views.
-- `resources/views/components` contains reusable Blade components and layouts.
+- `resources/views/layouts` contains the application and authentication layouts.
+- `resources/views/components` contains reusable Blade components.
 - `resources/views` also contains the storefront's Blade pages.
 - `resources/css` and `resources/js` contain the Vite entry points.
 
@@ -85,6 +86,8 @@ The application is available at <http://localhost:8080>. Database migrations and
 
 The Compose configuration does not persist the application's uploaded files: `storage/app/public` is inside the app container and can be lost when it is replaced. Configure persistent storage and back up existing uploads before recreating the container if they need to be retained; the `db_data` volume only persists MySQL data.
 
+For a production deployment, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` to the public HTTPS origin, and `SESSION_SECURE_COOKIE=true`. Requests for hosts other than the `APP_URL` host and its subdomains are rejected; see the [architecture guide](docs/architecture.md#trusted-hosts). The Compose defaults are for local development, and Compose does not forward `SESSION_SECURE_COOKIE` unless you add it to the service environment.
+
 The storefront and open-order lookup use composite database indexes. Existing installations must run the new migrations (`php artisan migrate --force`); Docker Compose runs them automatically on startup.
 
 ## Testing
@@ -98,7 +101,7 @@ docker compose --profile test run --build --rm test
 ```
 
 This runs all tests including:
-- Security analysis tests (13 comprehensive checks)
+- Security analysis tests
 - Formatting tests (PHP, JavaScript, CSS)
 - Feature and unit tests
 - Pest test suite
@@ -143,7 +146,7 @@ composer test:format
 
 ### Security Testing
 
-The application includes a comprehensive security analysis suite with 13 tests covering:
+The application includes a security analysis suite covering:
 
 - Dangerous functions (eval, exec, system, etc.)
 - Weak random functions

@@ -20,11 +20,21 @@ A local installation may need `php artisan storage:link` to expose the public di
 
 ## Orders
 
-Purchase routes require authentication. `ComandaController::afegir` finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store.
+Purchase routes require authentication. Requests that change an order use CSRF-protected `POST` (or `PUT`) routes; `GET` routes only display it.
+
+| Route name | Method and URL | Action |
+| --- | --- | --- |
+| `comprarNP` | `GET /comprar` | Shows the open order, or an empty cart. Does not create an order. |
+| `comprar` | `POST /comprar/{producte}` | Adds a product and redirects to the cart. |
+| `actualiza.quantitat` | `PUT /actualizarQuantitat/{comanda}` | Updates quantities and the pickup store. |
+| `confirma.compres` | `GET /confcompra/{comanda}` | Shows a closed order; an open order redirects to the cart. |
+| `confirma.compres.store` | `POST /confcompra/{comanda}` | Confirms the order. |
+
+`ComandaController::afegir` returns 404 for a product that is hidden or belongs to a hidden section. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Products that are hidden after being added stay in the order.
 
 The cart form submits quantities and a store to `actualiza.quantitat`. The controller checks order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
 
-`confirma.compres` also checks ownership: an open order with products is closed, an empty order is not closed, and a closed order is displayed again. The total uses the product's current price and pivot quantity, not a historical line price. The current flow does not implement payment or reserve or deduct stock on confirmation. Adding and confirming use state-changing `GET` routes; consider this when changing HTTP behavior or security.
+Both confirmation routes check ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. The total uses the product's current price and pivot quantity, not a historical line price. The current flow does not implement payment or reserve or deduct stock on confirmation.
 
 ## Data and relationships
 
@@ -53,7 +63,7 @@ Password sign-in reports the same localized username-or-password error for an un
 
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
 
-`/lang/{idioma}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
+`/lang/{idioma}` accepts `ca`, `en`, and `es`, stores `idioma` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` applies that value or the configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
 
 Application interface strings use English short keys such as `cart.confirm_order` in matching domain files under `lang/{ca,es,en}/`. Use placeholders and Laravel pluralization for complete messages containing variable values. The `auth`, `passwords`, `pagination`, and `validation` groups retain Laravel's framework keys. Phrase-based JSON catalogs were removed, so framework or package calls using literal phrases no longer receive those translations automatically. Catalog data uses `nom`, `nom_es`, `nom_en`, and corresponding description fields instead of interface translation files.
 
@@ -67,9 +77,13 @@ The application implements comprehensive security measures:
 - `X-Content-Type-Options: nosniff` - Prevents MIME sniffing attacks
 - `X-Frame-Options: SAMEORIGIN` - Prevents cross-origin framing
 - `X-XSS-Protection: 1; mode=block` - Mitigates XSS attacks
-- `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS
+- `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS; sent only on HTTPS requests
 - `Content-Security-Policy` - Prevents injection attacks
 - `Referrer-Policy` - Controls referrer information
+
+### Trusted Hosts
+
+`bootstrap/app.php` enables Laravel's `trustHosts()` middleware: outside the `local` environment and tests, only the `APP_URL` host and its subdomains are accepted. Other `Host` headers receive HTTP 400, so `APP_URL` must be correct in production, and health checks must use an accepted host name. Behind a TLS-terminating proxy, configure trusted proxies so Laravel detects HTTPS.
 
 ### Mass Assignment Protection
 
@@ -90,6 +104,7 @@ All user inputs are validated:
 - Controllers use `$request->validate()`
 - Product and section creation requires validation
 - Cart updates validate quantities (0-10 range) and store existence
+- Product prices and store inventory quantities cannot exceed 1,000,000
 - Order confirmation validates order state and ownership
 
 ### Database Security
@@ -101,7 +116,7 @@ All user inputs are validated:
 
 ### Code Security Tests
 
-The application includes 13 comprehensive security analysis tests in `tests/Security/StaticAnalysisTest.php`:
+`tests/Security/StaticAnalysisTest.php` scans production code with the checks below. One additional test verifies that the detectors flag the deliberately vulnerable fixture in `tests/Fixtures/Security/`, which is never autoloaded and is removed from the production image.
 
 1. **No dangerous functions** - Detects eval, exec, system, unserialize, etc.
 2. **No weak random functions** - Prevents use of mt_rand/rand for security

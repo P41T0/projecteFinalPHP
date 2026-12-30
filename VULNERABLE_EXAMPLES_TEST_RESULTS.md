@@ -1,5 +1,7 @@
 # Security Test Results: Vulnerable Code Examples Detection
 
+> Historical report: the expected test failures and `app/Examples/` paths below no longer apply. The examples are now a test fixture in `tests/Fixtures/Security/`, and the whole suite is expected to pass. See [docs/static-analysis.md](docs/static-analysis.md).
+
 ## Summary
 
 ✅ **All 13 security tests executed successfully and detected vulnerable code patterns as expected.**

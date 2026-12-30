@@ -2,7 +2,7 @@
 
 Generated: 2026-11-23
 
-> Historical report: This document records fixes and test results from the original security-review work. Use [docs/static-analysis.md](docs/static-analysis.md) and [docs/validation.md](docs/validation.md) for current commands and workflows.
+> Historical report: This document records fixes and test results from the original security-review work. The `app/Examples/` file has since moved to `tests/Fixtures/Security/`, and the suite is now expected to pass completely. Use [docs/static-analysis.md](docs/static-analysis.md) and [docs/validation.md](docs/validation.md) for current commands and workflows.
 
 ## Summary
 
