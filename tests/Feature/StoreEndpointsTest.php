@@ -94,6 +94,37 @@ function endpointProductPayload(string $sectionId, array $overrides = []): array
     ], $overrides);
 }
 
+test('administration labels and inventory errors follow the selected locale', function (string $locale, string $heading, string $placeholder, string $error) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+
+    $this->actingAs(endpointAdmin())->withSession(['idioma' => $locale]);
+
+    $this->get(route('productes.create'))
+        ->assertOk()
+        ->assertSee($heading)
+        ->assertSee($placeholder);
+
+    $this->get(route('botigues.edit', $store))
+        ->assertOk()
+        ->assertSee('Vic')
+        ->assertDontSee('admin.store_products');
+
+    $this->putJson(route('botigues.update', $store), ['productes' => [$product->id => 1]])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.productes.0', $error);
+
+    $this->assertDatabaseMissing('estoc_botiga', [
+        'botiga_id' => $store->id,
+        'producte_id' => $product->id,
+    ]);
+})->with([
+    ['ca', 'Crear un producte nou', 'Introdueix el nom del producte', 'Un o més productes no pertanyen a aquesta botiga.'],
+    ['es', 'Crear un producto nuevo', 'Introduce el nombre del producto', 'Uno o más productos no pertenecen a esta tienda.'],
+    ['en', 'Create a new product', 'Enter the product name', 'One or more products do not belong to this store.'],
+]);
+
 test('public pages render populated sections, products, and stock', function () {
     $section = endpointSection();
     $product = endpointProduct($section);

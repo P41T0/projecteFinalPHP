@@ -83,7 +83,7 @@ class ProducteController extends Controller
 
         $producte->save();
 
-        Session::flash('message', 'producte modificat !');
+        Session::flash('message', __('admin.product_saved'));
 
         return redirect()->route('productes.select');
     }
@@ -146,7 +146,7 @@ class ProducteController extends Controller
         $producte->preu_unitari = (float) $validated['preu'];
         $producte->mostra_prod = $request->boolean('mostraProd');
         $producte->save();
-        Session::flash('message', 'producte modificat !');
+        Session::flash('message', __('admin.product_saved'));
 
         return redirect()->route('productes.select');
     }

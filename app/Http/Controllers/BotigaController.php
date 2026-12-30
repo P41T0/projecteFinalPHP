@@ -71,7 +71,7 @@ class BotigaController extends Controller
         // Inventory can only be changed for products already associated with this store.
         if (count($attachedIds) !== count($productes)) {
             throw ValidationException::withMessages([
-                'productes' => 'Un o més productes no pertanyen a aquesta botiga.',
+                'productes' => __('admin.invalid_store_products'),
             ]);
         }
 

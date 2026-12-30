@@ -62,7 +62,7 @@ class SeccioController extends Controller
         // New sections remain hidden until an administrator publishes them.
         $seccio->mostra_sec = false;
         $seccio->save();
-        Session::flash('message', 'seccio modificada !');
+        Session::flash('message', __('admin.section_saved'));
 
         return redirect()->route('seccions.select');
     }
@@ -116,7 +116,7 @@ class SeccioController extends Controller
         $seccio->descripcio_en = $validated['descripcioEn'];
         $seccio->mostra_sec = $request->boolean('mostraSec');
         $seccio->save();
-        Session::flash('message', 'seccio modificada !');
+        Session::flash('message', __('admin.section_saved'));
 
         return redirect()->route('seccions.select');
     }

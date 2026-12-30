@@ -1,6 +1,6 @@
 <x-layouts::app>
     <div class="mx-auto my-12 max-w-4xl rounded-2xl border border-green-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 class="text-3xl text-center font-extrabold">{{ __('Productes disponibles en la botiga de ') }}{{$botiga->poblacio}}</h2>
+        <h2 class="text-3xl text-center font-extrabold">{{ __('admin.store_products', ['store' => $botiga->poblacio]) }}</h2>
 
 
         @if (Session::has('message'))
@@ -21,13 +21,13 @@
             {{ method_field('PUT') }}
             @forelse ($botiga->productes as $prod)
             <label class="block py-2">
-                <caption>Quantitat en estoc de </caption>
+                <caption>{{ __('admin.stock_quantity') }} </caption>
               <span class="text-gray-700 dark:text-zinc-200">{{$prod->nom}}
                     <input class="rounded-lg" type="number" name="productes[{{$prod->id}}]" min="0" value="{{$prod->pivot->quantitat}}" id="">
               </span>
             </label>
             @empty
-             <span>No hi ha cap producte a la venta en aquesta botiga</span>
+             <span>{{ __('admin.no_store_products') }}</span>
           @endforelse
 
             
@@ -35,12 +35,12 @@
 
             <br /><br />
             <x-primary-button class="ml-4 py-2">
-                &radic; Guardar
+                &radic; {{ __('admin.save') }}
             </x-primary-button>
             <a href="{{ route('botigues.select') }}"
                 class="inline-flex items-center px-4 py-2 bg-red-800 border border-transparent rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-red-700 active:bg-red-900 focus:outline-none focus:border-gray-900 focus:ring ring-gray-300 disabled:opacity-25 transition ease-in-out duration-150"
-                onclick="return confirm('{{ __('Segur que vols sortir?') }}')">
-                &cross; Cancel·lar
+                onclick="return confirm(@js(__('admin.confirm_leave')))">
+                &cross; {{ __('admin.cancel') }}
             </a>
         </form>
     </div>
