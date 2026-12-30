@@ -79,3 +79,13 @@ test('new validation and password rules return localized messages', function (st
     ['es', 'El campo code debe estar en minúsculas.', 'El campo contraseña debe contener al menos una letra mayúscula y una minúscula.', 'El campo contraseña debe contener al menos un número.'],
     ['en', 'The code field must be lowercase.', 'The password field must contain at least one uppercase and one lowercase letter.', 'The password field must contain at least one number.'],
 ]);
+
+test('the retained welcome template supports every locale', function (string $locale, string $heading, string $documentation) {
+    App::setLocale($locale);
+
+    $this->view('welcome')->assertSee($heading)->assertSee($documentation);
+})->with([
+    ['ca', 'Comencem', 'Documentació'],
+    ['es', 'Empecemos', 'Documentación'],
+    ['en', "Let's get started", 'Documentation'],
+]);
