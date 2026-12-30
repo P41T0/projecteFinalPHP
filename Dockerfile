@@ -47,7 +47,8 @@ COPY --from=frontend-build --chown=www-data:www-data /app/public/build /var/www/
 
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views \
     storage/logs bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && ln -s /var/www/html/storage/app/public public/storage
 
 FROM php-base AS app-test
 

@@ -15,8 +15,10 @@
             <p>{{ $producte->descripcio_en }}</p>
         @endif
         <div class="flex justify-center">
-            <img class="max-w-xl" src="https://www.p41t.com/storage/app/public/{{ $producte->foto }}"
-                alt="{{ $producte->nom }}">
+            @if ($producte->foto)
+                <img class="max-w-xl" src="{{ Storage::disk('public')->url($producte->foto) }}"
+                    alt="{{ $producte->nom }}">
+            @endif
         </div>
 
         <p>{{ __('storefront.price') }}: {{ $producte->preu_unitari }}€</p>

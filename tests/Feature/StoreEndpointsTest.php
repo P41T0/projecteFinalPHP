@@ -814,6 +814,19 @@ test('locale switching only returns to pages on the same host', function () {
     $this->from('https://attacker.example/phishing')->get('/lang/ca')->assertRedirect(route('inici'));
 });
 
+test('product images use the configured storage url and the policy allows its origin', function () {
+    config(['filesystems.disks.public.url' => 'https://media.example.com/uploads']);
+    Storage::forgetDisk('public');
+    $product = endpointProduct(endpointSection(), ['foto' => 'photo.png']);
+
+    $response = $this->get(route('cataleg.producte', $product))
+        ->assertOk()
+        ->assertSee('src="https://media.example.com/uploads/photo.png"', false);
+
+    expect($response->headers->get('Content-Security-Policy'))
+        ->toContain("img-src 'self' https://media.example.com;");
+});
+
 test('catalog validation messages follow the selected locale', function (string $locale) {
     $this->actingAs(endpointAdmin())->withSession(['idioma' => $locale]);
 
@@ -821,6 +834,15 @@ test('catalog validation messages follow the selected locale', function (string 
         ->assertUnprocessable()
         ->assertJsonPath('errors.nom.0', __('validation.required', ['attribute' => 'nom'], $locale));
 })->with(['ca', 'es', 'en']);
+
+test('forwarded https is only honoured from trusted proxies', function () {
+    $headers = ['X-Forwarded-Proto' => 'https'];
+
+    $this->get('http://localhost/', $headers)->assertHeaderMissing('Strict-Transport-Security');
+
+    config(['trustedproxy.proxies' => '127.0.0.1']);
+    $this->get('http://localhost/', $headers)->assertHeader('Strict-Transport-Security');
+});
 
 test('transport security is only announced over https', function () {
     $this->get('http://localhost/')->assertHeaderMissing('Strict-Transport-Security');

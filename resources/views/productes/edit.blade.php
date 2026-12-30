@@ -46,7 +46,7 @@
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.image') }}
                     
-                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="imatge" id="" data-defaultvalue="{{asset("/storage/$producte->foto")}}">
+                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="imatge" id="" data-defaultvalue="{{ $producte->foto ? Storage::disk('public')->url($producte->foto) : '' }}">
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.price') }}
