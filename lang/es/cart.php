@@ -22,4 +22,5 @@ return [
     'wrong_user' => 'El pedido no se corresponde con el usuario indicado',
     'error' => 'Se ha producido un error al procesar el pedido',
     'invalid_products' => 'Uno o más productos no pertenecen a este pedido.',
+    'insufficient_stock' => 'No hay suficiente stock en la tienda seleccionada para confirmar este pedido. Revisa las cantidades o elige otra tienda.',
 ];

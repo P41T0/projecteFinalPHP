@@ -249,6 +249,8 @@ test('cart counts, order messages and validation follow the selected locale', fu
         'products' => [$other->id => 1],
     ])->assertUnprocessable()->assertJsonPath('errors.products.0', $error);
 
+    $store->products()->attach($product->id, ['quantity' => 1]);
+    $store->products()->attach($second->id, ['quantity' => 1]);
     $this->followingRedirects()->post(route('orders.confirm', $order))
         ->assertOk()
         ->assertSee($confirmed)
@@ -904,6 +906,7 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     $this->get(route('orders.show', $order))->assertRedirect(route('cart.show'));
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => true]);
 
+    $store->products()->attach($otherProduct->id, ['quantity' => 2]);
     $this->post(route('orders.confirm', $order))->assertRedirect(route('orders.show', $order));
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => false]);
     $this->get(route('orders.show', $order))->assertOk();
@@ -934,6 +937,8 @@ test('confirmation saves server prices exactly and later catalog changes do not 
         'store_id' => $store->id,
     ])->assertRedirect(route('cart.show'));
 
+    $store->products()->attach($first->id, ['quantity' => 1]);
+    $store->products()->attach($second->id, ['quantity' => 3]);
     $second->price = '0.10';
     $second->save();
     $this->post(route('orders.confirm', $order), [
@@ -955,6 +960,100 @@ test('confirmation saves server prices exactly and later catalog changes do not 
         ->assertSee('0.10')
         ->assertSee('1000000.29');
 });
+
+test('confirmation decrements only the selected store inventory once', function () {
+    $section = endpointSection();
+    $product = endpointProduct($section, ['price' => '12.50']);
+    $store = endpointStore();
+    $otherStore = endpointStore();
+    $user = User::factory()->create();
+    $order = new Order;
+    $order->user_id = $user->id;
+    $order->store_id = $store->id;
+    $order->save();
+    $order->products()->attach($product->id, ['quantity' => 2]);
+    $store->products()->attach($product->id, ['quantity' => 5]);
+    $otherStore->products()->attach($product->id, ['quantity' => 9]);
+    $this->actingAs($user);
+
+    $this->post(route('orders.confirm', $order))
+        ->assertRedirect(route('orders.show', $order));
+
+    $this->assertDatabaseHas('store_inventory', [
+        'store_id' => $store->id,
+        'product_id' => $product->id,
+        'quantity' => 3,
+    ]);
+    $this->assertDatabaseHas('store_inventory', [
+        'store_id' => $otherStore->id,
+        'product_id' => $product->id,
+        'quantity' => 9,
+    ]);
+    expect($order->fresh()->is_open)->toBe(0)
+        ->and($order->products()->firstOrFail()->pivot->unit_price)->toBe('12.50');
+
+    $this->post(route('orders.confirm', $order))
+        ->assertRedirect(route('orders.show', $order));
+
+    $this->assertDatabaseHas('store_inventory', [
+        'store_id' => $store->id,
+        'product_id' => $product->id,
+        'quantity' => 3,
+    ]);
+});
+
+test('confirmation rejects insufficient stock without changing any order or inventory data', function (string $locale, string $message) {
+    $section = endpointSection();
+    $availableProduct = endpointProduct($section);
+    $unavailableProduct = endpointProduct($section);
+    $missingInventoryProduct = endpointProduct($section);
+    $store = endpointStore();
+    $user = User::factory()->create();
+    $order = new Order;
+    $order->user_id = $user->id;
+    $order->store_id = $store->id;
+    $order->save();
+    $order->products()->attach($availableProduct->id, ['quantity' => 2]);
+    $order->products()->attach($unavailableProduct->id, ['quantity' => 2]);
+    $order->products()->attach($missingInventoryProduct->id, ['quantity' => 1]);
+    $store->products()->attach($availableProduct->id, ['quantity' => 5]);
+    $store->products()->attach($unavailableProduct->id, ['quantity' => 1]);
+    $this->actingAs($user)->withSession(['locale' => $locale]);
+
+    $this->from(route('cart.show'))
+        ->post(route('orders.confirm', $order))
+        ->assertRedirect(route('cart.show'))
+        ->assertSessionHasErrors('stock');
+
+    $this->get(route('cart.show'))
+        ->assertOk()
+        ->assertSee($message);
+
+    $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => true]);
+    $this->assertDatabaseHas('store_inventory', [
+        'store_id' => $store->id,
+        'product_id' => $availableProduct->id,
+        'quantity' => 5,
+    ]);
+    $this->assertDatabaseHas('store_inventory', [
+        'store_id' => $store->id,
+        'product_id' => $unavailableProduct->id,
+        'quantity' => 1,
+    ]);
+    $this->assertDatabaseMissing('store_inventory', [
+        'store_id' => $store->id,
+        'product_id' => $missingInventoryProduct->id,
+    ]);
+    $this->assertDatabaseHas('order_lines', [
+        'order_id' => $order->id,
+        'product_id' => $availableProduct->id,
+        'unit_price' => null,
+    ]);
+})->with([
+    ['ca', 'No hi ha prou estoc a la botiga seleccionada'],
+    ['es', 'No hay suficiente stock en la tienda seleccionada'],
+    ['en', 'There is not enough stock at the selected store'],
+]);
 
 test('a cart update does not modify an order closed after request validation', function () {
     $section = endpointSection();

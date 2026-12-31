@@ -151,12 +151,12 @@ docker run --rm project-frontend-audit pnpm audit
 
 | Change | Starting point |
 | --- | --- |
-| Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: English routes and fields, authorization, input validation, product transaction rollback, exact confirmed prices, and ownership. |
+| Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: English routes and fields, authorization, input validation, product transaction rollback, exact confirmed prices, ownership, and atomic store-stock checks and deductions on confirmation. |
 | Product image uploads | `tests/Feature/StoreEndpointsTest.php`: rejected disguised and malformed files, size and dimension limits, supported formats, and generated storage names. |
 | Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, migration of the legacy session key, PHP translation keys, absence of JSON phrase catalogs, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
 | Login, registration, recovery, or two-factor authentication | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php`; login tests cover localized generic credential failures in rendered pages and JSON responses, missing fields, and two-factor accounts. Registration tests cover invalid input, duplicate emails, and rejected admin assignment. |
 | Profile, appearance, password, or passkeys | `tests/Feature/Settings/`. |
-| Browser pages and workflows | `tests/e2e/pages.spec.ts` and `tests/e2e/workflows.spec.ts`; Playwright covers page rendering, checkout, authentication, product publishing, language selection, and administration access. |
+| Browser pages and workflows | `tests/e2e/pages.spec.ts` and `tests/e2e/workflows.spec.ts`; Playwright covers page rendering, checkout, authentication, product publishing, language selection, and administration access. Order confirmation's stock availability and inventory mutations are covered by `tests/Feature/StoreEndpointsTest.php`; run the inventory confirmation tests against disposable MySQL as well when changing its locking behavior. |
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
 | Store schema or order-price migration | `tests/Feature/StoreSchemaMigrationTest.php`; run on both SQLite and a disposable MySQL database to check data, duplicate preflight, price backfill, foreign keys, indexes, and guarded rollback. |
 

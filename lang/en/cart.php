@@ -22,4 +22,5 @@ return [
     'wrong_user' => 'The order does not match the selected user',
     'error' => 'An error occurred while processing the order',
     'invalid_products' => 'One or more products do not belong to this order.',
+    'insufficient_stock' => 'There is not enough stock at the selected store to confirm this order. Review your quantities or choose another store.',
 ];

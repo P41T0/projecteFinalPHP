@@ -2,6 +2,9 @@
     {{-- This view calculates the cart summary and lets the user edit pivot quantities and the pickup store. --}}
     <div class="m-5 rounded-2xl border border-green-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <h3 class="text-center font-bold text-xl">{{ __('cart.title') }}</h3>
+        @error('stock')
+            <p class="text-center text-red-500" role="alert">{{ $message }}</p>
+        @enderror
         @if ($productCount <= 0)
             <p> {{ __('cart.empty') }} <a
                     class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300"

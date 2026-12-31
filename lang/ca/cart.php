@@ -22,4 +22,5 @@ return [
     'wrong_user' => "La comanda no es correspon amb l'usuari introduït",
     'error' => "S'ha produït un error en processar la comanda",
     'invalid_products' => 'Un o més productes no pertanyen a aquesta comanda.',
+    'insufficient_stock' => 'No hi ha prou estoc a la botiga seleccionada per confirmar aquesta comanda. Revisa les quantitats o tria una altra botiga.',
 ];

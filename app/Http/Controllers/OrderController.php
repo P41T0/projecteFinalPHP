@@ -67,7 +67,39 @@ class OrderController extends Controller
                 return redirect()->route('cart.show');
             }
 
+            $inventory = DB::table('store_inventory')
+                ->where('store_id', $order->store_id)
+                ->whereIn('product_id', $products->modelKeys())
+                ->orderBy('product_id')
+                ->lockForUpdate()
+                ->get(['product_id', 'quantity'])
+                ->keyBy('product_id');
+
             foreach ($products as $product) {
+                $quantity = (int) $product->pivot->quantity;
+                $stock = $inventory->get($product->id);
+
+                if ($stock === null || ! is_numeric($stock->quantity) || (int) $stock->quantity < $quantity) {
+                    throw ValidationException::withMessages([
+                        'stock' => __('cart.insufficient_stock'),
+                    ]);
+                }
+            }
+
+            foreach ($products as $product) {
+                $quantity = (int) $product->pivot->quantity;
+                $updated = DB::table('store_inventory')
+                    ->where('store_id', $order->store_id)
+                    ->where('product_id', $product->id)
+                    ->where('quantity', '>=', $quantity)
+                    ->decrement('quantity', $quantity);
+
+                if ($updated !== 1) {
+                    throw ValidationException::withMessages([
+                        'stock' => __('cart.insufficient_stock'),
+                    ]);
+                }
+
                 $order->products()->updateExistingPivot($product->id, ['unit_price' => $product->price]);
             }
 
