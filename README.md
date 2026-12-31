@@ -146,7 +146,7 @@ The storefront and open-order lookup use composite database indexes. Existing in
 
 ## Testing
 
-### Run All Tests
+### Run PHP Tests
 
 Run the test suite in its own PHP container with:
 
@@ -154,7 +154,7 @@ Run the test suite in its own PHP container with:
 docker compose --profile test run --build --rm test
 ```
 
-This runs all tests including:
+This runs the PHP test suite including:
 - Security analysis tests
 - Formatting tests (PHP, JavaScript, CSS)
 - Feature and unit tests
@@ -228,9 +228,9 @@ For detailed security information, see:
 
 ### Browser and localization testing
 
-The Playwright suite starts against the Docker Compose application and reviews public, authenticated, administration, and localized pages. It is implemented in [tests/e2e/pages.spec.ts](tests/e2e/pages.spec.ts).
+The Playwright suite tests public, authenticated, administration, and localized pages and key browser workflows. It is implemented in [tests/e2e/](tests/e2e/).
 
-Run it locally with the commands in [docs/validation.md](docs/validation.md). The `browser-tests.yml` workflow runs the same suite without an external browser-test repository or credentials.
+Run it only against a disposable application and database using the commands in [docs/validation.md](docs/validation.md#test-starting-points); the tests create users, orders, and products. The `browser-tests.yml` workflow runs the same suite without an external browser-test repository or token.
 
 ### Code Formatting Guide
 
