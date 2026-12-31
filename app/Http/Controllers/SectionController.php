@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SectionRequest;
 use App\Models\Section;
+use App\Support\StorefrontCatalogCache;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Session;
@@ -49,6 +50,7 @@ class SectionController extends Controller
         // New sections remain hidden until an administrator publishes them.
         $section->is_visible = false;
         $section->save();
+        StorefrontCatalogCache::invalidate();
         Session::flash('message', __('admin.section_saved'));
 
         return redirect()->route('sections.index');
@@ -90,6 +92,7 @@ class SectionController extends Controller
         $section->description_en = $validated['description_en'];
         $section->is_visible = $request->boolean('is_visible');
         $section->save();
+        StorefrontCatalogCache::invalidate();
         Session::flash('message', __('admin.section_saved'));
 
         return redirect()->route('sections.index');

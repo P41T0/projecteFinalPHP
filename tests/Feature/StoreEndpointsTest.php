@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -337,6 +338,81 @@ test('the storefront loads visible products with a single query for multiple sec
     );
     expect($productQueries)->toHaveCount(1);
     expect($productQueries->first()['query'])->toMatch('/\bis_visible\b/i');
+});
+
+test('the storefront catalog cache is reused and invalidated by product and section updates', function () {
+    Cache::flush();
+    $section = endpointSection(['name_en' => 'Original section']);
+    $product = endpointProduct($section, ['name_en' => 'Original product']);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('Original section')
+        ->assertSee('Original product');
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $this->get(route('home'))->assertOk();
+    $cachedQueries = collect(DB::getQueryLog())->filter(
+        fn (array $query) => preg_match('/\bfrom\s+[`"]?(sections|products)[`"]?/i', $query['query'])
+    );
+    DB::disableQueryLog();
+    expect($cachedQueries)->toBeEmpty();
+
+    $this->actingAs(endpointAdmin())
+        ->put(route('products.update', $product), endpointProductPayload($section->id, [
+            'name_en' => 'Updated product',
+            'is_visible' => true,
+        ]))
+        ->assertRedirect(route('products.index'));
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('Updated product')
+        ->assertDontSee('Original product');
+
+    $this->put(route('sections.update', $section), endpointSectionPayload([
+        'name_en' => 'Updated section',
+        'is_visible' => true,
+    ]))->assertRedirect(route('sections.index'));
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('Updated section')
+        ->assertDontSee('Original section');
+});
+
+test('order confirmation checks live inventory after the storefront catalog has been cached', function () {
+    Cache::flush();
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+    $user = User::factory()->create();
+    $order = new Order;
+    $order->user_id = $user->id;
+    $order->store_id = $store->id;
+    $order->save();
+    $order->products()->attach($product->id, ['quantity' => 2]);
+    $store->products()->attach($product->id, ['quantity' => 5]);
+    $this->actingAs($user);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee($product->name_en);
+
+    $store->products()->updateExistingPivot($product->id, ['quantity' => 1]);
+
+    $this->from(route('cart.show'))
+        ->post(route('orders.confirm', $order))
+        ->assertRedirect(route('cart.show'))
+        ->assertSessionHasErrors('stock');
+
+    $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => true]);
+    $this->assertDatabaseHas('store_inventory', [
+        'store_id' => $store->id,
+        'product_id' => $product->id,
+        'quantity' => 1,
+    ]);
 });
 
 test('the cart looks up an open order without loading closed orders', function () {

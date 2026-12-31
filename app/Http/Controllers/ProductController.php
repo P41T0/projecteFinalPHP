@@ -6,6 +6,7 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Product;
 use App\Models\Section;
 use App\Models\Store;
+use App\Support\StorefrontCatalogCache;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
@@ -59,6 +60,7 @@ class ProductController extends Controller
         $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = false;
         $this->saveProduct($product, $image, true);
+        StorefrontCatalogCache::invalidate();
 
         Session::flash('message', __('admin.product_saved'));
 
@@ -104,6 +106,7 @@ class ProductController extends Controller
         $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = $request->boolean('is_visible');
         $this->saveProduct($product, $image, false);
+        StorefrontCatalogCache::invalidate();
         Session::flash('message', __('admin.product_saved'));
 
         return redirect()->route('products.index');
