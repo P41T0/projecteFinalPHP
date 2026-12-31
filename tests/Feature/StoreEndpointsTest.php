@@ -1296,6 +1296,17 @@ test('hiding a section removes all its products only from open carts', function 
     $this->assertDatabaseHas('order_lines', ['order_id' => $open->id, 'product_id' => $other->id, 'quantity' => 1]);
 });
 
+test('visibility warnings follow the selected language', function (string $locale) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $this->actingAs(endpointAdmin())->withSession(['locale' => $locale]);
+
+    $this->get(route('products.edit', $product))
+        ->assertOk()->assertSee(__('admin.hide_product_cart_warning', [], $locale));
+    $this->get(route('sections.edit', $section))
+        ->assertOk()->assertSee(__('admin.hide_section_cart_warning', [], $locale));
+})->with(['ca', 'es', 'en']);
+
 test('moving a visible product to a hidden section removes it from open carts', function () {
     $product = endpointProduct(endpointSection());
     $hidden = endpointSection(['is_visible' => false]);
@@ -1308,6 +1319,27 @@ test('moving a visible product to a hidden section removes it from open carts', 
         ->assertRedirect(route('products.index'));
     $this->assertDatabaseMissing('order_lines', ['order_id' => $order->id, 'product_id' => $product->id]);
     $this->actingAs($user)->post(route('cart.add', $product))->assertNotFound();
+});
+
+test('hiding a product removes lines across multiple batches of open carts', function () {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $store = endpointStore();
+    $orders = [];
+    $lines = [];
+    for ($i = 0; $i < 101; $i++) {
+        $id = (string) Str::uuid7();
+        $orders[] = ['id' => $id, 'user_id' => null, 'store_id' => $store->id, 'is_open' => true];
+        $lines[] = ['id' => (string) Str::uuid7(), 'order_id' => $id, 'product_id' => $product->id, 'quantity' => 1];
+    }
+    DB::table('orders')->insert($orders);
+    DB::table('order_lines')->insert($lines);
+
+    $this->actingAs(endpointAdmin())
+        ->put(route('products.update', $product), endpointProductPayload($section->id))
+        ->assertRedirect(route('products.index'));
+    $this->assertDatabaseCount('orders', 101);
+    $this->assertDatabaseMissing('order_lines', ['product_id' => $product->id]);
 });
 
 test('cart addition rechecks visibility after the route product was loaded', function (bool $hideSection) {

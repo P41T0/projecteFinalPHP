@@ -33,6 +33,7 @@ For the internal directory map and request flow, read [docs/project-structure.md
 - Follow existing Laravel, Blade, and Livewire conventions. Check actual route names and methods before adding routes; some existing routes use `PUT` to create. Routes that change data must not use `GET`.
 - New application entity and pivot identifiers are UUIDv7. Do not assume numeric identifiers; Laravel's internal tables may use other formats.
 - Preserve `admin` authorization, order ownership checks, and validation of associated items. Add authorization and input tests when changing these flows.
+- Hidden products and products in hidden sections must not remain in open carts; visibility updates and cart writes must preserve confirmed orders and coordinate their database locks. The existing-cart cleanup migration is irreversible.
 - Maintain `ca`, `es`, and `en`: add interface translations as English `file.key` identifiers in the corresponding PHP files, using placeholders and `trans_choice()` where appropriate. Do not rely on removed JSON phrase catalogs; catalog names and descriptions use separate language columns.
 - Do not mistake existing behavior for an ideal business rule: consult the [architecture guide](docs/architecture.md), especially before changing the cart, inventory, or prices.
 - Do not edit `vendor/`, `node_modules/`, generated files, or `.env` as part of an ordinary change. Do not publish keys or credentials.

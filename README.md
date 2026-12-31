@@ -90,6 +90,12 @@ The collection migration adds a nullable collection timestamp. All previously co
 
 Back up the database before migrating. Docker Compose runs migrations at startup. Rollback refuses to remove the collection column once a collection has been recorded; restore a backup if that information must be recovered. Check migration batches before any rollback, as other migrations in the batch may also be reverted.
 
+### Upgrading hidden-product cart cleanup
+
+The migration permanently removes hidden products and products in hidden sections from open carts, without changing confirmed orders. Hiding a product or section and moving a product to a hidden section also remove affected open-cart lines. Publishing it again does not restore those lines.
+
+Before upgrading, verify a database backup can be restored, stop application instances and workers, and run migrations in maintenance mode. Do not mix application versions: an older instance can add hidden products back to a cart. Docker Compose runs migrations and the seeder at startup. The cleanup cannot be reversed; its rollback deliberately fails, and recovering removed lines requires restoring a backup. Check migration batches before any rollback.
+
 ## Running with Docker
 
 Docker Compose runs the Laravel application with Apache, a persistent MySQL database, and Redis for cache, sessions, and queues.

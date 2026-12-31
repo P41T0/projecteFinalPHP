@@ -7,7 +7,7 @@ GitHub Actions workflows are defined in `.github/workflows/`. They run checks on
 | Workflow | Triggers | Checks |
 | --- | --- | --- |
 | `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint with `composer test:lint`. |
-| `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Runs Pest on PHP 8.5 and 8.6, then uses a disposable MySQL service for migration, seeding, rollback, and application tests. It also builds the production `app` and test `app-test` images. |
+| `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Runs Pest on PHP 8.5 and 8.6, then uses a disposable MySQL service for migration, seeding, the irreversible cleanup rollback guard, and application tests. It also builds the production `app` and test `app-test` images. |
 | `codeql.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for GitHub Actions workflows. |
 | `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep security rules and Composer and pnpm dependency audits. |
 | `browser-tests.yml` | Pushes and pull requests targeting `develop` or `main` | Starts the application and MySQL with Docker Compose, installs Chromium, and runs the repository's Playwright suite. It checks pages, `ca`/`es`/`en` localization, checkout, authentication, product publishing, and administration access. No external browser-test repository or token is required. |

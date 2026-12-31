@@ -151,7 +151,7 @@ docker run --rm project-frontend-audit pnpm audit
 
 | Change | Starting point |
 | --- | --- |
-| Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: English routes and fields, authorization, input validation, product transaction rollback, cached catalog reuse/invalidation, exact confirmed prices, ownership, and live MySQL stock checks and deductions on confirmation. |
+| Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: English routes and fields, authorization, input validation, product transaction rollback, cached catalog reuse/invalidation, hidden-product cart cleanup, exact confirmed prices, ownership, and live MySQL stock checks and deductions on confirmation. `tests/Feature/HiddenCartMigrationTest.php` checks the cleanup migration and irreversible rollback. Run these on SQLite and disposable MySQL. |
 | Order history or collection | `tests/Feature/OrderHistoryTest.php` and `tests/Feature/OrderCollectionMigrationTest.php`: ownership, administrator access, pending and collected states, saved prices, existing-order migration, and guarded rollback. Run the migration and collection tests on SQLite and disposable MySQL. |
 | Product image uploads | `tests/Feature/StoreEndpointsTest.php`: rejected disguised and malformed files, size and dimension limits, supported formats, and generated storage names. |
 | Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, migration of the legacy session key, PHP translation keys, absence of JSON phrase catalogs, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
@@ -161,7 +161,7 @@ docker run --rm project-frontend-audit pnpm audit
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
 | Store schema or order-price migration | `tests/Feature/StoreSchemaMigrationTest.php`; run on both SQLite and a disposable MySQL database to check data, duplicate preflight, price backfill, foreign keys, indexes, and guarded rollback. |
 
-For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies.
+For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, the irreversible cleanup rollback guard, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies.
 
 The browser workflow runs the local Playwright suite without an external test repository. It checks Catalan, Spanish, and English, as well as checkout, login and logout, product publication, the language selector, and customer access restrictions. These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure port 8080 is free. From a separate PowerShell session, run:
 
@@ -178,7 +178,7 @@ pnpm run test:e2e
 docker compose -p $project down --volumes
 ```
 
-Wait for the app to finish its migrations and seeding before starting Playwright. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment or inventory deduction, which the application does not implement.
+Wait for the app to finish its migrations and seeding before starting Playwright. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment. Inventory deduction is covered by feature tests.
 
 For focused localization, storefront, error-page, and password sign-in checks in a disposable SQLite container, run:
 
