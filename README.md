@@ -226,6 +226,12 @@ For detailed security information, see:
 - [Security tests](tests/Security/StaticAnalysisTest.php)
 - [Vulnerability reporting](SECURITY.md)
 
+### Browser and localization testing
+
+The Playwright suite starts against the Docker Compose application and reviews public, authenticated, administration, and localized pages. It is implemented in [tests/e2e/pages.spec.ts](tests/e2e/pages.spec.ts).
+
+Run it locally with the commands in [docs/validation.md](docs/validation.md). The `browser-tests.yml` workflow runs the same suite without an external browser-test repository or credentials.
+
 ### Code Formatting Guide
 
 See [Formatting Documentation](docs/formatting.md) for:

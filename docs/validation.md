@@ -156,6 +156,7 @@ docker run --rm project-frontend-audit pnpm audit
 | Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, migration of the legacy session key, PHP translation keys, absence of JSON phrase catalogs, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
 | Login, registration, recovery, or two-factor authentication | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php`; login tests cover localized generic credential failures in rendered pages and JSON responses, missing fields, and two-factor accounts. Registration tests cover invalid input, duplicate emails, and rejected admin assignment. |
 | Profile, appearance, password, or passkeys | `tests/Feature/Settings/`. |
+| Browser pages and localization | `tests/e2e/pages.spec.ts` and `playwright.config.ts`; Playwright covers public, authenticated, administration, and Catalan, Spanish, and English pages. |
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
 | Store schema or order-price migration | `tests/Feature/StoreSchemaMigrationTest.php`; run on both SQLite and a disposable MySQL database to check data, duplicate preflight, price backfill, foreign keys, indexes, and guarded rollback. |
 

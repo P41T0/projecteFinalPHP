@@ -22,7 +22,8 @@ For every code change, explain what it does in the pull request description or a
 
 ## Before opening a pull request
 
-- Run the relevant focused tests, `composer test:lint`, `composer test:format`, and when appropriate `composer test` and `pnpm run build`. See [validation](docs/validation.md) for commands and test locations.
+- Run the relevant focused tests, `composer test:lint`, `composer test:format`, and when appropriate `composer test`, `pnpm run build`, and `pnpm run test:e2e`. See [validation](docs/validation.md) for commands and test locations.
+- Run `pnpm install --frozen-lockfile` after dependency or lockfile changes. When changing GitHub Actions workflows, validate them with `actionlint`.
 - Check authorization and order ownership when changing protected routes. Preserve the supported `ca`, `es`, and `en` translations when changing user-facing text.
 - Run security tests if changing any authentication, authorization, database queries, or input handling code.
 - Describe the change, list checks performed and any limitations, and include screenshots for visible interface changes.

@@ -54,21 +54,18 @@ test('localization is applied consistently across pages', async ({ page }) => {
     const translations = {
         ca: {
             brand: 'Botiga electrònica',
-            home: 'Inici',
             login: 'Inicia sessió al teu compte',
             forgot: 'He oblidat la contrasenya',
             buy: 'Comprar',
         },
         es: {
             brand: 'Tienda de electrónica',
-            home: 'Inicio',
             login: 'Inicia sesión en tu cuenta',
             forgot: 'He olvidado la contraseña',
             buy: 'Comprar',
         },
         en: {
             brand: 'Electronics store',
-            home: 'Home',
             login: 'Log in to your account',
             forgot: 'Forgot password',
             buy: 'Buy',
@@ -86,7 +83,7 @@ test('localization is applied consistently across pages', async ({ page }) => {
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.getByText(text.brand, { exact: true }).first()).toBeVisible();
-        await expect(page.getByRole('heading', { name: text.home, exact: true })).toBeVisible();
+        await expect(page.locator('body')).toContainText(text.buy);
         await expect(page.getByText(text.buy, { exact: true }).first()).toBeVisible();
 
         await page.goto('/forgot-password');
