@@ -4,7 +4,7 @@
 
 This application uses Laravel 13, Livewire 4, Tailwind CSS 4, Fortify, and the [Flux UI](https://fluxui.dev) component library.
 
-PHP 8.5 or later requires BCMath for exact price calculations and the GD extension with JPEG, PNG, GIF, and WebP support for product image uploads. The Docker image includes both extensions.
+PHP 8.5 or later requires BCMath for exact price calculations, the GD extension with JPEG, PNG, GIF, and WebP support for product image uploads, and the Redis extension for Redis-backed cache, sessions, and queues. The Docker image includes these extensions. A non-Docker setup also needs a Redis server reachable at `REDIS_HOST` and `REDIS_PORT`.
 
 ## Project structure
 
@@ -86,7 +86,7 @@ Deleting an account removes the user, passkeys, existing password-reset tokens, 
 
 ## Running with Docker
 
-Docker Compose runs the Laravel application with Apache and a persistent MySQL database.
+Docker Compose runs the Laravel application with Apache, a persistent MySQL database, and Redis for cache, sessions, and queues.
 
 **Existing MySQL 8.4 installations:** back up the database before upgrading. MySQL 26.10 cannot be assumed to upgrade an existing 8.4 data directory directly. Follow the [MySQL upgrade documentation](https://dev.mysql.com/doc/refman/en/upgrade-paths.html), or restore a logical backup into a new MySQL 26.10 volume before starting this configuration. Do not remove the existing `db_data` volume without verifying the backup.
 
@@ -104,7 +104,7 @@ Docker Compose runs the Laravel application with Apache and a persistent MySQL d
    docker compose up --build -d
    ```
 
-The application is available at <http://localhost:8080>. Database migrations and seeders run when the application container starts. Use `docker compose down` to stop the services; the MySQL data remains in the `db_data` volume.
+The application is available at <http://localhost:8080>. Database migrations and seeders run when the application container starts. Use `docker compose down` to stop the services; MySQL and Redis data remain in the `db_data` and `redis_data` volumes.
 
 Uploaded files are kept in the `uploads` volume, mounted at `storage/app/public`. **If a container created before this volume existed holds uploads, copy them out before recreating it**, then copy them into the new container:
 
@@ -114,11 +114,11 @@ docker compose up --build -d
 docker compose cp ./uploads-backup/. app:/var/www/html/storage/app/public
 ```
 
-`compose.yaml` is for local development only: it seeds demonstration accounts with known passwords.
+`compose.yaml` is for local development only: it seeds demonstration accounts with known passwords. It runs Redis for cache, sessions, and queues; Redis data is stored in the `redis_data` volume.
 
 ## Production with Docker
 
-[`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads and MySQL data in volumes, and publishes the application only on `127.0.0.1:8080`. Put a TLS-terminating reverse proxy in front of it.
+[`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads, MySQL, and Redis data in volumes, and publishes the application only on `127.0.0.1:8080`. Redis is password-protected and only reachable on the internal Compose network. Put a TLS-terminating reverse proxy in front of the application.
 
 Create a `.env.production` file (ignored by Git and excluded from the image) with these values:
 
@@ -127,6 +127,7 @@ Create a `.env.production` file (ignored by Git and excluded from the image) wit
 | `APP_KEY` | Required. Generate it once and keep it stable. |
 | `APP_URL` | Required. The public HTTPS origin. |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | Required. Use strong, unique passwords. |
+| `REDIS_PASSWORD` | Required. Use a strong, unique password for the internal Redis service. |
 | `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges of the reverse proxy, as seen by the container. Without it, Laravel does not detect HTTPS behind the proxy. |
 | `PUBLIC_STORAGE_URL` | Optional base URL for product images. |
 | `APP_BIND` | Optional published address and port; defaults to `127.0.0.1:8080`. |
@@ -138,7 +139,7 @@ docker compose --env-file .env.production -f compose.prod.yaml up --build -d
 
 Migrations run at startup. Because nothing is seeded, the database starts without stores or users: register the first account and set its `admin` column to `1`, and insert stores directly in the database (the interface cannot create them, and ordering requires at least one).
 
-The Compose project is named `botiga-prod`, so its volumes are new and empty. An existing deployment must back up its database and uploads and restore them into these volumes.
+The Compose project is named `botiga-prod`, so its volumes are new and empty. An existing deployment must back up its database and uploads and restore them into these volumes. Before switching an existing installation from database-backed queues, let its queued jobs finish on the old version; jobs are not migrated to Redis. Existing database-backed sessions are not copied, so users must sign in again after deployment. Redis queue and session data are persisted in its dedicated volume.
 
 Requests for hosts other than the `APP_URL` host and its subdomains are rejected; see the [architecture guide](docs/architecture.md#trusted-hosts).
 

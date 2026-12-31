@@ -4,6 +4,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libonig-dev libpng-dev libwebp-dev libxml2-dev libzip-dev unzip \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install bcmath gd mbstring pdo_mysql zip \
+    && mkdir -p /usr/src/php/ext/redis \
+    && curl -fsSL https://pecl.php.net/get/redis-6.4.0.tgz | tar -xz --strip-components=1 -C /usr/src/php/ext/redis \
+    && docker-php-ext-install redis \
     && rm -rf /var/lib/apt/lists/*
 
 RUN a2enmod rewrite
