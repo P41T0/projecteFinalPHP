@@ -44,6 +44,8 @@ The original file is retained without re-encoding or sanitizing its contents, in
 
 Image URLs come from the public disk: `APP_URL` followed by `/storage`, unless `PUBLIC_STORAGE_URL` sets another base URL. The Content Security Policy allows images from that origin. A local installation needs `php artisan storage:link` to expose the public disk; the Docker image already includes the link.
 
+The catalog and product detail pages show a bundled placeholder when a product has no image assigned or its stored image file is unavailable.
+
 **Existing installations that served images from another path** (the product page previously used `https://www.p41t.com/storage/app/public`) must set `PUBLIC_STORAGE_URL` to that base URL before deploying, or expose the files at `/storage`.
 
 ## Passkeys and frontend tooling

@@ -14,10 +14,27 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      browser: ${{ steps.select.outputs.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: select
+        uses: ./.github/actions/select-tests
+
   ci:
+    needs: changes
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true')
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require successful test selection
+        if: needs.changes.result != 'success'
+        run: exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

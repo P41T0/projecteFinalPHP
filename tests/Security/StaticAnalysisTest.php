@@ -403,27 +403,49 @@ class StaticAnalysisTest extends TestCase
         }
 
         foreach ($this->getFilesIn($viewsDir, 'blade.php') as $file) {
-            $content = file_get_contents($file->getRealPath());
-
-            // Check if file has forms with method="post" (but not Livewire forms)
-            if (preg_match('/<form[^>]*method\s*=\s*["\']?post["\']?/i', $content)) {
-                // Skip Livewire forms (they handle CSRF automatically)
-                if (strpos($content, 'wire:submit') !== false || strpos($content, 'wire:') !== false) {
-                    continue;
-                }
-
-                // Check if CSRF token is present (either csrf_field(), @csrf, or csrf_token)
-                if (! preg_match('/csrf_field\(\)|@csrf|csrf_token/', $content)) {
-                    $violations[] = $file->getFilename().': POST form without CSRF token';
-                }
+            if ($this->formsWithoutCsrf(file_get_contents($file->getRealPath())) > 0) {
+                $violations[] = $file->getPathname().': POST form without CSRF token';
             }
         }
 
-        // Shared layouts or middleware may provide CSRF protection outside the checked view file.
         $this->assertEmpty(
             $violations,
             'Found forms without CSRF tokens: '.implode(', ', $violations)
         );
+    }
+
+    public function test_csrf_detector_checks_each_non_livewire_post_form(): void
+    {
+        $mixed = <<<'BLADE'
+<a wire:navigate href="/">Home</a>
+<form method="POST">@csrf</form>
+<form method="post"><input name="name"></form>
+<form method="POST" wire:submit.prevent="save"></form>
+<form method="GET"></form>
+BLADE;
+
+        $this->assertSame(1, $this->formsWithoutCsrf($mixed));
+        $this->assertSame(0, $this->formsWithoutCsrf('<form action="{{ route(\'update\', [\'id\' => $id]) }}" method="POST">{{ csrf_field() }}</form>'));
+        $this->assertSame(1, $this->formsWithoutCsrf('<form method="POST">{{-- @csrf --}}</form>'));
+        $this->assertSame(0, $this->formsWithoutCsrf('<form data-method="POST" method="GET"></form>'));
+        $this->assertSame(1, $this->formsWithoutCsrf('<form method=POST data-wire:submit="save"></form>'));
+    }
+
+    private function formsWithoutCsrf(string $content): int
+    {
+        $content = preg_replace('/\{\{--.*?--\}\}|<!--.*?-->/s', '', $content);
+        preg_match_all('~<form\b((?:"[^"]*"|\'[^\']*\'|[^\'">])*)>(.*?)</form\s*>~is', $content, $forms, PREG_SET_ORDER);
+        $violations = 0;
+
+        foreach ($forms as [, $attributes, $body]) {
+            if (preg_match('/(?:^|\s)method\s*=\s*(?:"post"|\'post\'|post(?=\s|\/|$))/i', $attributes)
+                && ! preg_match('/(?:^|\s)wire:submit(?:\.[\w.-]+)?\s*=/i', $attributes)
+                && ! preg_match('/@csrf\b|\bcsrf_field\s*\(\s*\)|\bcsrf_token\s*\(\s*\)/i', $body)) {
+                $violations++;
+            }
+        }
+
+        return $violations;
     }
 
     /**

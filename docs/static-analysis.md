@@ -34,6 +34,8 @@ php artisan test tests/Security/StaticAnalysisTest.php
 
 The deliberately vulnerable code lives in `tests/Fixtures/Security/VulnerableCodeExamples.php.fixture`. It is not autoloaded or executed, and the production image excludes `tests/`. One test reads it to verify that the detectors flag insecure patterns; all other checks must pass on production code. The suite is part of `php artisan test` (the `Security` testsuite in `phpunit.xml`).
 
+The CSRF scan checks individual literal POST forms and exempts forms submitted through Livewire. It is a source heuristic, not a Blade parser or proof of CSRF protection; dynamic markup and shared components require separate review.
+
 ## GitHub Actions workflows
 
 | Workflow | Responsibility |

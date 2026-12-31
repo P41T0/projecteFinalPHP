@@ -18,6 +18,9 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+pest()->group('historical-migrations')
+    ->in('Feature/*MigrationTest.php');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
