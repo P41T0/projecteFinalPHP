@@ -21,6 +21,7 @@ jobs:
       php: ${{ steps.select.outputs.php }}
       mysql: ${{ steps.select.outputs.mysql }}
       migrations: ${{ steps.select.outputs.migrations }}
+      php_files: ${{ steps.select.outputs.php_files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,11 +82,20 @@ jobs:
       - name: Run Tests
         env:
           RUN_HISTORICAL_MIGRATIONS: ${{ needs.changes.outputs.migrations }}
+          PHP_TEST_FILES: ${{ needs.changes.outputs.php_files }}
         run: |
-          if [ "$RUN_HISTORICAL_MIGRATIONS" = "true" ]; then
-            ./vendor/bin/pest
+          if [ "$PHP_TEST_FILES" = "all" ]; then
+            files=()
+          elif [[ "$PHP_TEST_FILES" =~ ^tests/[a-zA-Z0-9_/,.-]+$ ]]; then
+            IFS=, read -r -a files <<< "$PHP_TEST_FILES"
           else
-            ./vendor/bin/pest --exclude-group=historical-migrations
+            echo "Invalid PHP test selection" >&2
+            exit 1
+          fi
+          if [ "$RUN_HISTORICAL_MIGRATIONS" = "true" ]; then
+            ./vendor/bin/pest "${files[@]}"
+          else
+            ./vendor/bin/pest "${files[@]}" --exclude-group=historical-migrations
           fi
 
   mysql:
@@ -123,6 +133,7 @@ jobs:
       - name: Test application against MySQL
         env:
           RUN_HISTORICAL_MIGRATIONS: ${{ needs.changes.outputs.migrations }}
+          PHP_TEST_FILES: ${{ needs.changes.outputs.php_files }}
         run: |
           docker run --rm --network host \
             -e APP_ENV=testing \
@@ -136,9 +147,20 @@ jobs:
             -e SESSION_DRIVER=array \
             -e QUEUE_CONNECTION=sync \
             -e RUN_HISTORICAL_MIGRATIONS \
+            -e PHP_TEST_FILES \
             project-tests sh -c '
               set -e
               php artisan migrate --seed --force
+              if [ "$PHP_TEST_FILES" = "all" ]; then
+                set --
+              else
+                case "$PHP_TEST_FILES" in
+                  ""|*[!a-zA-Z0-9_,./-]*) echo "Invalid PHP test selection" >&2; exit 1 ;;
+                esac
+                IFS=,
+                set -- $PHP_TEST_FILES
+                unset IFS
+              fi
               if [ "$RUN_HISTORICAL_MIGRATIONS" = "true" ]; then
                 php artisan db:seed --force
                 if php artisan migrate:rollback --force > /tmp/rollback.log 2>&1; then
@@ -147,8 +169,8 @@ jobs:
                 else
                   grep -F "Restore a backup to recover cart lines" /tmp/rollback.log || { cat /tmp/rollback.log; exit 1; }
                 fi
-                php artisan test
+                php artisan test "$@"
               else
-                php artisan test --exclude-group=historical-migrations
+                php artisan test "$@" --exclude-group=historical-migrations
               fi
             '

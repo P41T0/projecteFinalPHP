@@ -14,6 +14,12 @@ outputs:
   migrations:
     description: Include historical migration tests and rollback checks.
     value: ${{ steps.select.outputs.migrations }}
+  php_files:
+    description: Comma-separated PHP test files, or all.
+    value: ${{ steps.select.outputs.php_files }}
+  browser_files:
+    description: Comma-separated Playwright test files, or all.
+    value: ${{ steps.select.outputs.browser_files }}
 
 runs:
   using: composite
@@ -30,7 +36,7 @@ runs:
       run: |
         set -euo pipefail
         if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
-          printf 'php=true\nmysql=true\nbrowser=true\nmigrations=true\n' >> "$GITHUB_OUTPUT"
+          printf 'php=true\nmysql=true\nbrowser=true\nmigrations=true\nphp_files=all\nbrowser_files=all\n' >> "$GITHUB_OUTPUT"
         else
           git diff --name-only --no-renames -z "$BASE_SHA" "$HEAD_SHA" |
             bash scripts/ci-historical-migrations.sh >> "$GITHUB_OUTPUT"
