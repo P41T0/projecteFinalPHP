@@ -25,6 +25,9 @@ check $'php=true\nmysql=true\nbrowser=true\nmigrations=true' 'app/Http/Middlewar
 check $'php=true\nmysql=true\nbrowser=false\nmigrations=true' 'tests/Feature/PasskeyIdMigrationTest.php'
 check $'php=true\nmysql=true\nbrowser=false\nmigrations=true' 'tests/Feature/UuidIdsTest.php'
 check $'php=true\nmysql=true\nbrowser=true\nmigrations=true' '.github/workflows/tests.yml'
+check $'php=true\nmysql=true\nbrowser=true\nmigrations=true' 'some new directory/unknown file'
+check $'php=true\nmysql=true\nbrowser=true\nmigrations=false' 'tests/e2e/pages.spec.ts' 'tests/Feature/Auth/AuthenticationTest.php'
 check $'php=true\nmysql=true\nbrowser=true\nmigrations=true' 'tests/e2e/pages.spec.ts' 'database/migrations/new.php'
+check $'php=true\nmysql=true\nbrowser=true\nmigrations=true' 'database/migrations/old.php' 'docs/renamed.md'
 
 echo 'CI test selection checks passed.'
