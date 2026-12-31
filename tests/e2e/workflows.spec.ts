@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 
 const testPassword = 'Browser-Test-2026!';
 const adminEmail = 'pau.tort@uvic.cat';
@@ -38,6 +38,21 @@ async function signOut(page: Page) {
     await expect(page).toHaveURL(/\/login$/);
 }
 
+const test = base.extend<{}, { adminPage: Page }>({
+    adminPage: [async ({ browser }, use) => {
+        const context = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:8080' });
+        try {
+            const page = await context.newPage();
+            await selectEnglish(page);
+            await signIn(page, adminEmail, adminPassword);
+            await expect(page, 'administrator sign-in should succeed').toHaveURL(/\/dashboard$/);
+            await use(page);
+        } finally {
+            await context.close();
+        }
+    }, { scope: 'worker' }],
+});
+
 test.describe('browser workflows', () => {
     test.describe.configure({ timeout: 60_000 });
 
@@ -59,9 +74,9 @@ test.describe('browser workflows', () => {
         await expect(page.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
     });
 
-    test('customer and administrator can track collection of a confirmed order', async ({ page }) => {
+    test('customer and administrator can track collection of a confirmed order', async ({ page, adminPage }) => {
         await selectEnglish(page);
-        const email = await registerCustomer(page);
+        await registerCustomer(page);
         await page.goto('/');
         const product = page.locator('div').filter({ has: page.getByText('Chromebook', { exact: true }) })
             .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
@@ -79,18 +94,14 @@ test.describe('browser workflows', () => {
 
         await page.getByRole('link', { name: 'Purchase history' }).click();
         await expect(page.locator('article').filter({ hasText: orderId })).toContainText('Awaiting collection');
-        await signOut(page);
-        await signIn(page, adminEmail, adminPassword);
-        await expect(page).toHaveURL(/\/cart$/);
-        await page.getByRole('link', { name: 'Pending collections' }).click();
-        const pending = page.locator('article').filter({ hasText: orderId });
+        await adminPage.goto('/dashboard');
+        await adminPage.getByRole('link', { name: 'Pending collections' }).click();
+        const pending = adminPage.locator('article').filter({ hasText: orderId });
         await expect(pending).toContainText('Chromebook');
         await pending.getByRole('button', { name: 'Mark as collected' }).click();
-        await expect(page.locator('article').filter({ hasText: orderId })).toHaveCount(0);
+        await expect(adminPage.locator('article').filter({ hasText: orderId })).toHaveCount(0);
 
-        await signOut(page);
-        await signIn(page, email, testPassword);
-        await page.getByRole('link', { name: 'Purchase history' }).click();
+        await page.reload();
         await expect(page.locator('article').filter({ hasText: orderId })).toContainText('Collected');
     });
 
@@ -146,10 +157,7 @@ test.describe('browser workflows', () => {
         await signOut(page);
     });
 
-    test('administrator creates a hidden product and publishes it to the catalog', async ({ page }) => {
-        await selectEnglish(page);
-        await signIn(page, adminEmail, adminPassword);
-        await expect(page).toHaveURL(/\/dashboard$/);
+    test('administrator creates a hidden product and publishes it to the catalog', async ({ adminPage: page }) => {
         await page.goto('/dashboard/products/create');
 
         const name = `Browser product ${randomUUID()}`;
@@ -176,9 +184,7 @@ test.describe('browser workflows', () => {
         await expect(page.getByText(name, { exact: true })).toBeVisible();
     });
 
-    test('hiding a product warns the administrator and removes it from a customer cart', async ({ page }) => {
-        await selectEnglish(page);
-        await signIn(page, adminEmail, adminPassword);
+    test('hiding a product warns the administrator and removes it from a customer cart', async ({ adminPage: page, page: customer }) => {
         await page.goto('/dashboard/products/create');
         const name = `Hidden cart product ${randomUUID()}`;
         for (const locale of ['ca', 'es', 'en']) {
@@ -193,28 +199,23 @@ test.describe('browser workflows', () => {
         await expect(page.getByText('Hiding this product or moving it to a hidden section removes it from all open shopping lists. Confirmed orders are not changed.')).toBeVisible();
         await page.locator('input[name="is_visible"]').check();
         await page.getByRole('button', { name: /Save/ }).click();
-        await signOut(page);
-        const email = await registerCustomer(page, /\/cart$/);
-        await page.goto('/');
-        const product = page.locator('div').filter({ has: page.getByText(name, { exact: true }) })
-            .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
+        await selectEnglish(customer);
+        await registerCustomer(customer);
+        await customer.goto('/');
+        const product = customer.locator('div').filter({ has: customer.getByText(name, { exact: true }) })
+            .filter({ has: customer.getByRole('link', { name: 'Buy', exact: true }) }).last();
         await product.getByRole('link', { name: 'Buy', exact: true }).click();
-        await page.getByRole('button', { name: 'Add to shopping list' }).click();
-        await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
-        await signOut(page);
-        await signIn(page, adminEmail, adminPassword);
+        await customer.getByRole('button', { name: 'Add to shopping list' }).click();
+        await expect(customer.getByRole('row').filter({ hasText: name })).toBeVisible();
         await page.goto(editUrl);
         await page.locator('input[name="is_visible"]').uncheck();
         await page.getByRole('button', { name: /Save/ }).click();
-        await signOut(page);
-        await signIn(page, email, testPassword);
-        await expect(page).toHaveURL(/\/cart$/);
-        await expect(page.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
+        await customer.reload();
+        await expect(customer).toHaveURL(/\/cart$/);
+        await expect(customer.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
     });
 
-    test('concurrent cart additions cannot retain hidden products or products in hidden sections', async ({ page, browser }) => {
-        await selectEnglish(page);
-        await signIn(page, adminEmail, adminPassword);
+    test('concurrent cart additions cannot retain hidden products or products in hidden sections', async ({ adminPage: page, browser }) => {
         const sectionName = `Concurrent section ${randomUUID()}`;
         await page.goto('/dashboard/sections/create');
         for (const locale of ['ca', 'es', 'en']) {
@@ -307,9 +308,7 @@ test.describe('browser workflows', () => {
         }
     });
 
-    test('concurrent confirmation and hiding preserves an order only if confirmation wins', async ({ page, browser }) => {
-        await selectEnglish(page);
-        await signIn(page, adminEmail, adminPassword);
+    test('concurrent confirmation and hiding preserves an order only if confirmation wins', async ({ adminPage: page, browser }) => {
         await page.goto('/');
         const product = page.locator('div').filter({ has: page.getByText('IPhone 15', { exact: true }) })
             .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
