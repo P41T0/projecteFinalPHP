@@ -119,7 +119,7 @@ Application interface translations use English `file.key` identifiers in matchin
 2. A Blade view selects the name and description for the active locale.
 3. Administration routes pass through the `admin` middleware.
 4. Product and section controllers validate and persist changes.
-5. Creating a product and associating every existing store with zero inventory is transactional.
+5. Creating a product and associating every existing store with zero inventory is transactional. Hiding a product or section, or moving a product into a hidden section, removes affected open-cart lines.
 
 Visibility filters the storefront catalog; direct access to a product detail is not an access restriction.
 
@@ -129,9 +129,9 @@ Visibility filters the storefront catalog; direct access to a product detail is 
 2. `OrderController::add` rejects hidden products, then reuses the first open order or creates a new one.
 3. Lines are stored in `order_lines` with a quantity.
 4. `CartRequest` and `updateCart` validate ownership, open state, pickup store, and quantities from 0 to 10.
-5. `confirm` prevents changes to another user's order, snapshots server-side prices, and closes an open order with lines.
+5. `confirm` prevents changes to another user's order, checks and decrements store inventory, snapshots server-side prices, and closes an open order with lines.
 
-Open-cart totals use current product prices; confirmed totals use the saved line prices. Account deletion detaches retained orders before deleting the user. The current flow does not reserve or deduct inventory and does not process payments.
+Open-cart totals use current product prices; confirmed totals use the saved line prices. Account deletion detaches retained orders before deleting the user. Open carts do not reserve inventory, and the application does not process payments.
 
 ### Authentication and passkeys
 

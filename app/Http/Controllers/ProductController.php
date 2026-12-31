@@ -6,6 +6,8 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Product;
 use App\Models\Section;
 use App\Models\Store;
+use App\Support\HiddenCartProducts;
+use App\Support\StorefrontCatalogCache;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
@@ -59,6 +61,7 @@ class ProductController extends Controller
         $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = false;
         $this->saveProduct($product, $image, true);
+        StorefrontCatalogCache::invalidate();
 
         Session::flash('message', __('admin.product_saved'));
 
@@ -104,6 +107,7 @@ class ProductController extends Controller
         $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = $request->boolean('is_visible');
         $this->saveProduct($product, $image, false);
+        StorefrontCatalogCache::invalidate();
         Session::flash('message', __('admin.product_saved'));
 
         return redirect()->route('products.index');
@@ -135,21 +139,32 @@ class ProductController extends Controller
     private function saveProduct(Product $product, ?UploadedFile $image, bool $attachStores): void
     {
         $path = $image ? $this->storeImage($image) : null;
-        if ($path !== null) {
-            $product->image = $path;
-        }
+        $attributes = array_intersect_key($product->getAttributes(), array_flip([
+            'name_ca', 'name_es', 'name_en', 'description_ca', 'description_es', 'description_en',
+            'section_id', 'price', 'is_visible',
+        ]));
 
         $saved = false;
         try {
-            DB::transaction(function () use ($product, $attachStores): void {
+            DB::transaction(function () use ($product, $attributes, $path, $attachStores): void {
+                $product = $attachStores
+                    ? new Product
+                    : Product::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
+                $product->fill($attributes);
+                if ($path !== null) {
+                    $product->image = $path;
+                }
+                $section = Section::query()->whereKey($product->section_id)->lockForUpdate()->firstOrFail();
                 $product->save();
 
                 if ($attachStores) {
                     foreach (Store::all() as $store) {
                         $product->stores()->attach($store->id, ['quantity' => 0]);
                     }
+                } elseif (! $product->is_visible || ! $section->is_visible) {
+                    HiddenCartProducts::removeProduct($product);
                 }
-            });
+            }, 3);
             $saved = true;
         } finally {
             if (! $saved && $path !== null && ! Storage::disk('public')->delete($path)) {

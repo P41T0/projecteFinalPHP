@@ -23,6 +23,8 @@ return [
     'section' => 'Sección',
     'show_product' => 'Mostrar producto',
     'show_section' => 'Mostrar sección',
+    'hide_product_cart_warning' => 'Si ocultas este producto o lo mueves a una sección oculta, se eliminará de todas las listas de la compra abiertas. Los pedidos confirmados no se modificarán.',
+    'hide_section_cart_warning' => 'Si ocultas esta sección, sus productos se eliminarán de todas las listas de la compra abiertas. Los pedidos confirmados no se modificarán.',
     'visible' => '(visible actualmente)',
     'hidden' => '(oculto actualmente)',
     'save' => 'Guardar',

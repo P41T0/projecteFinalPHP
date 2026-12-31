@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SectionRequest;
 use App\Models\Section;
+use App\Support\HiddenCartProducts;
+use App\Support\StorefrontCatalogCache;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 
 class SectionController extends Controller
@@ -49,6 +52,7 @@ class SectionController extends Controller
         // New sections remain hidden until an administrator publishes them.
         $section->is_visible = false;
         $section->save();
+        StorefrontCatalogCache::invalidate();
         Session::flash('message', __('admin.section_saved'));
 
         return redirect()->route('sections.index');
@@ -82,14 +86,23 @@ class SectionController extends Controller
         /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string} $validated */
         $validated = $request->validated();
 
-        $section->name_ca = $validated['name_ca'];
-        $section->name_es = $validated['name_es'];
-        $section->name_en = $validated['name_en'];
-        $section->description_ca = $validated['description_ca'];
-        $section->description_es = $validated['description_es'];
-        $section->description_en = $validated['description_en'];
-        $section->is_visible = $request->boolean('is_visible');
-        $section->save();
+        $visible = $request->boolean('is_visible');
+        DB::transaction(function () use ($section, $validated, $visible): void {
+            $section = Section::query()->whereKey($section->getKey())->lockForUpdate()->firstOrFail();
+            $section->name_ca = $validated['name_ca'];
+            $section->name_es = $validated['name_es'];
+            $section->name_en = $validated['name_en'];
+            $section->description_ca = $validated['description_ca'];
+            $section->description_es = $validated['description_es'];
+            $section->description_en = $validated['description_en'];
+            $section->is_visible = $visible;
+            $section->save();
+
+            if (! $section->is_visible) {
+                HiddenCartProducts::removeSection($section);
+            }
+        }, 3);
+        StorefrontCatalogCache::invalidate();
         Session::flash('message', __('admin.section_saved'));
 
         return redirect()->route('sections.index');

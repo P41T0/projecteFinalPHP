@@ -56,6 +56,19 @@ test('authenticated users see the contact link but not administration', function
         ->assertDontSee('starter-kits#livewire');
 });
 
+test('shopping list navigation is available to guests and authenticated users', function () {
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee(route('cart.show'))
+        ->assertSee(__('cart.navigation'));
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee(route('cart.show'))
+        ->assertSee(__('cart.navigation'));
+});
+
 test('administrators see links to contact and administration', function () {
     $admin = User::factory()->create();
     $admin->forceFill(['admin' => true])->save();

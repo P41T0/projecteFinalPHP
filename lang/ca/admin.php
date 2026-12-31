@@ -23,6 +23,8 @@ return [
     'section' => 'Secció',
     'show_product' => 'Mostrar producte',
     'show_section' => 'Mostrar secció',
+    'hide_product_cart_warning' => "Si ocultes aquest producte o el mous a una secció oculta, s'eliminarà de totes les llistes de la compra obertes. Les comandes confirmades no es modificaran.",
+    'hide_section_cart_warning' => "Si ocultes aquesta secció, els seus productes s'eliminaran de totes les llistes de la compra obertes. Les comandes confirmades no es modificaran.",
     'visible' => "(s'està mostrant actualment)",
     'hidden' => "(no s'està mostrant actualment)",
     'save' => 'Guardar',

@@ -28,12 +28,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/cart/products/{product}', [OrderController::class, 'add'])->name('cart.add');
     Route::post('/cart/{order}', [OrderController::class, 'updateCart'])->name('cart.update');
 
+    Route::get('/orders', [OrderController::class, 'history'])->name('orders.history');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}', [OrderController::class, 'confirm'])->name('orders.confirm');
 });
 
 // Administration
 Route::middleware('admin')->prefix('dashboard')->group(function () {
+    Route::get('/orders', [OrderController::class, 'pending'])->name('admin.orders.pending');
+    Route::post('/orders/{order}/collect', [OrderController::class, 'collect'])->name('admin.orders.collect');
+
     Route::controller(StoreController::class)->name('stores.')->group(function () {
         Route::get('/stores', 'index')->name('index');
         Route::get('/stores/{store}/edit', 'edit')->name('edit');

@@ -7,10 +7,10 @@ GitHub Actions workflows are defined in `.github/workflows/`. They run checks on
 | Workflow | Triggers | Checks |
 | --- | --- | --- |
 | `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint with `composer test:lint`. |
-| `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Runs Pest on PHP 8.5 and 8.6, then uses a disposable MySQL service for migration, seeding, rollback, and application tests. It also builds the production `app` and test `app-test` images. |
+| `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Runs Pest on PHP 8.5 and 8.6, then uses a disposable MySQL service for migration, seeding, the irreversible cleanup rollback guard, and application tests. It also builds the production `app` and test `app-test` images. |
 | `codeql.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for GitHub Actions workflows. |
 | `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep security rules and Composer and pnpm dependency audits. |
-| `browser-tests.yml` | Pushes and pull requests targeting `pest-ci`, `develop`, or `main` | Runs the external browser test suite only when `BROWSER_TESTS_TOKEN` is configured with access to `laravel-labs/starter-kit-browser-tests`. |
+| `browser-tests.yml` | Pushes and pull requests targeting `develop` or `main` | Starts the application and MySQL with Docker Compose, installs Chromium, and runs the repository's Playwright suite. It checks pages, `ca`/`es`/`en` localization, checkout, authentication, product publishing, and administration access. No external browser-test repository or token is required. |
 
 ## Docker image targets
 
@@ -53,4 +53,4 @@ docker build --target frontend-build -t project-frontend-audit .
 docker run --rm project-frontend-audit pnpm audit
 ```
 
-The browser workflow depends on its external test repository and credentials, so it is not reproduced by these local commands. Code simplicity is reviewed manually; the workflows enforce formatting and analysis rules but do not impose an arbitrary complexity threshold.
+To reproduce the browser workflow locally, use the Docker and Playwright commands in [validation.md](validation.md). GitHub Actions runs pinned action revisions whose implementations use Node.js 24. Keep action pins and `pnpm-lock.yaml` synchronized with workflow and dependency changes. Code simplicity is reviewed manually; the workflows enforce formatting and analysis rules but do not impose an arbitrary complexity threshold.

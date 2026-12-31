@@ -56,7 +56,7 @@
 
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.section') }}:
-                    <select class="px-4 py-3 w-full rounded-full" name="section_id" >
+                    <select class="px-4 py-3 w-full rounded-full" name="section_id" aria-describedby="product-visibility-warning">
                         @foreach ($sections as $section)
                         <option value="{{$section->id}}" {{ $section->id == $product->section_id ? 'selected' : '' }}>
                             {{$section->name_ca}}</option>
@@ -66,8 +66,9 @@
             </label>
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.show_product') }}:
-                    <input type="checkbox" name="is_visible" {{$product->is_visible ? 'checked' : ''}} id="">
+                    <input type="checkbox" name="is_visible" {{$product->is_visible ? 'checked' : ''}} aria-describedby="product-visibility-warning">
             </label>
+            <p id="product-visibility-warning" class="my-2 text-amber-800 dark:text-amber-300">{{ __('admin.hide_product_cart_warning') }}</p>
 
             <br /><br />
             <x-primary-button class="ml-4 py-2">

@@ -9,9 +9,16 @@
 
 ## Validation
 
-- [ ] Relevant tests run, or reason not run documented below
+- [ ] Relevant Pest, browser, localization, formatting, or security tests run
+- [ ] `pnpm install --frozen-lockfile` passes when dependencies or the lockfile change
+- [ ] GitHub Actions workflows pass `actionlint` when workflow files change
 - [ ] Code changes are explained, with inline comments where clarification is needed
-- [ ] User-facing changes include appropriate translations
+- [ ] User-facing changes include Catalan, Spanish, and English translations
+- [ ] Docker-based application and Playwright checks pass when relevant
 - [ ] Documentation and deployment notes updated where needed
+- [ ] Credentials and generated or environment-specific files are not committed
 
 ## Screenshots or additional context
+
+<!-- List exact validation commands and their results. Include migrations,
+     configuration changes, deployment precautions, and rollback steps when applicable. -->

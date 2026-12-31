@@ -12,6 +12,7 @@
         "php": "^8.5",
         "ext-bcmath": "^8.5",
         "ext-gd": "^8.5",
+        "ext-redis": "^6.3",
         "fakerphp/faker": "^1.24.1",
         "laravel/fortify": "^1.45",
         "laravel/framework": "^13.50.0",
