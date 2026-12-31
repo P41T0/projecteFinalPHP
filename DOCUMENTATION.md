@@ -6,10 +6,11 @@ This is the entry point for the Electronics Store project documentation. The REA
 
 | Document | Purpose |
 | --- | --- |
-| [README.md](README.md) | Prerequisites, local setup, Docker, passkeys, identifiers, uploads, testing, and deployment notes |
+| [README.md](README.md) | Prerequisites, local setup, Docker, passkeys, uploads, testing, and deployment notes |
 | [AGENTS.md](AGENTS.md) | Repository-specific guidance for contributors and AI assistants |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, pull requests, translations, tests, and code-quality expectations |
 | [docs/architecture.md](docs/architecture.md) | Current routes, catalog, administration, cart, data model, authentication, locale, and security behavior |
+| [docs/upgrading.md](docs/upgrading.md) | Historical schema/data migration notes and deployment or recovery precautions |
 | [docs/project-structure.md](docs/project-structure.md) | Detailed internal organization of directories, request flows, domains, views, tests, and change conventions |
 | [docs/validation.md](docs/validation.md) | Focused tests, dependency updates, Docker checks, audits, migrations, and test selection |
 | [docs/ci.md](docs/ci.md) | GitHub Actions workflows, Docker image targets, and audit behavior |
@@ -67,10 +68,10 @@ Do not run `composer setup`, migrations, seeders, or rollback operations against
 | Backend | Laravel 13 |
 | Frontend | Livewire 4 and Flux UI |
 | Styling | Tailwind CSS 4 |
-| Authentication | Fortify 1.45+, passkeys 0.3.1+, optional two-factor authentication |
-| Frontend tooling | Vite Plus 1.12, pnpm 12.31.0 |
+| Authentication | Fortify and Laravel Passkeys; optional two-factor authentication |
+| Frontend tooling | Vite Plus and pnpm |
 | PHP | 8.5+ with GD support |
-| Node.js | 22.18.0, 24.11.0, or 26+ |
+| Node.js | Supported versions are listed in `package.json` |
 | Database | MySQL 26.10 in Docker; SQLite in the default test environment |
 
 The exact constraints and supported ranges are defined in [composer.json](composer.json) and [package.json](package.json).
@@ -121,5 +122,5 @@ Keep credentials, `.env`, and uploaded sensitive files out of source control. Re
 
 ## Status
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-31
 **Project status:** Active development

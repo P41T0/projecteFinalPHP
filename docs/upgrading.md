@@ -1,0 +1,45 @@
+# Migration and upgrade notes
+
+This document records the non-trivial schema and data migrations that brought the project to its current state. All migrations pending at the time of this update have been applied. Keep these notes for deployments upgrading from older versions and for recovery planning; they are not a list of migrations still to run.
+
+Before deploying a future release, back up the database and follow the release's migration instructions. Check migration status before running migrations or rollbacks. Laravel can roll back an entire migration batch, and restoring a verified backup may be the only safe recovery for irreversible data changes.
+
+## Application identifiers
+
+Application entities, pivots, and passkeys use UUIDv7 identifiers. The migrations replaced older identifiers, including numeric passkey IDs, and updated application relationships; existing UUIDv7 IDs remained unchanged. Laravel's internal queue, session, and migration IDs retain their framework formats.
+
+The migration required a restorable database backup, stable `APP_KEY` and `PASSKEYS_USER_HANDLE_SECRET` values, and stopped application instances and queue workers. Persisted jobs, links, and external references containing changed IDs needed to be processed or updated. Conversion supports MySQL and SQLite; other database drivers fail if conversion is needed. MySQL temporarily disables foreign-key checks, so concurrent writes are unsafe.
+
+For users with passkeys, the migration preserved the existing WebAuthn user handle from a stored credential. Invalid or missing credential handles caused the migration to fail rather than silently replacing them. Database sessions belonging to users whose IDs changed were deleted, so those users had to sign in again when using database sessions.
+
+The identifier conversion is irreversible: restore a backup to recover old IDs. Rollback refuses to remove preserved passkey user handles while any remain. Identifier updates are transactional, although schema changes may already have been applied if a migration failed.
+
+## Store schema names
+
+The store schema migration renamed the application tables and columns to English without replacing their data. Existing migration filenames remain unchanged. Store URLs, route names, and form field names are English; previous Catalan URLs and form field names are no longer supported. Update bookmarks, external links, integrations, and code that refers to the renamed routes, form fields, model relationships, models, or views. The [architecture guide](architecture.md#data-and-relationships) lists the routes and database name changes.
+
+The migration required a restorable database backup, draining or replacing queued jobs and other persisted payloads that referred to old model class names, and stopping all application instances and workers. Old and new application versions must not run against the same database during the transition.
+
+Schema renames may fail partway through, and MySQL schema changes are not transactional. If that happens, restore the backup before retrying. To roll back, back up first, stop the application and workers, and roll back the schema migration together with the application version. Laravel's default rollback reverts the entire last migration batch, which may include earlier migrations that drop tables; verify migration status and the recovery plan first.
+
+## Order prices and account deletion
+
+The order-price migration converted catalog prices from floating point to two-decimal `DECIMAL`, recorded a unit price for each confirmed order line, prevented duplicate lines, and allowed retained orders to be detached when their user is deleted. Prices already lost to floating-point rounding cannot be recovered. Existing confirmed lines received the **catalog price at migration time**, not their unavailable historical price; open carts continue using current prices until confirmation.
+
+Before that migration, the database needed a verified backup, application instances and workers needed to stop, and any order with duplicate product lines or user with multiple open carts needed manual review and reconciliation. MySQL schema changes are not transactional: if a later step fails, restore the backup before retrying. Old and new application versions must not run together.
+
+Rollback refuses to discard saved unit prices or orders detached from deleted users; restoring a backup is required in those cases. Laravel may roll back an entire migration batch, so inspect migration status and plan recovery before running a rollback.
+
+Deleting an account removes the user, passkeys, existing password-reset tokens, and database sessions, while retaining orders without the user ID. Other session backends lose access when they next resolve the deleted user. Orders, backups, logs, or requests already in progress may still contain personal information; this is not a guarantee of legal anonymization.
+
+## Order collection tracking
+
+The collection migration added a nullable collection timestamp. All previously confirmed orders were initially considered pending collection, including orders collected before this feature; administrators needed to reconcile those orders. Open carts are not pending collections. Customers can review their confirmed orders and collection status; administrators can mark pending orders as collected. Order lists display when the cart was created, not when it was confirmed.
+
+Rollback refuses to remove the collection column once a collection has been recorded; restore a backup if that information must be recovered. Check migration batches before any rollback, as other migrations in the batch may also be reverted.
+
+## Hidden-product cart cleanup
+
+The migration permanently removed hidden products and products in hidden sections from open carts, without changing confirmed orders. Hiding a product or section and moving a product to a hidden section also remove affected open-cart lines. Publishing it again does not restore those lines.
+
+The cleanup cannot be reversed; its rollback deliberately fails, and recovering removed lines requires restoring a backup. Do not mix application versions during deployment: an older instance can add hidden products back to a cart. Check migration batches before any rollback.

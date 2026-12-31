@@ -296,7 +296,8 @@ test('public pages render populated sections, products, and stock', function () 
     $this->get(route('home'))
         ->assertOk()
         ->assertSee($section->name_en)
-        ->assertSee($product->name_en);
+        ->assertSee($product->name_en)
+        ->assertSee('src="'.asset('images/product-placeholder.svg').'"', false);
 
     $this->get(route('catalog.product', $product))
         ->assertOk()
@@ -1400,12 +1401,40 @@ test('locale switching only returns to pages on the same host', function () {
     $this->from('https://attacker.example/phishing')->get('/lang/ca')->assertRedirect(route('home'));
 });
 
-test('product images use the configured storage url and the policy allows its origin', function () {
+test('product detail uses a placeholder when no image is assigned', function () {
+    $product = endpointProduct(endpointSection());
+
+    $this->get(route('catalog.product', $product))
+        ->assertOk()
+        ->assertSee('src="'.asset('images/product-placeholder.svg').'"', false)
+        ->assertSee('alt="Telèfon"', false);
+});
+
+test('product views use the placeholder when an assigned image file is missing', function () {
+    Storage::fake('public');
+    $product = endpointProduct(endpointSection(), ['image' => 'missing/photo.webp']);
+    $placeholder = 'src="'.asset('images/product-placeholder.svg').'"';
+
+    $this->get(route('catalog.product', $product))
+        ->assertOk()
+        ->assertSee($placeholder, false);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee($placeholder, false);
+});
+
+test('product images use the configured storage url on detail and catalog and the policy allows its origin', function () {
     config(['filesystems.disks.public.url' => 'https://media.example.com/uploads']);
-    Storage::forgetDisk('public');
+    Storage::fake('public', ['url' => 'https://media.example.com/uploads']);
+    Storage::disk('public')->put('photo.png', 'test image');
     $product = endpointProduct(endpointSection(), ['image' => 'photo.png']);
 
     $response = $this->get(route('catalog.product', $product))
+        ->assertOk()
+        ->assertSee('src="https://media.example.com/uploads/photo.png"', false);
+
+    $this->get(route('home'))
         ->assertOk()
         ->assertSee('src="https://media.example.com/uploads/photo.png"', false);
 

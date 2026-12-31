@@ -14,10 +14,28 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      browser: ${{ steps.select.outputs.browser }}
+      browser_files: ${{ steps.select.outputs.browser_files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: select
+        uses: ./.github/actions/select-tests
+
   ci:
+    needs: changes
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true')
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require successful test selection
+        if: needs.changes.result != 'success'
+        run: exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -55,7 +73,17 @@ jobs:
       - name: Run browser tests
         env:
           E2E_BASE_URL: http://127.0.0.1:8080
-        run: pnpm run test:e2e
+          BROWSER_TEST_FILES: ${{ needs.changes.outputs.browser_files }}
+        run: |
+          if [ "$BROWSER_TEST_FILES" = "all" ]; then
+            pnpm run test:e2e
+          elif [[ "$BROWSER_TEST_FILES" =~ ^tests/e2e/[a-zA-Z0-9_/,.-]+$ ]]; then
+            IFS=, read -r -a files <<< "$BROWSER_TEST_FILES"
+            pnpm exec playwright test "${files[@]}"
+          else
+            echo "Invalid browser test selection" >&2
+            exit 1
+          fi
 
       - name: Stop application
         if: always()

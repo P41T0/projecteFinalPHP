@@ -360,10 +360,12 @@ test.describe('browser workflows', () => {
                 if (!destination) {
                     throw new Error('The confirmation has no redirect');
                 }
+                const destinationPath = new URL(destination, customer.url()).pathname;
                 await customer.goto(destination);
-                if (new URL(destination, customer.url()).pathname.startsWith('/orders/')) {
+                if (destinationPath === new URL(confirmUrl, customer.url()).pathname) {
                     await expect(customer.getByRole('row').filter({ hasText: 'IPhone 15' })).toBeVisible();
                 } else {
+                    expect(destinationPath).toBe('/cart');
                     await expect(customer.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
                 }
             }

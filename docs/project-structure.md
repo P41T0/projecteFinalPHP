@@ -87,7 +87,7 @@ Eloquent models are in `app/Models/` and represent store entities and pivots:
 
 Application entities and pivots use UUIDv7 through `HasUuids`. Laravel-owned internal tables may use different identifier formats.
 
-Files in `database/migrations/` define the schema, query indexes, identifier migrations, and the store schema rename. Historical migration filenames remain unchanged; see the [schema mapping](architecture.md#data-and-relationships) and [deployment precautions](../README.md#upgrading-store-schema-names). `DatabaseSeeder` creates demonstration data only when every table it checks is empty and wraps the load in a transaction.
+Files in `database/migrations/` define the schema, query indexes, identifier migrations, and the store schema rename. Historical migration filenames remain unchanged; see the [schema mapping](architecture.md#data-and-relationships) and [migration and upgrade notes](upgrading.md#store-schema-names). `DatabaseSeeder` creates demonstration data only when every table it checks is empty and wraps the load in a transaction.
 
 ## Interface and assets
 

@@ -7,10 +7,18 @@ GitHub Actions workflows are defined in `.github/workflows/`. They run checks on
 | Workflow | Triggers | Checks |
 | --- | --- | --- |
 | `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint with `composer test:lint`. |
-| `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Runs Pest on PHP 8.5 and 8.6, then uses a disposable MySQL service for migration, seeding, the irreversible cleanup rollback guard, and application tests. It also builds the production `app` and test `app-test` images. |
+| `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Selects Pest on PHP 8.5 and 8.6 and disposable MySQL tests based on changed files. Selected MySQL jobs build both application images. |
 | `codeql.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for GitHub Actions workflows. |
 | `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep security rules and Composer and pnpm dependency audits. |
-| `browser-tests.yml` | Pushes and pull requests targeting `develop` or `main` | Starts the application and MySQL with Docker Compose, installs Chromium, and runs the repository's Playwright suite. It checks pages, `ca`/`es`/`en` localization, checkout, authentication, product publishing, and administration access. No external browser-test repository or token is required. |
+| `browser-tests.yml` | Pushes and pull requests targeting `develop` or `main` | For relevant changes, starts the application and MySQL with Docker Compose, installs Chromium, and runs Playwright. No external browser-test repository or token is required. |
+
+## Test selection
+
+The test and browser workflows compare the PR base with the tested merge commit, or the previous and current commits for a push. The shared selection rules are in `scripts/ci-historical-migrations.sh`; `scripts/test-ci-selection.sh` checks representative combinations on every run. Documentation-only changes skip these test jobs; changes limited to browser tests run Playwright, while PHP test-only changes run PHP tests without Playwright. Application changes select the relevant PHP, MySQL, and browser jobs; unknown paths conservatively select all of them. A missing previous commit on a new branch also selects everything. If the comparison fails, the workflow fails instead of silently skipping tests.
+
+When changes are confined to individual test files, CI runs the changed PHP or Playwright files rather than the whole suite. Password reset and registration actions also have explicit mappings to their related tests, including the static and formatting checks; registration selects the browser workflow tests. CSS and JavaScript changes select the formatting test and all browser tests. Multiple changes combine their selections. Deleted, unrecognized, or shared test files and application code without an explicit mapping fall back to the affected full suites. These mappings are maintained manually and are not automatic dependency tracking: update them when test dependencies change. Selection is at file level, not individual test case level.
+
+Historical migration tests and the MySQL rollback guard run when migration files, migration tests, or related application, dependency, configuration, and test infrastructure files change. Other PHP runs exclude the `historical-migrations` Pest group. SQLite and MySQL feature tests still apply migrations to initialize their disposable test databases; this does not inspect or modify an existing installation. Pushes and PRs follow the same selection rules, while local commands continue to run the full suite by default. Lint and security workflows retain their existing triggers and checks.
 
 ## Docker image targets
 
@@ -35,9 +43,7 @@ docker run --rm project-frontend-audit pnpm audit
 
 The jobs run independently, so a failure in one does not prevent the other from running. Each audit runs only if its image build succeeds, and findings fail its job; inspect its output and update dependencies or otherwise resolve the reported advisories. The audits are intentionally blocking rather than silently accepting known vulnerabilities.
 
-### Current Composer audit baseline
-
-As of 2026-12-20, the updated Composer and pnpm dependency sets pass their audits with no known advisories.
+Audit results change as advisories are published. Check the latest [security workflow](../.github/workflows/security.yml) run for the current Composer and pnpm audit results.
 
 ## Reproducing image builds and checks locally
 

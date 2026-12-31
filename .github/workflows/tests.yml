@@ -15,7 +15,23 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      php: ${{ steps.select.outputs.php }}
+      mysql: ${{ steps.select.outputs.mysql }}
+      migrations: ${{ steps.select.outputs.migrations }}
+      php_files: ${{ steps.select.outputs.php_files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: select
+        uses: ./.github/actions/select-tests
+
   ci:
+    needs: changes
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.php == 'true')
     runs-on: ubuntu-latest
     environment: Testing
     strategy:
@@ -23,6 +39,10 @@ jobs:
         php-version: ['8.5', '8.6']
 
     steps:
+      - name: Require successful test selection
+        if: needs.changes.result != 'success'
+        run: exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -60,9 +80,27 @@ jobs:
         run: pnpm run build
 
       - name: Run Tests
-        run: ./vendor/bin/pest
+        env:
+          RUN_HISTORICAL_MIGRATIONS: ${{ needs.changes.outputs.migrations }}
+          PHP_TEST_FILES: ${{ needs.changes.outputs.php_files }}
+        run: |
+          if [ "$PHP_TEST_FILES" = "all" ]; then
+            files=()
+          elif [[ "$PHP_TEST_FILES" =~ ^tests/[a-zA-Z0-9_/,.-]+$ ]]; then
+            IFS=, read -r -a files <<< "$PHP_TEST_FILES"
+          else
+            echo "Invalid PHP test selection" >&2
+            exit 1
+          fi
+          if [ "$RUN_HISTORICAL_MIGRATIONS" = "true" ]; then
+            ./vendor/bin/pest "${files[@]}"
+          else
+            ./vendor/bin/pest "${files[@]}" --exclude-group=historical-migrations
+          fi
 
   mysql:
+    needs: changes
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.mysql == 'true')
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -80,6 +118,10 @@ jobs:
           --health-timeout=5s
           --health-retries=20
     steps:
+      - name: Require successful test selection
+        if: needs.changes.result != 'success'
+        run: exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build test image
@@ -88,7 +130,10 @@ jobs:
       - name: Build production image
         run: docker build --target app -t project-app:ci .
 
-      - name: Test migrations, seeding and application against MySQL
+      - name: Test application against MySQL
+        env:
+          RUN_HISTORICAL_MIGRATIONS: ${{ needs.changes.outputs.migrations }}
+          PHP_TEST_FILES: ${{ needs.changes.outputs.php_files }}
         run: |
           docker run --rm --network host \
             -e APP_ENV=testing \
@@ -101,4 +146,31 @@ jobs:
             -e CACHE_STORE=array \
             -e SESSION_DRIVER=array \
             -e QUEUE_CONNECTION=sync \
-            project-tests sh -c 'php artisan migrate --seed --force && php artisan db:seed --force && if php artisan migrate:rollback --force > /tmp/rollback.log 2>&1; then cat /tmp/rollback.log; exit 1; else grep -F "Restore a backup to recover cart lines" /tmp/rollback.log || { cat /tmp/rollback.log; exit 1; }; fi && php artisan test'
+            -e RUN_HISTORICAL_MIGRATIONS \
+            -e PHP_TEST_FILES \
+            project-tests sh -c '
+              set -e
+              php artisan migrate --seed --force
+              if [ "$PHP_TEST_FILES" = "all" ]; then
+                set --
+              else
+                case "$PHP_TEST_FILES" in
+                  ""|*[!a-zA-Z0-9_,./-]*) echo "Invalid PHP test selection" >&2; exit 1 ;;
+                esac
+                IFS=,
+                set -- $PHP_TEST_FILES
+                unset IFS
+              fi
+              if [ "$RUN_HISTORICAL_MIGRATIONS" = "true" ]; then
+                php artisan db:seed --force
+                if php artisan migrate:rollback --force > /tmp/rollback.log 2>&1; then
+                  cat /tmp/rollback.log
+                  exit 1
+                else
+                  grep -F "Restore a backup to recover cart lines" /tmp/rollback.log || { cat /tmp/rollback.log; exit 1; }
+                fi
+                php artisan test "$@"
+              else
+                php artisan test "$@" --exclude-group=historical-migrations
+              fi
+            '

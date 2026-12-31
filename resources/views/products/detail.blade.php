@@ -15,10 +15,9 @@
             <p>{{ $product->description_en }}</p>
         @endif
         <div class="flex justify-center">
-            @if ($product->image)
-                <img class="max-w-xl" src="{{ Storage::disk('public')->url($product->image) }}"
-                    alt="{{ $product->name_ca }}">
-            @endif
+            <img class="h-auto w-full max-w-xl"
+                src="{{ $product->image && Storage::disk('public')->exists($product->image) ? Storage::disk('public')->url($product->image) : asset('images/product-placeholder.svg') }}"
+                alt="{{ $product->name_ca }}">
         </div>
 
         <p>{{ __('storefront.price') }}: {{ $product->price }}€</p>

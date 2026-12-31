@@ -8,6 +8,7 @@ async function expectSuccessfulPage(page: Page, path: string) {
 
     expect(response, `${path} returned no HTTP response`).not.toBeNull();
     expect(response!.status(), `${path} returned HTTP ${response!.status()}`).toBeLessThan(400);
+    expect(new URL(page.url()).pathname, `${path} redirected to ${page.url()}`).toBe(path);
     await expect(page.locator('body')).not.toBeEmpty();
 }
 
@@ -16,7 +17,7 @@ async function login(page: Page) {
     await page.locator('input[name="email"]').fill(adminEmail);
     await page.locator('input[name="password"]').fill(adminPassword);
     await page.locator('[data-test="login-button"]').click();
-    await page.waitForLoadState('networkidle');
+    await expect(page).toHaveURL(/\/dashboard$/);
 }
 
 test('public and authentication pages render', async ({ page }) => {
@@ -96,16 +97,19 @@ test('protected pages require authentication', async ({ page }) => {
     const protectedPaths = [
         '/contact',
         '/cart',
+        '/orders',
         '/dashboard',
         '/settings/profile',
         '/settings/password',
         '/settings/appearance',
         '/settings/two-factor',
+        '/settings/security',
         '/dashboard/stores',
         '/dashboard/products',
         '/dashboard/products/create',
         '/dashboard/sections',
         '/dashboard/sections/create',
+        '/dashboard/orders',
     ];
 
     for (const path of protectedPaths) {
@@ -117,40 +121,52 @@ test('protected pages require authentication', async ({ page }) => {
 });
 
 test('authenticated account and administration pages render', async ({ page }) => {
+    await page.goto('/lang/en');
     await login(page);
 
+    await page.goto('/settings/two-factor');
+    await expect(page).toHaveURL(/\/user\/confirm-password$/);
+    await page.locator('input[name="password"]').fill(adminPassword);
+    await page.locator('[data-test="confirm-password-button"]').click();
+    await expect(page).toHaveURL(/\/settings\/two-factor$/);
+
     const accountAndAdminPaths = [
-        '/dashboard',
-        '/contact',
-        '/cart',
-        '/settings/profile',
-        '/settings/password',
-        '/settings/appearance',
-        '/settings/two-factor',
-        '/dashboard/stores',
-        '/dashboard/products',
-        '/dashboard/products/create',
-        '/dashboard/sections',
-        '/dashboard/sections/create',
+        ['/dashboard', 'Buy'],
+        ['/contact', 'Contact information'],
+        ['/cart', 'There are no products in your shopping list at the moment.'],
+        ['/orders', 'Purchase history'],
+        ['/settings/profile', 'Update your name and email address'],
+        ['/settings/password', 'Ensure your account is using a long, random password to stay secure'],
+        ['/settings/appearance', 'Update the appearance settings for your account'],
+        ['/settings/two-factor', 'Manage your two-factor authentication settings'],
+        ['/settings/security', 'Manage passwordless sign-in with passkeys'],
+        ['/dashboard/stores', 'Manage stores'],
+        ['/dashboard/products', 'Manage products'],
+        ['/dashboard/products/create', 'Create a new product'],
+        ['/dashboard/sections', 'Manage sections'],
+        ['/dashboard/sections/create', 'Create a new section'],
+        ['/dashboard/orders', 'Pending collections'],
     ];
 
-    for (const path of accountAndAdminPaths) {
+    for (const [path, content] of accountAndAdminPaths) {
         await expectSuccessfulPage(page, path);
+        await expect(page.locator('body'), `${path} should render its content`).toContainText(content);
     }
 
-    const discoveredEditPaths = new Set<string>();
-
-    for (const indexPath of ['/dashboard/stores', '/dashboard/products', '/dashboard/sections']) {
-        await page.goto(indexPath);
+    for (const [indexPath, content] of [
+        ['/dashboard/stores', 'Products available at the store in'],
+        ['/dashboard/products', 'Edit product'],
+        ['/dashboard/sections', 'Edit section'],
+    ]) {
+        await expectSuccessfulPage(page, indexPath);
         const editPaths = await page.locator('a[href*="/edit"]').evaluateAll((links) =>
             links.map((link) => (link as HTMLAnchorElement).pathname)
         );
-        editPaths.forEach((path) => discoveredEditPaths.add(path));
-    }
+        expect(editPaths.length, `${indexPath} should contain edit pages`).toBeGreaterThan(0);
 
-    expect(discoveredEditPaths.size, 'administration indexes should contain edit pages').toBeGreaterThan(0);
-
-    for (const path of discoveredEditPaths) {
-        await expectSuccessfulPage(page, path);
+        for (const path of new Set(editPaths)) {
+            await expectSuccessfulPage(page, path);
+            await expect(page.locator('body'), `${path} should render its content`).toContainText(content);
+        }
     }
 });

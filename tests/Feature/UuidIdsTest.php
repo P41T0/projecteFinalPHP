@@ -216,7 +216,7 @@ test('legacy identifiers are migrated without breaking relationships or changing
         DB::setDefaultConnection($original);
         DB::purge('uuid_legacy_test');
     }
-});
+})->group('historical-migrations');
 
 test('inventory rejects references to missing products and stores', function () {
     expect(fn () => DB::table('store_inventory')->insert([
