@@ -135,7 +135,7 @@ The lint workflow runs the same non-mutating check in the `app-test` Docker imag
 
 ### Security and dependency audits
 
-The CodeQL workflow analyzes GitHub Actions workflows; CodeQL does not support PHP. The security workflow scans application code with Semgrep and builds the PHP test and frontend Docker stages, then runs Composer and pnpm dependency audits; reported vulnerable dependencies fail the audit job.
+The CodeQL workflow analyzes GitHub Actions workflows; CodeQL does not support PHP. The security workflow scans application code with Semgrep and runs independent Composer and pnpm dependency audit jobs using the PHP test and frontend Docker stages; reported vulnerable dependencies fail the corresponding job.
 
 Run the dependency audits locally in the same container stages with:
 
