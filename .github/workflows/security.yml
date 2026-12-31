@@ -36,8 +36,8 @@ jobs:
             p/owasp-top-ten
             p/php
 
-  dependency-audit:
-    name: Dependency Audit
+  composer-audit:
+    name: Composer Dependency Audit
     runs-on: ubuntu-latest
 
     steps:
@@ -45,18 +45,21 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build PHP audit image
-        id: php_image
         run: docker build --target app-test -t project-php-audit .
 
       - name: Audit Composer dependencies
-        if: ${{ always() && steps.php_image.outcome == 'success' }}
         run: docker run --rm project-php-audit composer audit
 
+  pnpm-audit:
+    name: pnpm Dependency Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
       - name: Build frontend audit image
-        if: ${{ always() }}
-        id: frontend_image
         run: docker build --target frontend-build -t project-frontend-audit .
 
       - name: Audit pnpm dependencies
-        if: ${{ always() && steps.frontend_image.outcome == 'success' }}
         run: docker run --rm project-frontend-audit pnpm audit

@@ -18,7 +18,7 @@ The CI builds these stages from the repository's [Dockerfile](../Dockerfile):
 
 - `app` is the production image, including built frontend assets.
 - `app-test` contains the PHP development dependencies used by tests and linting.
-- `frontend-build` contains Node.js, pnpm, and the installed frontend dependencies; the dependency-audit workflow uses it for `pnpm audit`.
+- `frontend-build` contains Node.js, pnpm, and the installed frontend dependencies; the pnpm audit job uses it for `pnpm audit`.
 
 The `tests.yml` workflow builds `app` and `app-test` but does not push them to a registry or upload them as artifacts. The images exist only on the temporary GitHub runner for the duration of the job.
 
@@ -26,14 +26,14 @@ The `tests.yml` workflow builds `app` and `app-test` but does not push them to a
 
 CodeQL analyzes GitHub Actions workflows using its `security-extended` query suite; it does not support PHP. Semgrep scans application code using the `security-audit`, Laravel, OWASP Top 10, and PHP rulesets.
 
-The dependency-audit job builds the relevant Docker stages and runs:
+The Composer and pnpm audit jobs independently build the relevant Docker stages and run:
 
 ```sh
 docker run --rm project-php-audit composer audit
 docker run --rm project-frontend-audit pnpm audit
 ```
 
-Both audit steps are attempted when their image builds succeed. Findings make the dependency-audit job fail; inspect its output and update dependencies or otherwise resolve the reported advisories. The audit is intentionally blocking rather than silently accepting known vulnerabilities.
+The jobs run independently, so a failure in one does not prevent the other from running. Each audit runs only if its image build succeeds, and findings fail its job; inspect its output and update dependencies or otherwise resolve the reported advisories. The audits are intentionally blocking rather than silently accepting known vulnerabilities.
 
 ### Current Composer audit baseline
 
