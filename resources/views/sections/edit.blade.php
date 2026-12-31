@@ -45,8 +45,9 @@
     </label>
     <label class="block py-2">
         <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.show_section') }}:
-            <input type="checkbox" name="is_visible" {{$section->is_visible ? 'checked' : ''}} id="">
+            <input type="checkbox" name="is_visible" {{$section->is_visible ? 'checked' : ''}} aria-describedby="section-visibility-warning">
     </label>
+    <p id="section-visibility-warning" class="my-2 text-amber-800 dark:text-amber-300">{{ __('admin.hide_section_cart_warning') }}</p>
 
 
 

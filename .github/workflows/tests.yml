@@ -101,4 +101,4 @@ jobs:
             -e CACHE_STORE=array \
             -e SESSION_DRIVER=array \
             -e QUEUE_CONNECTION=sync \
-            project-tests sh -c 'php artisan migrate --seed --force && php artisan db:seed --force && php artisan migrate:rollback --force && php artisan test'
+            project-tests sh -c 'php artisan migrate --seed --force && php artisan db:seed --force && if php artisan migrate:rollback --force > /tmp/rollback.log 2>&1; then cat /tmp/rollback.log; exit 1; else grep -F "Restore a backup to recover cart lines removed by the hidden product migration." /tmp/rollback.log || { cat /tmp/rollback.log; exit 1; }; fi && php artisan test'

@@ -23,6 +23,8 @@ return [
     'section' => 'Section',
     'show_product' => 'Show product',
     'show_section' => 'Show section',
+    'hide_product_cart_warning' => 'Hiding this product or moving it to a hidden section removes it from all open shopping lists. Confirmed orders are not changed.',
+    'hide_section_cart_warning' => 'Hiding this section removes its products from all open shopping lists. Confirmed orders are not changed.',
     'visible' => '(currently visible)',
     'hidden' => '(currently hidden)',
     'save' => 'Save',

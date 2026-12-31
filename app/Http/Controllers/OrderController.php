@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CartRequest;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Section;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -24,8 +25,9 @@ class OrderController extends Controller
         return DB::transaction(function () use ($user, $product): RedirectResponse {
             $user = $this->lockUser($user);
 
-            // Hidden products and sections cannot be ordered, even with a handcrafted request.
-            abort_unless($product->is_visible && $product->section?->is_visible, 404);
+            $product = Product::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
+            $section = Section::query()->whereKey($product->section_id)->lockForUpdate()->firstOrFail();
+            abort_unless($product->is_visible && $section->is_visible, 404);
 
             $order = $user->orders()->where('is_open', true)->first();
             if (! $order) {

@@ -1226,6 +1226,138 @@ test('hidden products cannot be added to the cart', function (bool $productVisib
     'hidden section' => [true, false],
 ]);
 
+test('hiding a product removes it from all open carts but preserves confirmed orders and other products', function () {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    $other = endpointProduct($section, ['name_en' => 'Other product']);
+    $store = endpointStore();
+    $users = [User::factory()->create(), User::factory()->create(), User::factory()->create()];
+    $orders = [];
+    foreach ($users as $index => $user) {
+        $order = new Order;
+        $order->user_id = $user->id;
+        $order->store_id = $store->id;
+        $order->is_open = $index !== 2;
+        $order->save();
+        $order->products()->attach($product->id, ['quantity' => 2, 'unit_price' => $index === 2 ? '10.00' : null]);
+        $order->products()->attach($other->id, ['quantity' => 1, 'unit_price' => $index === 2 ? '5.00' : null]);
+        $orders[] = $order;
+    }
+
+    $this->actingAs($users[0])->put(route('products.update', $product), endpointProductPayload($section->id))
+        ->assertNotFound();
+    $this->assertDatabaseHas('order_lines', ['order_id' => $orders[0]->id, 'product_id' => $product->id]);
+    $this->actingAs(endpointAdmin())
+        ->get(route('products.edit', $product))->assertOk()->assertSee(__('admin.hide_product_cart_warning'));
+    $this->put(route('products.update', $product), endpointProductPayload($section->id))
+        ->assertRedirect(route('products.index'));
+
+    foreach (array_slice($orders, 0, 2) as $order) {
+        $this->assertDatabaseMissing('order_lines', ['order_id' => $order->id, 'product_id' => $product->id]);
+        $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $other->id, 'quantity' => 1]);
+    }
+    $this->assertDatabaseHas('order_lines', ['order_id' => $orders[2]->id, 'product_id' => $product->id, 'quantity' => 2, 'unit_price' => '10.00']);
+    $this->actingAs($users[0])->get(route('cart.show'))->assertDontSee($product->id)->assertSee($other->id);
+    $this->postJson(route('cart.update', $orders[0]), [
+        'products' => [$product->id => 1], 'store_id' => $store->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors('products');
+});
+
+test('hiding a section removes all its products only from open carts', function () {
+    $section = endpointSection();
+    $first = endpointProduct($section);
+    $second = endpointProduct($section);
+    $other = endpointProduct(endpointSection());
+    $store = endpointStore();
+    $user = User::factory()->create();
+    $open = new Order;
+    $open->user_id = $user->id;
+    $open->store_id = $store->id;
+    $open->save();
+    $closed = new Order;
+    $closed->user_id = $user->id;
+    $closed->store_id = $store->id;
+    $closed->is_open = false;
+    $closed->save();
+    foreach ([$first, $second, $other] as $product) {
+        $open->products()->attach($product->id, ['quantity' => 1]);
+        $closed->products()->attach($product->id, ['quantity' => 2, 'unit_price' => '10.00']);
+    }
+
+    $this->actingAs(endpointAdmin())->get(route('sections.edit', $section))
+        ->assertOk()->assertSee(__('admin.hide_section_cart_warning'));
+    $this->put(route('sections.update', $section), endpointSectionPayload())
+        ->assertRedirect(route('sections.index'));
+
+    foreach ([$first, $second] as $product) {
+        $this->assertDatabaseMissing('order_lines', ['order_id' => $open->id, 'product_id' => $product->id]);
+        $this->assertDatabaseHas('order_lines', ['order_id' => $closed->id, 'product_id' => $product->id, 'quantity' => 2]);
+    }
+    $this->assertDatabaseHas('order_lines', ['order_id' => $open->id, 'product_id' => $other->id, 'quantity' => 1]);
+});
+
+test('moving a visible product to a hidden section removes it from open carts', function () {
+    $product = endpointProduct(endpointSection());
+    $hidden = endpointSection(['is_visible' => false]);
+    $store = endpointStore();
+    $user = User::factory()->create();
+    $this->actingAs($user)->post(route('cart.add', $product))->assertRedirect(route('cart.show'));
+    $order = $user->orders()->where('is_open', true)->firstOrFail();
+
+    $this->actingAs(endpointAdmin())->put(route('products.update', $product), endpointProductPayload($hidden->id, ['is_visible' => 'on']))
+        ->assertRedirect(route('products.index'));
+    $this->assertDatabaseMissing('order_lines', ['order_id' => $order->id, 'product_id' => $product->id]);
+    $this->actingAs($user)->post(route('cart.add', $product))->assertNotFound();
+});
+
+test('cart addition rechecks visibility after the route product was loaded', function (bool $hideSection) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    endpointStore();
+    $changed = false;
+    DB::listen(function (QueryExecuted $query) use (&$changed, $hideSection, $section, $product): void {
+        if (! $changed && preg_match('/select .* from [`"]?users[`"]?/i', $query->sql)) {
+            $changed = true;
+            DB::table($hideSection ? 'sections' : 'products')
+                ->where('id', $hideSection ? $section->id : $product->id)
+                ->update(['is_visible' => false]);
+        }
+    });
+
+    $this->actingAs(User::factory()->create())->post(route('cart.add', $product))->assertNotFound();
+    expect($changed)->toBeTrue();
+    $this->assertDatabaseCount('order_lines', 0);
+})->with([
+    'product hidden' => [false],
+    'section hidden' => [true],
+]);
+
+test('visibility updates roll back if removing an open cart line fails', function (bool $hideSection) {
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    endpointStore();
+    $user = User::factory()->create();
+    $this->actingAs($user)->post(route('cart.add', $product));
+    $order = $user->orders()->where('is_open', true)->firstOrFail();
+    $this->actingAs(endpointAdmin())->withoutExceptionHandling();
+    DB::listen(function (QueryExecuted $query): void {
+        if (preg_match('/delete from [`"]?order_lines[`"]?/i', $query->sql)) {
+            throw new RuntimeException('Simulated cart cleanup failure.');
+        }
+    });
+
+    $action = $hideSection
+        ? fn () => $this->put(route('sections.update', $section), endpointSectionPayload())
+        : fn () => $this->put(route('products.update', $product), endpointProductPayload($section->id));
+    expect($action)->toThrow(RuntimeException::class, 'Simulated cart cleanup failure.');
+    $this->assertDatabaseHas('sections', ['id' => $section->id, 'is_visible' => true]);
+    $this->assertDatabaseHas('products', ['id' => $product->id, 'is_visible' => true]);
+    $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $product->id]);
+})->with([
+    'product' => [false],
+    'section' => [true],
+]);
+
 test('locale endpoint accepts supported locales and rejects unknown locales', function () {
     $this->get('/lang/ca')->assertRedirect();
     $this->get('/lang/fr')->assertNotFound();
