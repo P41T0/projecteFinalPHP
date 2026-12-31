@@ -50,51 +50,11 @@ Image URLs come from the public disk: `APP_URL` followed by `/storage`, unless `
 
 Passkey sign-in is optional; password sign-in and two-factor authentication remain available. Users can register and remove passkeys from **Settings → Security**. WebAuthn requires HTTPS, except on `localhost`; set `APP_URL` to the exact origin users visit, and keep `APP_KEY` stable because it is used to derive passkey user handles.
 
-### Upgrading application identifiers
-
-Application entities, pivots, and passkeys use UUIDv7 identifiers. The migrations replace older identifiers, including numeric passkey IDs, and update application relationships; existing UUIDv7 IDs remain unchanged. Laravel's internal queue, session, and migration IDs retain their framework formats.
-
-Before deploying the migrations:
-
-1. Back up the database and verify that it can be restored. Keep `APP_KEY` and any `PASSKEYS_USER_HANDLE_SECRET` unchanged.
-2. Process or replace queued jobs containing old IDs, and plan to update existing links and external references containing changed IDs.
-3. Stop all application instances and queue workers, and run migrations in maintenance mode. Conversion of existing IDs supports MySQL and SQLite; other database drivers fail if conversion is needed. MySQL temporarily disables foreign-key checks, so concurrent writes are unsafe.
-
-For migrated users with passkeys, the migration preserves the existing WebAuthn user handle from a stored credential. Invalid or missing credential handles cause the migration to fail rather than silently replacing them. Database sessions belonging to users whose IDs change are deleted, so those users must sign in again when using database sessions.
-
-The identifier conversion is irreversible: restore the backup to recover old IDs. Rollback refuses to remove preserved passkey user handles while any remain. If a migration fails, investigate and correct the cause before retrying; the identifier updates are transactional, although schema changes may already have been applied.
-
 The frontend uses Vite Plus and pnpm 12.31.0. Install dependencies with `pnpm install --frozen-lockfile`, then run `pnpm run dev` or `pnpm run build` with Node `^22.18.0`, `^24.11.0`, or `>=26.0.0`; Docker builds use Node 26. Only update to dependency releases published at least 24 hours earlier; see the [validation guide](docs/validation.md#dependency-updates) for the Docker update procedure and checks.
 
-### Upgrading store schema names
+## Database migrations
 
-The store schema migration renames the application tables and columns to English without replacing their data. Existing migration filenames remain unchanged. Store URLs, route names, and form field names are now English; previous Catalan URLs and form field names are no longer supported. Update bookmarks, external links, integrations, and code that refers to the renamed routes, form fields, model relationships, models, or views. The [architecture guide](docs/architecture.md) lists the routes and database name changes.
-
-Before deploying, back up the database and verify that it can be restored. Drain or replace queued jobs and other persisted payloads that refer to the old model class names. Stop all application instances and workers, then run migrations in maintenance mode; do not mix old and new application versions against the same database.
-
-Schema renames may fail partway through, and MySQL schema changes are not transactional. If that happens, restore the backup before retrying. To roll back, back up first, stop the application and workers, and roll back the schema migration together with the application version. Laravel's default rollback reverts the entire last migration batch, which may include earlier migrations that drop tables; verify migration status and the recovery plan first.
-
-### Upgrading order prices and account deletion
-
-The order-price migration converts catalog prices from floating point to two-decimal `DECIMAL`, records a unit price for each confirmed order line, prevents duplicate lines, and allows retained orders to be detached when their user is deleted. Prices already lost to floating-point rounding cannot be recovered. Existing confirmed lines receive the **current catalog price**, not their unavailable historical price; open carts continue using current prices until confirmation.
-
-Before deploying, verify a database backup can be restored, stop application instances and workers, and run migrations in maintenance mode. The migration stops before schema changes if any order contains duplicate product lines or a user has multiple open carts; review and reconcile these records manually without discarding needed data, then retry. MySQL schema changes are not transactional: if a later step fails, restore the backup before retrying. Do not mix application versions.
-
-Rollback refuses to discard saved unit prices or orders detached from deleted users; restoring a backup is required in those cases. Laravel may roll back an entire migration batch, so inspect migration status and plan recovery before running a rollback.
-
-Deleting an account removes the user, passkeys, existing password-reset tokens, and database sessions, while retaining orders without the user ID. Other session backends lose access when they next resolve the deleted user. Orders, backups, logs, or requests already in progress may still contain personal information; this is not a guarantee of legal anonymization.
-
-### Upgrading order collection tracking
-
-The collection migration adds a nullable collection timestamp. All previously confirmed orders are initially considered pending collection, including orders collected before this feature; administrators must reconcile those orders. Open carts are not pending collections. Customers can review their confirmed orders and their collection status; administrators can mark pending orders as collected. Order lists display when the cart was created, not when it was confirmed.
-
-Back up the database before migrating. Docker Compose runs migrations at startup. Rollback refuses to remove the collection column once a collection has been recorded; restore a backup if that information must be recovered. Check migration batches before any rollback, as other migrations in the batch may also be reverted.
-
-### Upgrading hidden-product cart cleanup
-
-The migration permanently removes hidden products and products in hidden sections from open carts, without changing confirmed orders. Hiding a product or section and moving a product to a hidden section also remove affected open-cart lines. Publishing it again does not restore those lines.
-
-Before upgrading, verify a database backup can be restored, stop application instances and workers, and run migrations in maintenance mode. Do not mix application versions: an older instance can add hidden products back to a cart. Docker Compose runs migrations and the seeder at startup. The cleanup cannot be reversed; its rollback deliberately fails, and recovering removed lines requires restoring a backup. Check migration batches before any rollback.
+There are currently no pending migrations for the project. Docker Compose continues to run `php artisan migrate --force` at startup so future releases can apply newly added migrations. The [upgrade notes](docs/upgrading.md) preserve the context and deployment precautions for the completed one-time schema and data migrations, including for installations updating from an older version.
 
 ## Running with Docker
 
@@ -155,7 +115,7 @@ The Compose project is named `botiga-prod`, so its volumes are new and empty. An
 
 Requests for hosts other than the `APP_URL` host and its subdomains are rejected; see the [architecture guide](docs/architecture.md#trusted-hosts).
 
-The storefront and open-order lookup use composite database indexes. Existing installations must run the new migrations (`php artisan migrate --force`); Docker Compose runs them automatically on startup.
+The storefront and open-order lookup use composite database indexes. These indexes are included in the current schema; Docker Compose applies any future migrations automatically on startup.
 
 ## Testing
 
@@ -186,7 +146,7 @@ docker compose --profile test run --build --rm test composer test:lint
 Fix PHP formatting:
 
 ```powershell
-docker compose --profile test run --build --rm test composer lint:fix
+docker compose --profile test run --build --rm test composer lint
 ```
 
 #### JavaScript & CSS Formatting (Prettier)
@@ -207,7 +167,7 @@ pnpm run format
 
 Run both PHP and JavaScript/CSS formatting checks:
 
-```bash
+```powershell
 composer test:format
 ```
 
@@ -230,8 +190,8 @@ The application includes a security analysis suite covering:
 
 Run security tests only:
 
-```bash
-./vendor/bin/pest tests/Security/StaticAnalysisTest.php
+```powershell
+php artisan test tests/Security/StaticAnalysisTest.php
 ```
 
 For detailed security information, see:

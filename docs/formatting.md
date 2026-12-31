@@ -60,14 +60,14 @@ Excludes the following from Prettier formatting:
 
 ### Format All Code
 
-#### Lint PHP Code (Pint)
+#### Check PHP Formatting (Pint)
 ```bash
-composer lint
+composer test:lint
 ```
 
-#### Format PHP Code (Pint)
+#### Apply PHP Formatting (Pint)
 ```bash
-composer lint:fix
+composer lint
 ```
 
 #### Check JS/CSS Formatting (Prettier)
@@ -165,7 +165,7 @@ composer test:format
 
 ```bash
 # Format all code
-composer lint:fix      # Fix PHP formatting
+composer lint          # Apply PHP formatting
 pnpm run format        # Fix JS/CSS formatting
 
 # Run all tests
@@ -187,8 +187,8 @@ composer test:format
 # View formatting errors without fixing
 composer test:lint
 
-# Fix formatting errors
-composer lint:fix
+# Apply PHP formatting
+composer lint
 ```
 
 ### Prettier Issues

@@ -56,7 +56,7 @@ composer test:lint
 composer test:format
 
 # Security analysis tests
-./vendor/bin/pest tests/Security/StaticAnalysisTest.php
+php artisan test tests/Security/StaticAnalysisTest.php
 
 # Clear configuration, check formatting, and run the complete suite
 composer test
@@ -85,8 +85,9 @@ composer test:lint
 # JavaScript/CSS formatting check
 pnpm run format:check
 
-# Fix formatting
-composer lint:fix && pnpm run format
+# Apply PHP and frontend formatting
+composer lint
+pnpm run format
 ```
 
 See [Formatting Documentation](../docs/formatting.md) for detailed configuration and usage.
@@ -96,7 +97,7 @@ See [Formatting Documentation](../docs/formatting.md) for detailed configuration
 The security suite runs as part of `php artisan test`. It checks production code for common PHP/Laravel vulnerabilities and verifies that the detectors flag the fixture in `tests/Fixtures/Security/`. To run it alone:
 
 ```powershell
-./vendor/bin/pest tests/Security/StaticAnalysisTest.php
+php artisan test tests/Security/StaticAnalysisTest.php
 ```
 
 Security tests verify:

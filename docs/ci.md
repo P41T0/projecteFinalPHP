@@ -35,9 +35,7 @@ docker run --rm project-frontend-audit pnpm audit
 
 The jobs run independently, so a failure in one does not prevent the other from running. Each audit runs only if its image build succeeds, and findings fail its job; inspect its output and update dependencies or otherwise resolve the reported advisories. The audits are intentionally blocking rather than silently accepting known vulnerabilities.
 
-### Current Composer audit baseline
-
-As of 2026-12-20, the updated Composer and pnpm dependency sets pass their audits with no known advisories.
+Audit results change as advisories are published. Check the latest [security workflow](../.github/workflows/security.yml) run for the current Composer and pnpm audit results.
 
 ## Reproducing image builds and checks locally
 
