@@ -10,7 +10,8 @@
         "build": "vp build",
         "dev": "vp dev",
         "format": "prettier --write 'resources/**/*.{css,js,vue}'",
-        "format:check": "prettier --check 'resources/**/*.{css,js,vue}'"
+        "format:check": "prettier --check 'resources/**/*.{css,js,vue}'",
+        "test:e2e": "playwright test"
     },
     "dependencies": {
         "@laravel/passkeys": "^0.4.2",
@@ -22,6 +23,7 @@
         "vite-plus": "1.12.0"
     },
     "devDependencies": {
+        "@playwright/test": "1.65.1",
         "prettier": "^3.10.3"
     }
 }

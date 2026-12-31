@@ -159,7 +159,16 @@ docker run --rm project-frontend-audit pnpm audit
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
 | Store schema or order-price migration | `tests/Feature/StoreSchemaMigrationTest.php`; run on both SQLite and a disposable MySQL database to check data, duplicate preflight, price backfill, foreign keys, indexes, and guarded rollback. |
 
-For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies. The browser workflow only runs when its token is available and uses an external suite; do not assume browser tests are available locally.
+For tests in a disposable container, run `docker compose --profile test run --build --rm test`. CI in `.github/workflows/tests.yml` builds both the `app` production image and the `app-test` image, runs Pest on PHP 8.5 and 8.6, and checks migrations, seeding, rollback, and tests with a disposable MySQL service. It builds but does not publish the images. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies. The browser workflow starts the application with Docker Compose and runs the local Playwright suite without credentials. The suite also checks Catalan, Spanish, and English on the application layout, catalog, login, and password-reset pages. Run it locally with:
+
+```powershell
+Set-Item Env:APP_KEY "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+Set-Item Env:APP_URL "http://127.0.0.1:8080"
+docker compose up --build -d db app
+$env:E2E_BASE_URL = "http://127.0.0.1:8080"
+pnpm run test:e2e
+docker compose down --volumes
+```
 
 For focused localization, storefront, error-page, and password sign-in checks in a disposable SQLite container, run:
 
