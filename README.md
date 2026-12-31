@@ -84,6 +84,12 @@ Rollback refuses to discard saved unit prices or orders detached from deleted us
 
 Deleting an account removes the user, passkeys, existing password-reset tokens, and database sessions, while retaining orders without the user ID. Other session backends lose access when they next resolve the deleted user. Orders, backups, logs, or requests already in progress may still contain personal information; this is not a guarantee of legal anonymization.
 
+### Upgrading order collection tracking
+
+The collection migration adds a nullable collection timestamp. All previously confirmed orders are initially considered pending collection, including orders collected before this feature; administrators must reconcile those orders. Open carts are not pending collections. Customers can review their confirmed orders and their collection status; administrators can mark pending orders as collected. Order lists display when the cart was created, not when it was confirmed.
+
+Back up the database before migrating. Docker Compose runs migrations at startup. Rollback refuses to remove the collection column once a collection has been recorded; restore a backup if that information must be recovered. Check migration batches before any rollback, as other migrations in the batch may also be reverted.
+
 ## Running with Docker
 
 Docker Compose runs the Laravel application with Apache, a persistent MySQL database, and Redis for cache, sessions, and queues.

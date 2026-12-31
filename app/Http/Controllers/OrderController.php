@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CartRequest;
 use App\Models\Order;
-use App\Models\OrderLine;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
@@ -14,7 +13,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 
 class OrderController extends Controller
 {
@@ -184,6 +182,49 @@ class OrderController extends Controller
         return view('orders.cart', ['productCount' => $productCount, 'order' => $order, 'totalPrice' => $totalPrice, 'stores' => Store::all()]);
     }
 
+    public function history(): View
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        $orders = $user->orders()->where('is_open', false)
+            ->with(['store', 'products'])
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->paginate(15);
+
+        return view('orders.history', ['orders' => $orders]);
+    }
+
+    public function pending(): View
+    {
+        $orders = Order::query()->where('is_open', false)->whereNull('collected_at')
+            ->with(['user', 'store', 'products'])
+            ->orderBy('created_at')->orderBy('id')
+            ->paginate(15);
+
+        return view('orders.pending', ['orders' => $orders]);
+    }
+
+    public function collect(Order $order): RedirectResponse
+    {
+        $collected = DB::transaction(function () use ($order): bool {
+            $order = Order::query()->whereKey($order->id)
+                ->where('is_open', false)->lockForUpdate()->firstOrFail();
+
+            if ($order->collected_at !== null) {
+                return false;
+            }
+
+            $order->collected_at = now();
+            $order->save();
+
+            return true;
+        }, 3);
+
+        return redirect()->route('admin.orders.pending')
+            ->with('status', $collected ? __('cart.collection_saved') : __('cart.already_collected'));
+    }
+
     /**
      * Show the form for creating a new resource.
      */
@@ -205,17 +246,7 @@ class OrderController extends Controller
             return redirect()->route('cart.show');
         }
 
-        $totalPrice = '0.00';
-        foreach ($order->products as $product) {
-            if (! $product->pivot instanceof OrderLine) {
-                throw new LogicException('A confirmed order has an invalid order line.');
-            }
-            $unitPrice = $product->pivot->unit_price;
-            if ($unitPrice === null) {
-                throw new LogicException('A confirmed order line has no saved unit price.');
-            }
-            $totalPrice = bcadd($totalPrice, bcmul($unitPrice, (string) $product->pivot->quantity, 2), 2);
-        }
+        $totalPrice = $order->confirmedTotal();
         // State 2 announces a fresh confirmation; state 0 is a later visit.
         $messageState = session('confirmed') ? 2 : 0;
         $store = Store::findOrFail($order->store_id)->town;

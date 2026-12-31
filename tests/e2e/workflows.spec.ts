@@ -41,6 +41,59 @@ async function signOut(page: Page) {
 test.describe('browser workflows', () => {
     test.describe.configure({ timeout: 60_000 });
 
+    test('customer opens the shopping list from navigation and removes a product', async ({ page }) => {
+        await selectEnglish(page);
+        await registerCustomer(page);
+        await page.goto('/');
+
+        const product = page.locator('div').filter({ has: page.getByText('IPhone 15', { exact: true }) })
+            .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
+        await product.getByRole('link', { name: 'Buy', exact: true }).click();
+        await page.getByRole('button', { name: 'Add to shopping list' }).click();
+        await page.goto('/');
+        await page.getByRole('link', { name: 'Shopping list', exact: true }).click();
+        await expect(page).toHaveURL(/\/cart$/);
+        await page.getByRole('button', { name: 'Remove IPhone 15 from the shopping list' }).click();
+        await expect(page).toHaveURL(/\/$/);
+        await page.getByRole('link', { name: 'Shopping list', exact: true }).click();
+        await expect(page.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
+    });
+
+    test('customer and administrator can track collection of a confirmed order', async ({ page }) => {
+        await selectEnglish(page);
+        const email = await registerCustomer(page);
+        await page.goto('/');
+        const product = page.locator('div').filter({ has: page.getByText('Chromebook', { exact: true }) })
+            .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
+        await product.getByRole('link', { name: 'Buy', exact: true }).click();
+        await page.getByRole('button', { name: 'Add to shopping list' }).click();
+        await page.locator('select[name="store_id"]').selectOption({ label: 'Vic' });
+        await page.getByRole('button', { name: 'Save changes' }).click();
+        page.once('dialog', (dialog) => dialog.accept());
+        await page.getByRole('button', { name: 'Confirm order' }).click();
+        await expect(page).toHaveURL(/\/orders\/[^/]+$/);
+        const orderId = new URL(page.url()).pathname.split('/').pop();
+        if (!orderId) {
+            throw new Error('The confirmed order has no identifier');
+        }
+
+        await page.getByRole('link', { name: 'Purchase history' }).click();
+        await expect(page.locator('article').filter({ hasText: orderId })).toContainText('Awaiting collection');
+        await signOut(page);
+        await signIn(page, adminEmail, adminPassword);
+        await expect(page).toHaveURL(/\/cart$/);
+        await page.getByRole('link', { name: 'Pending collections' }).click();
+        const pending = page.locator('article').filter({ hasText: orderId });
+        await expect(pending).toContainText('Chromebook');
+        await pending.getByRole('button', { name: 'Mark as collected' }).click();
+        await expect(page.locator('article').filter({ hasText: orderId })).toHaveCount(0);
+
+        await signOut(page);
+        await signIn(page, email, testPassword);
+        await page.getByRole('link', { name: 'Purchase history' }).click();
+        await expect(page.locator('article').filter({ hasText: orderId })).toContainText('Collected');
+    });
+
     test('customer places an order with a chosen quantity and pickup store', async ({ page }) => {
         await selectEnglish(page);
         await registerCustomer(page);

@@ -5,6 +5,12 @@
         @error('stock')
             <p class="text-center text-red-500" role="alert">{{ $message }}</p>
         @enderror
+        @error('products')
+            <p class="text-center text-red-500" role="alert">{{ $message }}</p>
+        @enderror
+        @error('store_id')
+            <p class="text-center text-red-500" role="alert">{{ $message }}</p>
+        @enderror
         @if ($productCount <= 0)
             <p> {{ __('cart.empty') }} <a
                     class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300"
@@ -17,6 +23,7 @@
     </caption>
     <caption>{{ trans_choice('cart.product_count', $productCount) }}</caption>
     <p>{{ __('cart.total') }} {{ $totalPrice }}€</p>
+    <p>{{ __('cart.remove_unsaved_changes') }}</p>
     <form class="text-center justify-center content-center" action="{{ route('cart.update', [$order->id]) }}"
         method="POST">
         @csrf
@@ -28,6 +35,7 @@
                     <th>{{ __('cart.product_name') }}</th>
                     <th>{{ __('cart.quantity') }}</th>
                     <th>{{ __('cart.unit_price') }}</th>
+                    <th>{{ __('cart.actions') }}</th>
                 </tr>
 
                 @forelse ($order->products as $product)
@@ -51,6 +59,13 @@
                             @enderror
                         </td>
                         <td class="text-right">{{ $product->price }}€</td>
+                        <td>
+                            <button type="submit" form="remove-product-{{ $product->id }}"
+                                aria-label="{{ __('cart.remove_product', ['product' => $product->{'name_' . app()->getLocale()}]) }}"
+                                class="m-2 cursor-pointer rounded bg-red-700 p-2 text-white hover:bg-red-800">
+                                {{ __('cart.remove') }}
+                            </button>
+                        </td>
                     </tr>
                 @empty
                     <p>{{ __('cart.no_products') }}</p>
@@ -69,6 +84,13 @@
         </div>
         <button class="m-2 rounded bg-green-700 p-2 text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300" type="submit">{{ __('cart.save') }}</button>
     </form>
+    @foreach ($order->products as $product)
+        <form id="remove-product-{{ $product->id }}" action="{{ route('cart.update', $order->id) }}" method="POST">
+            @csrf
+            <input type="hidden" name="products[{{ $product->id }}]" value="0">
+            <input type="hidden" name="store_id" value="{{ $order->store_id }}">
+        </form>
+    @endforeach
     <div class="w-full inline-flex justify-center text-center mt-2">
 
         <p class="m-2">

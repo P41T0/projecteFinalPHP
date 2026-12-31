@@ -15,11 +15,20 @@
                     <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('account.dashboard') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="shopping-cart" :href="route('cart.show')" :current="request()->routeIs('cart.*')" wire:navigate>
+                        {{ __('cart.navigation') }}
+                    </flux:sidebar.item>
                     @auth
+                        <flux:sidebar.item icon="clock" :href="route('orders.history')" :current="request()->routeIs('orders.*')" wire:navigate>
+                            {{ __('cart.history') }}
+                        </flux:sidebar.item>
                         <flux:sidebar.item icon="envelope" :href="route('contact')" :current="request()->routeIs('contact')" wire:navigate>
                             {{ __('storefront.contact') }}
                         </flux:sidebar.item>
                         @if (auth()->user()->isAdmin())
+                            <flux:sidebar.item icon="clipboard-document-list" :href="route('admin.orders.pending')" :current="request()->routeIs('admin.orders.*')" wire:navigate>
+                                {{ __('cart.pending_orders') }}
+                            </flux:sidebar.item>
                             <flux:sidebar.item icon="wrench-screwdriver" :href="route('stores.index')" :current="request()->routeIs('stores.*', 'products.*', 'sections.*')" wire:navigate>
                                 {{ __('storefront.administration') }}
                             </flux:sidebar.item>

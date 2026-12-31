@@ -997,6 +997,52 @@ test('viewing the cart does not create an order', function () {
     $this->assertDatabaseCount('orders', 0);
 });
 
+test('cart remove forms submit only the selected product and retain the saved store', function () {
+    $section = endpointSection();
+    $first = endpointProduct($section);
+    $second = endpointProduct($section, ['name_en' => 'Second phone']);
+    $store = endpointStore();
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $this->post(route('cart.add', $first));
+    $this->post(route('cart.add', $second));
+    $order = $user->orders()->where('is_open', true)->firstOrFail();
+    $order->products()->updateExistingPivot($second->id, ['quantity' => 3]);
+
+    $response = $this->get(route('cart.show'))->assertOk()
+        ->assertSee(__('cart.remove_unsaved_changes'));
+    $previous = libxml_use_internal_errors(true);
+    try {
+        $document = new DOMDocument;
+        $document->loadHTML($response->getContent());
+        $xpath = new DOMXPath($document);
+
+        foreach ([$first, $second] as $product) {
+            $id = 'remove-product-'.$product->id;
+            $buttons = $xpath->query("//button[@form='{$id}' and @type='submit']");
+            $forms = $xpath->query("//form[@id='{$id}' and @method='POST']");
+            $this->assertCount(1, $buttons);
+            $this->assertCount(1, $forms);
+            $this->assertSame(__('cart.remove_product', ['product' => $product->name_en]), $buttons->item(0)->getAttribute('aria-label'));
+            $this->assertSame(route('cart.update', $order), $forms->item(0)->getAttribute('action'));
+            $this->assertCount(1, $xpath->query(".//input[@name='products[{$product->id}]' and @value='0']", $forms->item(0)));
+            $this->assertCount(1, $xpath->query(".//input[@name='store_id' and @value='{$store->id}']", $forms->item(0)));
+            $this->assertCount(1, $xpath->query(".//input[@name='_token']", $forms->item(0)));
+        }
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+    }
+
+    $this->post(route('cart.update', $order), [
+        'products' => [$first->id => '0'],
+        'store_id' => $store->id,
+    ])->assertRedirect(route('cart.show'));
+    $this->assertDatabaseMissing('order_lines', ['order_id' => $order->id, 'product_id' => $first->id]);
+    $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $second->id, 'quantity' => 3]);
+    $this->assertDatabaseHas('orders', ['id' => $order->id, 'store_id' => $store->id, 'is_open' => true]);
+});
+
 test('confirmation saves server prices exactly and later catalog changes do not alter the order', function () {
     $section = endpointSection();
     $first = endpointProduct($section, ['price' => '999999.99']);
