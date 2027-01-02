@@ -7,22 +7,29 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $driver = DB::connection()->getDriverName();
-        if (! in_array($driver, ['mysql', 'mariadb'], true)) {
+        foreach ([
+            'store_inventory' => ['quantity'],
+            'order_lines' => ['quantity', 'unit_price'],
+            'products' => ['price'],
+        ] as $table => $columns) {
+            foreach ($columns as $column) {
+                DB::table($table)->where($column, '<', 0)->update([$column => 0]);
+            }
+        }
+
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             return;
         }
 
-        if (DB::table('store_inventory')->where('quantity', '<', 0)->exists()
-            || DB::table('order_lines')->where('quantity', '<', 0)->exists()
-            || DB::table('order_lines')->where('unit_price', '<', 0)->exists()
-            || DB::table('products')->where('price', '<', 0)->exists()) {
-            throw new RuntimeException('Resolve negative inventory, quantity, or price values before applying nonnegative constraints.');
-        }
+        $connection = DB::connection();
+        $grammar = $connection->getQueryGrammar();
 
-        DB::statement('ALTER TABLE store_inventory ADD CONSTRAINT store_inventory_quantity_nonnegative CHECK (quantity >= 0)');
-        DB::statement('ALTER TABLE order_lines ADD CONSTRAINT order_lines_quantity_nonnegative CHECK (quantity >= 0)');
-        DB::statement('ALTER TABLE order_lines ADD CONSTRAINT order_lines_unit_price_nonnegative CHECK (unit_price IS NULL OR unit_price >= 0)');
-        DB::statement('ALTER TABLE products ADD CONSTRAINT products_price_nonnegative CHECK (price >= 0)');
+        foreach ($this->constraints() as [$table, $name, $expression]) {
+            $name = $this->constraintName($name);
+            if (! $this->constraintExists($table, $name)) {
+                DB::statement('ALTER TABLE '.$grammar->wrapTable($table).' ADD CONSTRAINT '.$grammar->wrap($name).' CHECK ('.$expression.')');
+            }
+        }
     }
 
     public function down(): void
@@ -32,9 +39,39 @@ return new class extends Migration
             return;
         }
 
-        DB::statement('ALTER TABLE products DROP CHECK products_price_nonnegative');
-        DB::statement('ALTER TABLE order_lines DROP CHECK order_lines_unit_price_nonnegative');
-        DB::statement('ALTER TABLE order_lines DROP CHECK order_lines_quantity_nonnegative');
-        DB::statement('ALTER TABLE store_inventory DROP CHECK store_inventory_quantity_nonnegative');
+        $grammar = DB::connection()->getQueryGrammar();
+        $drop = $driver === 'mariadb' ? 'DROP CONSTRAINT' : 'DROP CHECK';
+
+        foreach (array_reverse($this->constraints()) as [$table, $name]) {
+            $name = $this->constraintName($name);
+            if ($this->constraintExists($table, $name)) {
+                DB::statement('ALTER TABLE '.$grammar->wrapTable($table).' '.$drop.' '.$grammar->wrap($name));
+            }
+        }
+    }
+
+    private function constraints(): array
+    {
+        return [
+            ['store_inventory', 'store_inventory_quantity_nonnegative', 'quantity >= 0'],
+            ['order_lines', 'order_lines_quantity_nonnegative', 'quantity >= 0'],
+            ['order_lines', 'order_lines_unit_price_nonnegative', 'unit_price IS NULL OR unit_price >= 0'],
+            ['products', 'products_price_nonnegative', 'price >= 0'],
+        ];
+    }
+
+    private function constraintName(string $name): string
+    {
+        $prefix = DB::connection()->getTablePrefix();
+
+        return $prefix === '' ? $name : substr(hash('sha256', $prefix), 0, 12).'_'.$name;
+    }
+
+    private function constraintExists(string $table, string $name): bool
+    {
+        return DB::selectOne(
+            "SELECT 1 AS found FROM information_schema.table_constraints WHERE constraint_schema = ? AND table_name = ? AND constraint_name = ? AND constraint_type = 'CHECK'",
+            [DB::connection()->getDatabaseName(), DB::connection()->getTablePrefix().$table, $name],
+        ) !== null;
     }
 };

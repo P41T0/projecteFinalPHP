@@ -122,6 +122,8 @@ test('legacy identifiers are migrated without breaking relationships or changing
 
     try {
         Artisan::call('migrate', ['--database' => 'uuid_legacy_test', '--force' => true]);
+        $constraintsMigration = require database_path('migrations/2027_01_02_000001_add_nonnegative_inventory_constraints.php');
+        $constraintsMigration->down();
         $schemaMigration = require database_path('migrations/2026_12_30_000000_rename_store_schema_to_english.php');
         $schemaMigration->down();
 
@@ -189,6 +191,7 @@ test('legacy identifiers are migrated without breaking relationships or changing
         }
 
         $schemaMigration->up();
+        $constraintsMigration->up();
 
         $migrated = User::query()->where('email', $user->email)->firstOrFail();
         $order = Order::query()->with(['user', 'products'])->firstOrFail();

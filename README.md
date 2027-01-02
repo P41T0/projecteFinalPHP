@@ -56,7 +56,7 @@ The frontend uses Vite Plus and pnpm 12.31.0. Install dependencies with `pnpm in
 
 ## Database migrations
 
-There are currently no pending migrations for the project. Docker Compose runs `php artisan migrate --force` in a dedicated migration service before starting application containers and queue workers. The [upgrade notes](docs/upgrading.md) preserve the context and deployment precautions for the completed one-time schema and data migrations, including for installations updating from an older version.
+Docker Compose runs `php artisan migrate --force` in a dedicated migration service before starting application containers and queue workers. The [upgrade notes](docs/upgrading.md) describe schema and data migrations and their deployment precautions, including the irreversible normalization of negative inventory and price values.
 
 ## Running with Docker
 

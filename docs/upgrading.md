@@ -1,6 +1,6 @@
 # Migration and upgrade notes
 
-This document records the non-trivial schema and data migrations that brought the project to its current state. All migrations pending at the time of this update have been applied. Keep these notes for deployments upgrading from older versions and for recovery planning; they are not a list of migrations still to run.
+This document records non-trivial schema and data migrations. Keep these notes for deployments upgrading from older versions and for recovery planning; check each installation's migration status to see what remains to run.
 
 Before deploying a future release, back up the database and follow the release's migration instructions. Check migration status before running migrations or rollbacks. Laravel can roll back an entire migration batch, and restoring a verified backup may be the only safe recovery for irreversible data changes.
 
@@ -55,11 +55,20 @@ deployment batch.
 
 ## Nonnegative data constraints
 
-A forward migration adds MySQL `CHECK` constraints for product prices,
-store inventory, order-line quantities, and saved order-line prices. The
-migration refuses to apply if negative values exist; repair those rows first.
-SQLite skips these physical checks because they are MySQL schema safeguards;
-application validation remains shared across both drivers.
+The migrations replace negative product prices, store inventory quantities,
+order-line quantities, and saved order-line prices with zero in the existing
+tables. This includes confirmed order lines and can change historical totals.
+Null saved prices and nonnegative values are preserved. Back up the database
+and stop application instances and workers before migrating; restoring the
+backup is the only way to recover the original negative values. A follow-up
+migration also performs the cleanup on installations that already ran the
+original migration.
+
+MySQL and MariaDB additionally receive `CHECK` constraints for these columns.
+SQLite skips the physical checks; application validation remains shared.
+MySQL schema changes are not transactional; the constraint migration can be
+retried after a partial failure. Rolling it back removes the checks but does not
+restore normalized data.
 
 ## Inventory index rollback
 
