@@ -24,6 +24,12 @@ Catalog cards and product detail pages use a bundled placeholder when an image i
 
 ## Orders
 
+Cart additions, updates, confirmation, and collection mutations are
+coordinated by `app/Actions/Cart/CartManager.php`. Controllers authorize the
+request and translate its result into a redirect or validation response. The
+action retains MySQL row locking, stable lock order, transaction retries, exact
+price snapshots, and inventory decrements in one domain boundary.
+
 Purchase routes require authentication. Requests that change an order use CSRF-protected `POST` (or `PUT`) routes; `GET` routes only display it.
 
 | Route name | Method and URL | Action |

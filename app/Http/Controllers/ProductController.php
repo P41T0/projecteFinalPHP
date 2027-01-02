@@ -69,11 +69,6 @@ class ProductController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(Product $product): void {}
-
-    /**
      * Show the form for editing the specified resource.
      */
     public function edit(Product $product): View
@@ -173,11 +168,4 @@ class ProductController extends Controller
         }
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Product $product): void
-    {
-        $this->authorizeAdmin();
-    }
 }
