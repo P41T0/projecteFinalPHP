@@ -168,10 +168,9 @@ class ProductController extends Controller
             }
         }
 
-        if ($saved && $path !== null && $previousPath !== null && $previousPath !== $path
+        if ($path !== null && $previousPath !== null && $previousPath !== $path
             && ! Storage::disk('public')->delete($previousPath)) {
             Log::warning('Unable to remove the replaced product image.', ['path' => $previousPath]);
         }
     }
-
 }

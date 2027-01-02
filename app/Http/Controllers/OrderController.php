@@ -145,5 +145,4 @@ class OrderController extends Controller
 
         return view('orders.confirmation', ['order' => $order, 'messageState' => $messageState, 'totalPrice' => $totalPrice, 'store' => $store]);
     }
-
 }

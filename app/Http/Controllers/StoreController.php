@@ -63,5 +63,4 @@ class StoreController extends Controller
 
         return redirect()->route('stores.index');
     }
-
 }

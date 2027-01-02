@@ -34,7 +34,7 @@ class CartManager
     }
 
     /**
-     * @param array<array-key, int|string> $quantities
+     * @param  array<array-key, int|string>  $quantities
      */
     public function update(User $user, Order $order, array $quantities, string $storeId): bool
     {
@@ -74,6 +74,7 @@ class CartManager
         }, 3);
     }
 
+    /** @return 'closed'|'empty'|'confirmed' */
     public function confirm(User $user, Order $order): string
     {
         return DB::transaction(function () use ($user, $order): string {
