@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'enforce_https' => (bool) env('ENFORCE_HTTPS', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

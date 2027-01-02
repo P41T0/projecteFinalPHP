@@ -1,5 +1,6 @@
 param(
-    [string]$BaseUrl = 'http://127.0.0.1:8080',
+    [string]$BaseUrl = 'https://localhost:8443',
+    [string]$CertificatePath = '',
     [ValidateRange(1, 10000)]
     [int]$Requests = 100,
     [ValidateRange(1, 100)]
@@ -20,13 +21,20 @@ for ($batch = 0; $batch -lt $Requests; $batch += $Concurrency) {
         $path = $paths[($batch + $offset) % $paths.Count]
         $url = $BaseUrl + $path
         $jobs += Start-Job -ScriptBlock {
-            param($Url)
+            param($Url, $CertificatePath)
 
             $requestStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
             $status = 0
             try {
-                $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 30
-                $status = [int] $response.StatusCode
+                if ($CertificatePath) {
+                    $httpCode = & curl.exe --cacert $CertificatePath --silent --show-error --output NUL --write-out '%{http_code}' --max-time 30 $Url
+                    if ($LASTEXITCODE -eq 0) {
+                        $status = [int] $httpCode
+                    }
+                } else {
+                    $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 30
+                    $status = [int] $response.StatusCode
+                }
             } catch {
                 if ($_.Exception.Response -ne $null) {
                     $status = [int] $_.Exception.Response.StatusCode
@@ -39,7 +47,7 @@ for ($batch = 0; $batch -lt $Requests; $batch += $Concurrency) {
                 Status = $status
                 LatencyMs = $requestStopwatch.Elapsed.TotalMilliseconds
             }
-        } -ArgumentList $url
+        } -ArgumentList $url, $CertificatePath
     }
 
     foreach ($result in (Receive-Job -Job $jobs -Wait -AutoRemoveJob)) {

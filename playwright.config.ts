@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:8080';
+const baseURL = process.env.E2E_BASE_URL || 'https://localhost:8443';
 
 export default defineConfig({
     testDir: './tests/e2e',
@@ -10,6 +10,7 @@ export default defineConfig({
     use: {
         ...devices['Desktop Chrome'],
         baseURL,
+        ignoreHTTPSErrors: process.env.E2E_INSECURE_TLS === '1',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },
