@@ -25,3 +25,14 @@ test('web requests include a bounded request identifier', function () {
 
     expect(strlen((string) $response->headers->get('X-Request-ID')))->toBe(32);
 });
+
+test('web responses use a nonce CSP without unsafe inline scripts', function () {
+    $response = $this->get('/health/live');
+    $policy = (string) $response->headers->get('Content-Security-Policy');
+
+    expect($policy)
+        ->toContain("script-src 'self' 'nonce-")
+        ->not->toContain("'unsafe-eval'");
+    preg_match('/script-src[^;]+/', $policy, $matches);
+    expect($matches[0] ?? '')->not->toContain("'unsafe-inline'");
+});

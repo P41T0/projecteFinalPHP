@@ -23,6 +23,7 @@ test('login screen uses the configured application name', function () {
 
 test('users can authenticate using the login screen', function () {
     $user = User::factory()->create();
+    $oldSessionId = $this->app['session']->getId();
 
     $response = $this->post(route('login.store'), [
         'email' => $user->email,
@@ -34,6 +35,7 @@ test('users can authenticate using the login screen', function () {
         ->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertAuthenticated();
+    expect($this->app['session']->getId())->not->toBe($oldSessionId);
 });
 
 test('invalid login credentials show the same localized error', function (string $locale, string $message, string $invalidCredential, bool $twoFactor) {

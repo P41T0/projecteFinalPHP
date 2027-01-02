@@ -29,6 +29,9 @@
                             <flux:sidebar.item icon="clipboard-document-list" :href="route('admin.orders.pending')" :current="request()->routeIs('admin.orders.*')" wire:navigate>
                                 {{ __('cart.pending_orders') }}
                             </flux:sidebar.item>
+                            <flux:sidebar.item icon="server-stack" :href="route('admin.queue')" wire:navigate>
+                                {{ __('admin.queue_status') }}
+                            </flux:sidebar.item>
                             <flux:sidebar.item icon="wrench-screwdriver" :href="route('stores.index')" :current="request()->routeIs('stores.*', 'products.*', 'sections.*')" wire:navigate>
                                 {{ __('storefront.administration') }}
                             </flux:sidebar.item>

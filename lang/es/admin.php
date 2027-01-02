@@ -36,4 +36,5 @@ return [
     'invalid_store_products' => 'Uno o más productos no pertenecen a esta tienda.',
     'product_saved' => '¡Producto guardado!',
     'section_saved' => '¡Sección guardada!',
+    'queue_status' => 'Estado de la cola',
 ];

@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\RequestContext;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetSecurityHeaders;
+use App\Http\Middleware\ThrottleAuthenticationRoutes;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToGroup('web', SetSecurityHeaders::class);
         $middleware->appendToGroup('web', RequestContext::class);
+        $middleware->appendToGroup('web', ThrottleAuthenticationRoutes::class);
 
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,

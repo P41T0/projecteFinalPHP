@@ -56,4 +56,15 @@ test('controllers do not import HTTP concerns into models', function () {
 test('the content security policy does not allow dynamic evaluation', function () {
     $content = file_get_contents(app_path('Http/Middleware/SetSecurityHeaders.php'));
     expect($content)->not->toContain("'unsafe-eval'");
+    preg_match('/script-src[^;]+/', $content, $matches);
+    expect($matches[0] ?? '')->not->toContain("'unsafe-inline'");
+});
+
+test('authentication routes use dedicated throttles', function () {
+    $content = file_get_contents(app_path('Http/Middleware/ThrottleAuthenticationRoutes.php'));
+    expect($content)
+        ->toContain("'register.store'")
+        ->toContain("'password.email'")
+        ->toContain("'password.update'")
+        ->toContain("'passkey.login'");
 });

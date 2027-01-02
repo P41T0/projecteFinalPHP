@@ -28,6 +28,13 @@ upload scanning, Jaeger/OpenTelemetry tracing, k6 load tests, and scheduled
 MySQL snapshots. These services remain disabled by default and use no external
 account or paid API.
 
+Fortify and passkeys regenerate the session after authentication. Registration,
+password-reset, and passkey routes use a per-IP or per-IP/email rate limiter.
+The CSP blocks dynamic evaluation and unapproved inline scripts while retaining
+nonce support and explicit image origins. Signed requests for secrets or
+images are provider decisions; no in-repository secret or CDN credential is
+assumed.
+
 Collection and account-deletion actions emit redacted audit log entries that
 contain resource identifiers but not passwords, credentials, or personal form
 data.

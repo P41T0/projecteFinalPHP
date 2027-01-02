@@ -93,10 +93,19 @@ jobs:
             exit 1
           fi
           if [ "$RUN_HISTORICAL_MIGRATIONS" = "true" ]; then
-            ./vendor/bin/pest "${files[@]}"
+            ./vendor/bin/pest "${files[@]}" --log-junit test-results.xml --coverage-clover coverage.xml
           else
-            ./vendor/bin/pest "${files[@]}" --exclude-group=historical-migrations
+            ./vendor/bin/pest "${files[@]}" --exclude-group=historical-migrations --log-junit test-results.xml --coverage-clover coverage.xml
           fi
+
+      - name: Upload PHPUnit reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789e # v7.0.0
+        with:
+          name: php-test-results-${{ matrix.php-version }}
+          path: |
+            test-results.xml
+            coverage.xml
 
   mysql:
     needs: changes

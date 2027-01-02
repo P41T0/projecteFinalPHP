@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
+use App\Jobs\GenerateProductImageVariant;
 use App\Jobs\ScanUploadedImage;
 use App\Models\Product;
 use App\Models\Section;
@@ -176,6 +177,10 @@ class ProductController extends Controller
 
         if ($path !== null && is_string(config('integrations.clamav.host')) && config('integrations.clamav.host') !== '') {
             dispatch(new ScanUploadedImage($path));
+        }
+
+        if ($path !== null) {
+            dispatch(new GenerateProductImageVariant($path));
         }
     }
 }
