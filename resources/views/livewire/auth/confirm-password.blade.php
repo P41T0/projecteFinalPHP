@@ -1,4 +1,3 @@
-<x-layouts::auth :title="__('account.confirm_password')">
     <div class="flex flex-col gap-6">
         <x-auth-header
             :title="__('account.confirm_password')"
@@ -25,4 +24,3 @@
             </flux:button>
         </form>
     </div>
-</x-layouts::auth>

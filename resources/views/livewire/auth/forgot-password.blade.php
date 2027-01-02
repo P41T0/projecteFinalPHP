@@ -1,4 +1,3 @@
-<x-layouts::auth>
     <div class="flex flex-col gap-6">
         <x-auth-header :title="__('account.forgot_password')" :description="__('account.forgot_password_help')" />
 
@@ -12,6 +11,7 @@
             <flux:input
                 name="email"
                 :label="__('account.email_address_title_case')"
+                :value="old('email')"
                 type="email"
                 required
                 autofocus
@@ -28,4 +28,3 @@
             <flux:link :href="route('login')" wire:navigate>{{ __('account.log_in_lowercase') }}</flux:link>
         </div>
     </div>
-</x-layouts::auth>

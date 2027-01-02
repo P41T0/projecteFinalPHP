@@ -1,4 +1,3 @@
-<x-layouts::auth>
     <div class="flex flex-col gap-6">
         <x-auth-header :title="__('account.login_title')" :description="__('account.login_help')" />
 
@@ -60,4 +59,3 @@
             </div>
         @endif
     </div>
-</x-layouts::auth>
