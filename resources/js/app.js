@@ -1,4 +1,19 @@
 document.addEventListener("alpine:init", () => {
+  window.Alpine.data("toasts", () => ({
+    items: [],
+    nextId: 0,
+
+    add(event) {
+      const id = ++this.nextId;
+      this.items.push({ id, ...event.detail });
+      setTimeout(() => this.dismiss(id), 5000);
+    },
+
+    dismiss(id) {
+      this.items = this.items.filter((item) => item.id !== id);
+    },
+  }));
+
   window.Alpine.data("productGallery", () => ({
     show(event) {
       const thumbnail = event.currentTarget;

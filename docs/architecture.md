@@ -4,7 +4,7 @@ This document describes the current implementation, not a specification of futur
 
 ## Requests and interface
 
-`public/index.php` starts Laravel. `bootstrap/app.php` loads `routes/web.php` and `routes/console.php`, registers `/up`, and adds `SetLocale` to the web middleware group. Store routes call controllers that return Blade views. Account pages are Livewire components registered in `routes/settings.php`; Fortify configures authentication views in `app/Providers/FortifyServiceProvider.php`.
+`public/index.php` starts Laravel. `bootstrap/app.php` loads `routes/web.php` and `routes/console.php`, registers `/up`, and adds `SetLocale` to the web middleware group. Storefront pages (catalog, product, cart, order history and confirmation, contact) are full-page Livewire components in `app/Livewire/Storefront/`, routed with `Route::livewire`; administration routes call controllers that return Blade views. Account pages are Livewire components registered in `routes/settings.php`; Fortify configures authentication views in `app/Providers/FortifyServiceProvider.php`.
 
 `/health/live` is a process-liveness endpoint. `/health/ready` verifies one database query and one cache read/write before returning success. Compose starts migration and queue-worker services separately from the application container. Before migrations start, the MySQL health check executes a query over TCP using the application database and credentials; the initialization-only socket server is not sufficient. Redis cache, session, and queue roles use logical Redis databases 1, 2, and 3 respectively.
 
@@ -57,7 +57,7 @@ The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry
 
 ## Catalog and administration
 
-The home page (`home`) loads sections and eagerly loads visible products for visible sections; the view filters hidden items. Product detail is public and displays inventory by store at `GET /products/{product}` (`catalog.product`). Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
+The home page (`home`, `Catalog` component) shows the first 12 visible products of each visible section. Searching by name or description in the active language, filtering by section, or sorting switches to a paginated result list; the `q`, `section`, and `sort` query parameters keep the state shareable. Product detail is public and displays inventory by store at `GET /products/{product}` (`catalog.product`). Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
 
 The home page caches visible section and product data as arrays under a versioned key for 60 seconds, preserving Laravel's default restriction on unserializing cached PHP objects. Creating or updating a product or section invalidates that cache. It does not contain inventory; order confirmation always checks and updates the authoritative MySQL inventory inside its transaction.
 
@@ -72,31 +72,29 @@ Catalog cards use the small copy of the main image and the product page shows a 
 ## Orders
 
 Cart additions, updates, confirmation, and collection mutations are
-coordinated by `app/Actions/Cart/CartManager.php`. Controllers authorize the
-request and translate its result into a redirect or validation response. The
+coordinated by `app/Actions/Cart/CartManager.php`. Livewire components (and the
+collection controller) authorize the request and translate its result into a
+redirect, notice, or validation message. The
 action retains MySQL row locking, stable lock order, transaction retries, exact
 price snapshots, and inventory decrements in one domain boundary.
 
-Purchase routes require authentication. Requests that change an order use CSRF-protected `POST` (or `PUT`) routes; `GET` routes only display it.
+Purchase routes require authentication. Customers change orders only through Livewire actions (CSRF-protected `POST` requests to Livewire's update endpoint, rate limited per user); `GET` routes only display them.
 
 | Route name | Method and URL | Action |
 | --- | --- | --- |
 | `cart.show` | `GET /cart` | Shows the open order, or an empty cart. Does not create an order. |
-| `cart.add` | `POST /cart/products/{product}` | Adds a product and redirects to the cart. |
-| `cart.update` | `POST /cart/{order}` | Updates quantities and the pickup store. |
 | `orders.show` | `GET /orders/{order}` | Shows a closed order; an open order redirects to the cart. |
-| `orders.confirm` | `POST /orders/{order}` | Confirms the order. |
 | `orders.history` | `GET /orders` | Shows the signed-in customer's confirmed orders. |
 | `admin.orders.pending` | `GET /dashboard/orders` | Shows confirmed orders awaiting collection to administrators. |
 | `admin.orders.collect` | `POST /dashboard/orders/{order}/collect` | Marks a confirmed order as collected; administrators only. |
 
 Other route names are `home`, `catalog.product`, `contact`, `localization`, `dashboard`, and `stores.*`, `products.*`, and `sections.*` for administration (`index`, `create`, `store`, `edit`, and `update` where implemented). Contact is at `GET /contact`. Administration uses `/dashboard/stores`, `/dashboard/products`, and `/dashboard/sections`, with `/create` and `/{id}/edit` for applicable forms. Creation remains `PUT`, as do updates. The previous Catalan URLs are removed without redirects; update bookmarks and integrations before deployment.
 
-The navigation includes a shopping list link; guests are redirected to sign in. `OrderController::add` reloads and locks the product and section and returns 404 if either is hidden. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Hiding a product or its section removes its lines from open carts, including carts belonging to other customers. Existing hidden lines were removed by an irreversible migration; see the [upgrade notes](upgrading.md#hidden-product-cart-cleanup).
+The navigation includes a shopping list link with a line-count badge; guests are redirected to sign in. Adding from the product page (`ProductDetail::add`) shows a notification and updates the badge without leaving the page. `CartManager` reloads and locks the product and section and returns 404 if either is hidden. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Hiding a product or its section removes its lines from open carts, including carts belonging to other customers. Existing hidden lines were removed by an irreversible migration; see the [upgrade notes](upgrading.md#hidden-product-cart-cleanup).
 
-The cart form submits quantities and a store to `cart.update`. Each remove button submits a separate form with that product's quantity set to zero and the saved store; unsaved quantity and store edits are discarded. The request class and controller check order ownership, whether the order is open, integer quantities from 0 to 10, the existence of the store, and whether submitted products belong to the order. Zero-quantity lines are removed, including when the submitted value is an HTTP form string.
+The `Cart` component saves quantity and store changes automatically. Removing a line uses the saved store and discards invalid pending input. It checks order ownership, integer quantities from 0 to 10, and the existence of the store; `CartManager` rejects closed orders. Zero-quantity lines are removed. If lines were added or removed elsewhere (another tab, or a product being hidden), the component reloads the list and asks the customer to review it instead of saving or confirming.
 
-Both confirmation routes check ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. Carts use current catalog prices, which administrators may change before confirmation. Confirmation locks the product rows and the selected store's inventory rows, verifies that each line is available, and decrements that inventory in the same transaction that stores server-side prices on the order lines and closes the order. An insufficient or missing inventory association leaves the order and all inventory unchanged and returns the user to the cart. Open carts do not reserve stock, so availability can change before confirmation. Later catalog changes do not affect confirmed totals. Prices have two decimal places and totals use BCMath. Existing confirmed orders migrated without historical prices instead use the catalog price at migration time.
+Confirmation asks for explicit consent in a dialog and saves the shown values first. It checks ownership. Confirming closes an open order with products and redirects to the summary; an empty order stays open. Carts use current catalog prices, which administrators may change before confirmation. Confirmation locks the product rows and the selected store's inventory rows, verifies that each line is available, and decrements that inventory in the same transaction that stores server-side prices on the order lines and closes the order. An insufficient or missing inventory association leaves the order and all inventory unchanged and returns the user to the cart. Open carts do not reserve stock, so availability can change before confirmation. Later catalog changes do not affect confirmed totals. Prices have two decimal places and totals use BCMath. Existing confirmed orders migrated without historical prices instead use the catalog price at migration time.
 
 Customers see only their own confirmed orders in their paginated history, with stored prices and collection status. Administrators can review paginated pending collections, including orders detached from deleted accounts, and mark a confirmed order as collected. Collection updates lock the order and are idempotent; open carts cannot be marked collected. The recorded list date is cart creation, not confirmation. When collection tracking was introduced, existing confirmed orders were marked pending; reconcile any orders collected before that change. See the [upgrade notes](upgrading.md#order-collection-tracking).
 
@@ -198,12 +196,12 @@ Administrative routes enforce authorization via `EnsureUserIsAdmin` middleware:
 ### Input Validation
 
 All user inputs are validated:
-- Form Requests in `app/Http/Requests/` validate store administration and cart input; `AdminRequest` also authorizes administrators, and `CartRequest` checks order ownership
+- Form Requests in `app/Http/Requests/` validate store administration input and `AdminRequest` also authorizes administrators; storefront Livewire components validate their own input and check order ownership
 - Product and section creation requires validation
 - Cart updates validate quantities (0-10 range) and store existence
 - Product prices and store inventory quantities cannot exceed 1,000,000
 - Order confirmation validates order state and ownership
-- Cart mutation and order confirmation routes use per-user request throttles
+- Cart mutation and order confirmation actions use per-user rate limits (`ThrottlesActions`)
 
 ### Database Security
 

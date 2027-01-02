@@ -1,8 +1,12 @@
 <?php
 
+use App\Livewire\Storefront\ProductDetail;
+use App\Models\Product;
 use Database\Seeders\Demo\DemoIllustrator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /*
@@ -37,6 +41,12 @@ pest()->group('historical-migrations')
 expect()->extend('toBeOne', function () {
     return $this->toBe(1);
 });
+
+/** @return Testable<ProductDetail> */
+function addToCart(Product $product): Testable
+{
+    return Livewire::test(ProductDetail::class, ['product' => $product])->call('add');
+}
 
 /** Keeps seeder tests fast and offline: no GD drawing and no files outside a fake disk. */
 function fakeDemoIllustrations(): void

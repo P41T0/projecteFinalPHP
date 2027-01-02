@@ -41,7 +41,7 @@ TLS with a self-signed certificate; production expects an external TLS proxy.
 
 The main route files are:
 
-- `routes/web.php`: catalog, locale, cart, order, and administration routes using controllers.
+- `routes/web.php`: storefront Livewire pages, locale, and administration controller routes.
 - `routes/settings.php`: Livewire user and account settings pages.
 - `routes/console.php`: custom Artisan commands.
 
@@ -55,11 +55,10 @@ Controllers are in `app/Http/Controllers/` and group operations by domain:
 
 | Controller | Responsibility |
 | --- | --- |
-| `HomeController` | Home page, public product detail, and contact page. |
 | `ProductController` | Product selection, creation, editing, and image uploads. |
 | `SectionController` | Section selection and management. |
 | `StoreController` | Store selection and inventory editing. |
-| `OrderController` | Open-order reuse, cart quantities, pickup store, and confirmation. |
+| `OrderController` | Pending collections and marking orders as collected. |
 | `LocalizationController` | Locale changes between `ca`, `es`, and `en`. |
 | `Controller` | Base controller and administrator helper. |
 
@@ -69,13 +68,27 @@ Form Requests in `app/Http/Requests/` validate incoming store data:
 | --- | --- |
 | `AdminRequest` | Base class that authorizes administrators. |
 | `ProductRequest`, `SectionRequest`, `InventoryRequest` | Product, section, and inventory changes. |
-| `CartRequest` | Cart updates; authorizes the order owner. |
 
-Controllers raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
+Controllers and Livewire components raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
+
+## Storefront components
+
+Full-page Livewire components in `app/Livewire/Storefront/` with views in `resources/views/livewire/storefront/`:
+
+| Component | Responsibility |
+| --- | --- |
+| `Catalog` | Home and dashboard catalog with search, section filter, sorting, and pagination. |
+| `ProductDetail` | Gallery, store availability, and adding to the shopping list. |
+| `Cart` | Auto-saving quantities and pickup store, and confirmation dialog. |
+| `CartCount` | Shopping-list badge in the sidebar and bottom navigation. |
+| `OrderHistory`, `OrderConfirmation` | Confirmed orders of the signed-in customer. |
+| `Contact` | Contact form (it does not send messages yet). |
+
+`App\Livewire\Concerns\ThrottlesActions` applies the per-user rate limits to mutating actions.
 
 ## Application actions
 
-`app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while controllers remain responsible for route and redirect handling. `app/Actions/Products/ProductImageManager.php` owns product gallery changes and the five-image limit.
+`app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while components and controllers remain responsible for authorization, messages, and redirects. `app/Actions/Products/ProductImageManager.php` owns product gallery changes and the five-image limit.
 
 ## Models and database
 
@@ -101,9 +114,9 @@ Files in `database/migrations/` define the schema, query indexes, identifier mig
 
 ### Blade and Livewire views
 
-- `resources/views/home.blade.php` and catalog pages are Blade storefront views.
-- `resources/views/products/`, `sections/`, `stores/`, and `orders/` contain domain screens.
-- `resources/views/components/` contains reusable components such as language switching and passkeys. Shared storefront building blocks are `price`, `product-card`, `page-header`, `empty-state`, and `bottom-navigation` (the fixed navigation shown below the `lg` breakpoint).
+- `resources/views/livewire/storefront/` contains the storefront pages.
+- `resources/views/products/`, `sections/`, `stores/`, and `orders/` contain administration screens.
+- `resources/views/components/` contains reusable components such as language switching and passkeys. Shared storefront building blocks are `price`, `product-card`, `page-header`, `empty-state`, `pagination`, `toasts` (notifications raised with the `toast` browser event), and `bottom-navigation` (the fixed navigation shown below the `lg` breakpoint).
 - `resources/views/pages/` contains authentication and Livewire account pages.
 - `resources/views/layouts/` contains all application and authentication layouts, used as `<x-layouts::app>` and `<x-layouts::auth>`. The authentication layouts use the green storefront theme.
 - `resources/views/errors/` contains custom error pages.
@@ -123,8 +136,8 @@ Application interface translations use English `file.key` identifiers in matchin
 
 ### Catalog and administration
 
-1. `HomeController` loads visible sections and their visible products.
-2. A Blade view selects the name and description for the active locale.
+1. The `Catalog` component loads visible sections and their visible products.
+2. Its view selects the name and description for the active locale.
 3. Administration routes pass through the `admin` middleware.
 4. Product and section controllers validate and persist changes.
 5. Creating a product and associating every existing store with zero inventory is transactional. Hiding a product or section, or moving a product into a hidden section, removes affected open-cart lines.
@@ -134,10 +147,10 @@ Visibility filters the storefront catalog; direct access to a product detail is 
 ### Cart and orders
 
 1. Purchase routes require authentication.
-2. `OrderController::add` rejects hidden products, then reuses the first open order or creates a new one.
+2. `ProductDetail::add` calls `CartManager`, which rejects hidden products, then reuses the first open order or creates a new one.
 3. Lines are stored in `order_lines` with a quantity.
-4. `CartRequest` and `updateCart` validate ownership, open state, pickup store, and quantities from 0 to 10.
-5. `confirm` prevents changes to another user's order, checks and decrements store inventory, snapshots server-side prices, and closes an open order with lines.
+4. The `Cart` component validates ownership, pickup store, and quantities from 0 to 10 and saves changes automatically.
+5. Confirmation prevents changes to another user's order, checks and decrements store inventory, snapshots server-side prices, and closes an open order with lines.
 
 Open-cart totals use current product prices; confirmed totals use the saved line prices. Account deletion detaches retained orders before deleting the user. Open carts do not reserve inventory, and the application does not process payments.
 
