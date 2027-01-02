@@ -2,6 +2,11 @@
 
 return [
     'home' => 'Inici',
+    'catalog' => 'Catàleg',
+    'menu' => 'Menú',
+    'mobile_navigation' => 'Navegació principal',
+    'sections_navigation' => 'Seccions',
+    'skip_to_content' => 'Ves al contingut',
     'brand' => 'Botiga electrònica',
     'contact' => 'Contacte',
     'administration' => 'Administració',

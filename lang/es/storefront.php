@@ -2,6 +2,11 @@
 
 return [
     'home' => 'Inicio',
+    'catalog' => 'Catálogo',
+    'menu' => 'Menú',
+    'mobile_navigation' => 'Navegación principal',
+    'sections_navigation' => 'Secciones',
+    'skip_to_content' => 'Saltar al contenido',
     'brand' => 'Tienda de electrónica',
     'contact' => 'Contacto',
     'administration' => 'Administración',

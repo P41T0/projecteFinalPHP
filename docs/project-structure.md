@@ -103,7 +103,7 @@ Files in `database/migrations/` define the schema, query indexes, identifier mig
 
 - `resources/views/home.blade.php` and catalog pages are Blade storefront views.
 - `resources/views/products/`, `sections/`, `stores/`, and `orders/` contain domain screens.
-- `resources/views/components/` contains reusable components such as language switching and passkeys.
+- `resources/views/components/` contains reusable components such as language switching and passkeys. Shared storefront building blocks are `price`, `product-card`, `page-header`, `empty-state`, and `bottom-navigation` (the fixed navigation shown below the `lg` breakpoint).
 - `resources/views/pages/` contains authentication and Livewire account pages.
 - `resources/views/layouts/` contains all application and authentication layouts, used as `<x-layouts::app>` and `<x-layouts::auth>`. The authentication layouts use the green storefront theme.
 - `resources/views/errors/` contains custom error pages.
