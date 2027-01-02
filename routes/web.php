@@ -39,7 +39,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders', [OrderController::class, 'history'])->name('orders.history');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}', [OrderController::class, 'confirm'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:60,1')
         ->name('orders.confirm');
 });
 
