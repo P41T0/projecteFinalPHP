@@ -15,7 +15,7 @@ class Catalog extends Component
 {
     use WithPagination;
 
-    public const int PREVIEW_SIZE = 12;
+    public const int PREVIEW_SIZE = 8;
 
     private const int PER_PAGE = 24;
 

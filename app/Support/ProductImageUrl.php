@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Jobs\GenerateProductImageVariant;
 use App\Models\Product;
 use App\Models\ProductImage;
 use Illuminate\Support\Facades\Storage;
@@ -24,6 +25,28 @@ final class ProductImageUrl
 
         /** @var array<string, mixed>|null $image */
         return self::forImage(is_array($image) ? $image : null, $size);
+    }
+
+    /**
+     * Responsive candidates, or null while the resized variants are still queued.
+     */
+    public static function srcset(?ProductImage $image): ?string
+    {
+        if ($image === null) {
+            return null;
+        }
+
+        $candidates = [];
+        foreach (GenerateProductImageVariant::SIZES as $size => $width) {
+            $path = $image->getAttribute("{$size}_path");
+            if (! is_string($path) || $path === '' || ! Storage::disk('public')->exists($path)) {
+                return null;
+            }
+
+            $candidates[] = Storage::disk('public')->url($path)." {$width}w";
+        }
+
+        return implode(', ', $candidates);
     }
 
     /**

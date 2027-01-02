@@ -17,6 +17,12 @@ document.addEventListener("alpine:init", () => {
   window.Alpine.data("productGallery", () => ({
     show(event) {
       const thumbnail = event.currentTarget;
+      // A stale srcset would take precedence over the new src.
+      if (thumbnail.dataset.srcset) {
+        this.$refs.main.srcset = thumbnail.dataset.srcset;
+      } else {
+        this.$refs.main.removeAttribute("srcset");
+      }
       this.$refs.main.src = thumbnail.href;
       this.$root
         .querySelectorAll("[aria-current]")

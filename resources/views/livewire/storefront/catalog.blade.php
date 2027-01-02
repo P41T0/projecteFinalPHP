@@ -31,6 +31,7 @@
                 @foreach ($results as $product)
                     <li wire:key="result-{{ $product['id'] }}">
                         <x-product-card
+                            :priority="$loop->index < 4"
                             :name="\App\Support\LocalizedCatalogText::name($product)"
                             :price="$product['price']"
                             :image="$product['image_url'] ?? \App\Support\ProductImageUrl::forProduct($product)"
@@ -67,6 +68,7 @@
                         @foreach (array_slice($visibleProducts, 0, \App\Livewire\Storefront\Catalog::PREVIEW_SIZE) as $product)
                             <li wire:key="product-{{ $product['id'] }}">
                                 <x-product-card
+                                    :priority="$loop->parent->first && $loop->index < 4"
                                     :name="\App\Support\LocalizedCatalogText::name($product)"
                                     :price="$product['price']"
                                     :image="$product['image_url'] ?? \App\Support\ProductImageUrl::forProduct($product)"

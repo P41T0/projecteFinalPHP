@@ -841,11 +841,18 @@ test('products keep several images in order and can choose a new main image', fu
     expect($product->images()->pluck('id')->all())->toBe([$back->id, $front->id]);
     $this->get(route('catalog.product', $product))
         ->assertOk()
+        ->assertSee('srcset="'.Storage::disk('public')->url($back->small_path).' 480w, '.Storage::disk('public')->url($back->large_path).' 1024w"', false)
         ->assertSeeInOrder([
             'src="'.Storage::disk('public')->url($back->large_path).'"',
             'src="'.Storage::disk('public')->url($back->small_path).'"',
             'src="'.Storage::disk('public')->url($front->small_path).'"',
         ], false);
+
+    // Until the resized files exist, only the original is offered.
+    Storage::disk('public')->delete($back->large_path);
+    $this->get(route('catalog.product', $product))
+        ->assertDontSee(' srcset="', false)
+        ->assertSee('src="'.Storage::disk('public')->url($back->path).'"', false);
 });
 
 test('products reject more than five images and other products images', function () {
