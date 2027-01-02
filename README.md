@@ -1,10 +1,24 @@
 # Electronics store
 
-[![Lint](https://github.com/P41T0/projecteFinalPHP/actions/workflows/lint.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/lint.yml)
-[![Tests](https://github.com/P41T0/projecteFinalPHP/actions/workflows/tests.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/tests.yml)
-[![Browser tests](https://github.com/P41T0/projecteFinalPHP/actions/workflows/browser-tests.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/browser-tests.yml)
-[![Security](https://github.com/P41T0/projecteFinalPHP/actions/workflows/security.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/security.yml)
+## Main pipeline status
+
+[![Lint](https://github.com/P41T0/projecteFinalPHP/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/lint.yml?query=branch%3Amain)
+[![Tests](https://github.com/P41T0/projecteFinalPHP/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/tests.yml?query=branch%3Amain)
+[![Browser tests](https://github.com/P41T0/projecteFinalPHP/actions/workflows/browser-tests.yml/badge.svg?branch=main)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/browser-tests.yml?query=branch%3Amain)
+[![Security](https://github.com/P41T0/projecteFinalPHP/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/security.yml?query=branch%3Amain)
+[![Static analysis](https://github.com/P41T0/projecteFinalPHP/actions/workflows/static-analysis.yml/badge.svg?branch=main)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/static-analysis.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/P41T0/projecteFinalPHP/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/codeql.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+| Item | Current state |
+| --- | --- |
+| Branch | [`main`](https://github.com/P41T0/projecteFinalPHP/tree/main) |
+| Latest commit | [`ef505a0`](https://github.com/P41T0/projecteFinalPHP/commit/ef505a0e682af2023eade2f5ae51ae808fce2084) - merge of pull request [#77](https://github.com/P41T0/projecteFinalPHP/pull/77) |
+| Merged | 2027-01-02 |
+| Snapshot workflow runs | Linter, PHP tests, browser tests, security, static analysis, and CodeQL passed |
+| Branch protection | Not configured publicly |
+
+The table is a snapshot of the merge commit. The badges above show live workflow results for `main`; open the [Actions page](https://github.com/P41T0/projecteFinalPHP/actions) for run details.
 
 ## Introduction
 
@@ -12,20 +26,9 @@ This application uses Laravel 13, Livewire 4, Tailwind CSS 4, Fortify, and the [
 
 PHP 8.5 or later requires BCMath for exact price calculations, the GD extension with JPEG, PNG, GIF, and WebP support for product image uploads, and the Redis extension for Redis-backed cache, sessions, and queues. The Docker image includes these extensions. A non-Docker setup also needs a Redis server reachable at `REDIS_HOST` and `REDIS_PORT`.
 
-## Main branch status
-
-| Item | Current state |
-| --- | --- |
-| Branch | [`main`](https://github.com/P41T0/projecteFinalPHP/tree/main) |
-| Latest commit | [`ef505a0`](https://github.com/P41T0/projecteFinalPHP/commit/ef505a0e682af2023eade2f5ae51ae808fce2084) - merge of pull request [#77](https://github.com/P41T0/projecteFinalPHP/pull/77) |
-| Merged | 2027-01-02 |
-| Latest workflow runs | Linter, PHP tests, browser tests, security, static analysis, and CodeQL passed |
-| Branch protection | Not configured publicly |
-
-This table is a snapshot of the repository state at merge time. The badges above and the [Actions page](https://github.com/P41T0/projecteFinalPHP/actions) show live workflow results.
-
 ## Project structure
 
+- Start with the [documentation index](DOCUMENTATION.md) to find setup, architecture, operations, testing, and contribution guides.
 - See the [agent guide](AGENTS.md), [internal project organization](docs/project-structure.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
 - `app/Http/Controllers`, `app/Models`, and `app/Actions` contain the application's PHP code.
 - `app/Livewire` contains the full-page components for the storefront, administration, and authentication screens.

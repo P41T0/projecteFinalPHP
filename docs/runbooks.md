@@ -1,5 +1,21 @@
 # Production runbooks
 
+Run these commands from the repository root with the production Compose file
+and environment file:
+
+```powershell
+$compose = @(
+  "--env-file", ".env.production",
+  "-f", "compose.prod.yaml"
+)
+
+docker compose $compose ps
+docker compose $compose logs --tail=200 app worker nginx redis
+```
+
+Use the [upgrade notes](upgrading.md) for migration-specific recovery and
+[validation.md](validation.md) for disposable test procedures.
+
 ## Redis unavailable
 
 1. Stop queue-worker rollout and keep MySQL running.
@@ -10,6 +26,12 @@
 
 MySQL remains the source of truth for inventory and confirmed orders. Redis
 cache loss or session loss must not trigger database rollback.
+
+```powershell
+docker compose --env-file .env.production -f compose.prod.yaml ps redis worker
+docker compose --env-file .env.production -f compose.prod.yaml logs --tail=200 redis worker
+docker compose --env-file .env.production -f compose.prod.yaml exec redis sh -lc 'redis-cli -a "$REDIS_PASSWORD" ping'
+```
 
 ## MySQL unavailable or migration failure
 
@@ -23,6 +45,13 @@ cache loss or session loss must not trigger database rollback.
 Never mix old and new application versions against a migration in progress.
 Use migration credentials only for the migration service.
 
+```powershell
+docker compose --env-file .env.production -f compose.prod.yaml exec app php artisan migrate:status
+$appUrl = "https://your-public-origin.example"
+curl.exe --fail --silent --show-error "$appUrl/health/live"
+curl.exe --fail --silent --show-error "$appUrl/health/ready"
+```
+
 ## Queue backlog
 
 1. Inspect Redis database 3 and the queue worker logs.
@@ -30,6 +59,13 @@ Use migration credentials only for the migration service.
 3. Restart workers and verify processing against a small test queue.
 4. Scale worker replicas or tune `--sleep` only after checking MySQL
    and Redis capacity.
+
+```powershell
+docker compose --env-file .env.production -f compose.prod.yaml logs --tail=200 worker
+docker compose --env-file .env.production -f compose.prod.yaml restart worker
+docker compose --env-file .env.production -f compose.prod.yaml exec redis sh -lc 'redis-cli -a "$REDIS_PASSWORD" -n 3 llen queues:default'
+docker compose --env-file .env.production -f compose.prod.yaml ps worker
+```
 
 ## Upload failure
 
@@ -39,12 +75,23 @@ Use migration credentials only for the migration service.
    wrong asset.
 4. Recreate the storage link or public origin if HTTP returns 404.
 
+```powershell
+docker compose --env-file .env.production -f compose.prod.yaml logs --tail=200 app worker
+docker compose --env-file .env.production -f compose.prod.yaml exec app ls -la storage/app/public
+docker compose --env-file .env.production -f compose.prod.yaml exec app php artisan storage:link
+```
+
 ## Certificate or trusted-host failure
 
 1. Verify `APP_URL` matches the external HTTPS origin.
 2. Configure `TRUSTED_PROXIES` only for the reverse-proxy network.
 3. Verify Nginx and PHP-FPM forward the original host and HTTPS state.
 4. Reject unknown hosts through Laravel trusted-host middleware.
+
+```powershell
+docker compose --env-file .env.production -f compose.prod.yaml logs --tail=200 nginx app
+docker compose --env-file .env.production -f compose.prod.yaml exec app php artisan about --only=environment
+```
 
 ## Application-key or passkey rotation
 

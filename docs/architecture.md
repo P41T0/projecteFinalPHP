@@ -4,7 +4,7 @@ This document describes the current implementation, not a specification of futur
 
 ## Requests and interface
 
-`public/index.php` starts Laravel. `bootstrap/app.php` loads `routes/web.php` and `routes/console.php`, registers `/up`, and adds `SetLocale` to the web middleware group. Storefront pages (catalog, product, cart, order history and confirmation, contact) are full-page Livewire components in `app/Livewire/Storefront/`, routed with `Route::livewire`; administration routes call controllers that return Blade views. Account pages are Livewire components registered in `routes/settings.php`. Fortify registers the authentication routes and `app/Providers/FortifyServiceProvider.php` renders the components in `app/Livewire/Auth/` for them.
+`public/index.php` starts Laravel. `bootstrap/app.php` loads `routes/web.php` and `routes/console.php`, registers `/up`, and adds `SetLocale` to the web middleware group. Storefront pages (catalog, product, cart, order history and confirmation, contact) and administration pages are full-page Livewire components routed with `Route::livewire`. Account pages are Livewire components registered in `routes/settings.php`. Fortify registers the authentication routes and `app/Providers/FortifyServiceProvider.php` renders the components in `app/Livewire/Auth/` for them.
 
 `/health/live` is a process-liveness endpoint. `/health/ready` verifies one database query and one cache read/write before returning success. Compose starts migration and queue-worker services separately from the application container. Before migrations start, the MySQL health check executes a query over TCP using the application database and credentials; the initialization-only socket server is not sufficient. Redis cache, session, and queue roles use logical Redis databases 1, 2, and 3 respectively.
 
@@ -57,7 +57,7 @@ The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry
 
 ## Catalog and administration
 
-The home page (`home`, `Catalog` component) shows the first 12 visible products of each visible section. Searching by name or description in the active language, filtering by section, or sorting switches to a paginated result list; the `q`, `section`, and `sort` query parameters keep the state shareable. Product detail is public and displays inventory by store at `GET /products/{product}` (`catalog.product`). Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
+The home page (`home`, `Catalog` component) previews the first eight visible products of each visible section. Searching by name or description in the active language, filtering by section, or sorting switches to a paginated result list of 24 products per page; the `q`, `section`, and `sort` query parameters keep the state shareable. Product detail is public and displays inventory by store at `GET /products/{product}` (`catalog.product`). Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
 
 The home page caches visible section and product data as arrays under a versioned key for 60 seconds, preserving Laravel's default restriction on unserializing cached PHP objects. Creating or updating a product or section invalidates that cache. It does not contain inventory; order confirmation always checks and updates the authoritative MySQL inventory inside its transaction.
 

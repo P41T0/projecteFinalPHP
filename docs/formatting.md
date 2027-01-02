@@ -23,7 +23,12 @@ Both tools are integrated into the testing pipeline and work without conflicts.
 - **Purpose**: Format JavaScript and CSS code
 - **Configuration**: `.prettierrc.json`
 - **Excludes**: `.prettierignore`
-- **Runs on**: Files in `resources/js/` and `resources/css/`
+- **Runs on**: `resources/**/*.{css,js,vue}` as declared in `package.json`
+
+The repository currently has no `.vue` application components, but the
+package-script glob retains the `.vue` extension for project-tool consistency
+and future-compatible frontend files. Blade, PHP, and Markdown files are not
+formatted by this Prettier script.
 
 ### Configuration Files
 

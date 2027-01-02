@@ -88,6 +88,10 @@ that queued image jobs from the previous release do not run against the new
 schema. Rolling back is refused while any product has more than one image,
 because the old column can only hold one.
 
+Migration filenames are historical identifiers: do not rename this file after
+it has been deployed. A future-dated filename remains valid for migration
+ordering and does not change the deployment backup or rollback precautions.
+
 Product forms now submit `images[]`, `remove_images[]`, and
 `image_positions[<image id>]` instead of `image`; update external clients. The
 application image raises PHP's `post_max_size` and Nginx's

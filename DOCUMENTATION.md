@@ -17,6 +17,8 @@ This is the entry point for the Electronics Store project documentation. The REA
 | [docs/formatting.md](docs/formatting.md) | Pint and Prettier configuration and troubleshooting |
 | [docs/static-analysis.md](docs/static-analysis.md) | PHPStan, Larastan, Semgrep, CodeQL, and security-analysis workflows |
 | [SECURITY.md](SECURITY.md) | Vulnerability-reporting policy |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Contributor behavior and reporting expectations |
+| [LICENSE](LICENSE) | MIT software license |
 
 ## Repository map
 
@@ -43,20 +45,20 @@ This is the entry point for the Electronics Store project documentation. The REA
 
 ## Quick start
 
-Read [README.md](README.md) before setup. It documents Docker persistence, MySQL upgrades, application identifiers, passkeys, and image uploads.
+Read [README.md](README.md) before setup. It documents Docker persistence, MySQL upgrades, application identifiers, passkeys, and image uploads. Prefer the Docker workflow for an isolated first run.
 
 ```powershell
-# Local setup (PHP and Node.js required)
-composer setup
-
-# Start the Laravel, queue, and Vite development processes
-composer dev
-
 # Docker application
 docker compose up --build -d
 
 # Docker test suite
 docker compose --profile test run --build --rm test
+
+# Native development (only for an isolated disposable environment)
+composer setup
+
+# Start Laravel, the queue listener, and Vite
+composer dev
 ```
 
 Do not run `composer setup`, migrations, seeders, or rollback operations against shared or production data without first understanding their consequences.
@@ -122,5 +124,6 @@ Keep credentials, `.env`, and uploaded sensitive files out of source control. Re
 
 ## Status
 
-**Last updated:** 2026-12-31
+**Documentation reviewed:** 2027-01-02
+**Main branch snapshot:** [`ef505a0`](https://github.com/P41T0/projecteFinalPHP/commit/ef505a0e682af2023eade2f5ae51ae808fce2084), merge of [pull request #77](https://github.com/P41T0/projecteFinalPHP/pull/77)
 **Project status:** Active development
