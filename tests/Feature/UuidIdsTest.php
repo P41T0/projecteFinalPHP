@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 
+beforeEach(fn () => fakeDemoIllustrations());
+
 test('seeded application records use uuid version 7 ids and foreign keys', function () {
     Artisan::call('db:seed');
 

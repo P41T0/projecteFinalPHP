@@ -1,6 +1,8 @@
 <?php
 
+use Database\Seeders\Demo\DemoIllustrator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /*
@@ -35,3 +37,16 @@ pest()->group('historical-migrations')
 expect()->extend('toBeOne', function () {
     return $this->toBe(1);
 });
+
+/** Keeps seeder tests fast and offline: no GD drawing and no files outside a fake disk. */
+function fakeDemoIllustrations(): void
+{
+    Storage::fake('public');
+    app()->bind(DemoIllustrator::class, fn (): DemoIllustrator => new class extends DemoIllustrator
+    {
+        public function render(string $kind, int $color, int $view): array
+        {
+            return ['large' => 'large', 'small' => 'small'];
+        }
+    });
+}

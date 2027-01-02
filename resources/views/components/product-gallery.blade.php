@@ -3,7 +3,7 @@
 @php($images = $product->images)
 
 <div {{ $attributes->class('mx-auto w-full max-w-xl') }} x-data="productGallery">
-    <img x-ref="main" class="h-auto w-full"
+    <img x-ref="main" class="h-auto w-full" data-test="gallery-image"
         src="{{ \App\Support\ProductImageUrl::forImage($images->first()) }}"
         alt="{{ $name }}" width="576" height="576" decoding="async">
 
@@ -13,6 +13,7 @@
                 <li class="shrink-0">
                     {{-- Without JavaScript the thumbnail opens the full image. --}}
                     <a href="{{ \App\Support\ProductImageUrl::forImage($image) }}" x-on:click.prevent="show"
+                        data-test="gallery-thumbnail"
                         aria-current="{{ $loop->first ? 'true' : 'false' }}"
                         aria-label="{{ __('storefront.show_image', ['number' => $loop->iteration]) }}"
                         class="block rounded-lg border-2 border-transparent p-1 aria-[current=true]:border-green-600">
