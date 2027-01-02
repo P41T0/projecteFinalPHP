@@ -6,7 +6,6 @@ use App\Http\Requests\InventoryRequest;
 use App\Models\Store;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class StoreController extends Controller
@@ -20,21 +19,6 @@ class StoreController extends Controller
 
         return view('stores.select', ['stores' => $store]);
     }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create(): void {}
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request): void {}
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(Store $store): void {}
 
     /**
      * Show the form for editing the specified resource.
@@ -80,11 +64,4 @@ class StoreController extends Controller
         return redirect()->route('stores.index');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Store $store): void
-    {
-        $this->authorizeAdmin();
-    }
 }

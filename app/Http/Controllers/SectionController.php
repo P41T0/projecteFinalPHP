@@ -59,11 +59,6 @@ class SectionController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(Section $section): void {}
-
-    /**
      * Show the form for editing the specified resource.
      */
     public function edit(Section $section): View
@@ -108,11 +103,4 @@ class SectionController extends Controller
         return redirect()->route('sections.index');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Section $section): void
-    {
-        $this->authorizeAdmin();
-    }
 }

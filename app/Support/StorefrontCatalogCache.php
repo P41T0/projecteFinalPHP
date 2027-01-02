@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 
 final class StorefrontCatalogCache
 {
-    private const string KEY = 'storefront.home_catalog.v1';
+    private const string KEY = 'storefront.home_catalog.v2';
 
     private const int TTL_SECONDS = 60;
 

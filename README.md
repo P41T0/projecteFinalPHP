@@ -128,7 +128,7 @@ The Compose project is named `botiga-prod`, so its volumes are new and empty. An
 
 Requests for hosts other than the `APP_URL` host and its subdomains are rejected; see the [architecture guide](docs/architecture.md#trusted-hosts).
 
-The storefront and open-order lookup use composite database indexes. These indexes are included in the current schema; Docker Compose applies any future migrations automatically on startup.
+The storefront, order history, pending collections, and inventory lookups use composite database indexes. The dedicated Compose migration service applies future migrations before application containers and queue workers start.
 
 ## Testing
 

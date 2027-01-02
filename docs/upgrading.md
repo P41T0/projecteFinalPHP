@@ -43,3 +43,12 @@ Rollback refuses to remove the collection column once a collection has been reco
 The migration permanently removed hidden products and products in hidden sections from open carts, without changing confirmed orders. Hiding a product or section and moving a product to a hidden section also remove affected open-cart lines. Publishing it again does not restore those lines.
 
 The cleanup cannot be reversed; its rollback deliberately fails, and recovering removed lines requires restoring a backup. Do not mix application versions during deployment: an older instance can add hidden products back to a cart. Check migration batches before any rollback.
+
+## Query and inventory indexes
+
+The forward migration adds an order-history index and a unique inventory pair on
+`store_id` and `product_id`. It checks for duplicate inventory rows and refuses
+to apply the constraint if duplicates exist. Resolve those duplicates before
+retrying migration; the migration is reversible and does not change inventory
+values. Back up the database before applying or rolling back it as part of a
+deployment batch.
