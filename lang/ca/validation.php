@@ -213,6 +213,7 @@ return [
         'products' => 'productes',
         'products.*' => 'quantitat',
         'store_id' => 'botiga',
+        'town' => 'població',
         'name' => 'nom',
         'username' => 'usuari',
         'email' => 'correu electrònic',

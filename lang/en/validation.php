@@ -214,6 +214,10 @@ return [
         'products' => 'products',
         'products.*' => 'quantity',
         'store_id' => 'store',
+        'town' => 'town',
+        'address' => 'address',
+        'email' => 'email',
+        'phone' => 'phone',
     ],
 
 ];

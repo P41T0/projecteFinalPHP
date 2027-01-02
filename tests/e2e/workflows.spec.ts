@@ -39,6 +39,19 @@ async function confirmOrder(page: Page) {
     await page.locator('[data-test="confirm-order-button"]').click();
 }
 
+const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=';
+
+// Livewire saves asynchronously, so wait for its redirect before navigating elsewhere.
+async function saveAdminForm(page: Page) {
+    await page.getByRole('button', { name: /Save/ }).click();
+    await page.waitForURL(url => !/\/(create|edit)$/.test(url.pathname));
+}
+
+async function openEditForm(page: Page, text: string) {
+    await page.getByRole('link').filter({ hasText: text }).click();
+    await page.waitForURL(/\/edit$/);
+}
+
 async function waitForVerificationUrl(email: string) {
     const apiUrl = process.env.E2E_MAILPIT_API_URL;
     if (!apiUrl) {
@@ -235,7 +248,15 @@ test.describe('browser workflows', () => {
         }
         await page.locator('input[name="price"]').fill('12.50');
         await page.locator('select[name="section_id"]').selectOption({ label: 'Mobile telephony' });
-        await page.getByRole('button', { name: /Save/ }).click();
+        await page.locator('input[type="file"]').setInputFiles(['first.png', 'second.png'].map(file => ({
+            name: file,
+            mimeType: 'image/png',
+            buffer: Buffer.from(tinyPng, 'base64'),
+        })));
+        const previews = page.locator('[data-test="new-image"] img');
+        await expect(previews).toHaveCount(2);
+        await expect(previews.first()).toHaveJSProperty('naturalWidth', 2);
+        await saveAdminForm(page);
         await expect(page).toHaveURL(/\/dashboard\/products$/);
         await expect(page.getByRole('link').filter({ hasText: name })).toContainText('(currently hidden)');
 
@@ -243,9 +264,10 @@ test.describe('browser workflows', () => {
         await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 
         await page.goto('/dashboard/products');
-        await page.getByRole('link').filter({ hasText: name }).click();
+        await openEditForm(page, name);
+        await expect(page.locator('[data-test="gallery-image"]')).toHaveCount(2);
         await page.locator('input[name="is_visible"]').check();
-        await page.getByRole('button', { name: /Save/ }).click();
+        await saveAdminForm(page);
         await expect(page.getByRole('link').filter({ hasText: name })).toContainText('(currently visible)');
 
         await page.goto(`/?q=${encodeURIComponent(name)}`);
@@ -262,12 +284,12 @@ test.describe('browser workflows', () => {
         }
         await page.locator('input[name="price"]').fill('12.50');
         await page.locator('select[name="section_id"]').selectOption({ label: 'Mobile telephony' });
-        await page.getByRole('button', { name: /Save/ }).click();
-        await page.getByRole('link').filter({ hasText: name }).click();
+        await saveAdminForm(page);
+        await openEditForm(page, name);
         const editUrl = page.url();
         await expect(page.getByText('Hiding this product or moving it to a hidden section removes it from all open shopping lists. Confirmed orders are not changed.')).toBeVisible();
         await page.locator('input[name="is_visible"]').check();
-        await page.getByRole('button', { name: /Save/ }).click();
+        await saveAdminForm(page);
         await selectEnglish(customer);
         await registerCustomer(customer);
         await customer.goto(`/?q=${encodeURIComponent(name)}`);
@@ -279,7 +301,7 @@ test.describe('browser workflows', () => {
         await expect(customer.locator('[data-test="cart-line"]').filter({ hasText: name })).toBeVisible();
         await page.goto(editUrl);
         await page.locator('input[name="is_visible"]').uncheck();
-        await page.getByRole('button', { name: /Save/ }).click();
+        await saveAdminForm(page);
         await customer.reload();
         await expect(customer).toHaveURL(/\/cart$/);
         await expect(customer.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
@@ -292,11 +314,11 @@ test.describe('browser workflows', () => {
             await page.locator(`input[name="name_${locale}"]`).fill(sectionName);
             await page.locator(`input[name="description_${locale}"]`).fill('Browser test section');
         }
-        await page.getByRole('button', { name: /Save/ }).click();
-        await page.getByRole('link').filter({ hasText: sectionName }).click();
+        await saveAdminForm(page);
+        await openEditForm(page, sectionName);
         const sectionEditUrl = page.url();
         await page.locator('input[name="is_visible"]').check();
-        await page.getByRole('button', { name: /Save/ }).click();
+        await saveAdminForm(page);
         await page.goto('/dashboard/products/create');
         const name = `Concurrent cart product ${randomUUID()}`;
         for (const locale of ['ca', 'es', 'en']) {
@@ -305,8 +327,8 @@ test.describe('browser workflows', () => {
         }
         await page.locator('input[name="price"]').fill('12.50');
         await page.locator('select[name="section_id"]').selectOption({ label: sectionName });
-        await page.getByRole('button', { name: /Save/ }).click();
-        await page.getByRole('link').filter({ hasText: name }).click();
+        await saveAdminForm(page);
+        await openEditForm(page, name);
         const editUrl = page.url();
         const productId = new URL(editUrl).pathname.split('/').at(-2);
         if (!productId) {
@@ -323,7 +345,7 @@ test.describe('browser workflows', () => {
                 for (let i = 0; i < 5; i++) {
                     await page.goto(hideUrl);
                     await page.locator('input[name="is_visible"]').check();
-                    await page.getByRole('button', { name: /Save/ }).click();
+                    await saveAdminForm(page);
                     await expect(listed).toBeVisible();
                     await customer.goto(`/products/${productId}`);
                     await page.goto(hideUrl);
@@ -331,7 +353,7 @@ test.describe('browser workflows', () => {
                     await Promise.all([
                         customer.waitForResponse(isLivewireUpdate),
                         customer.getByRole('button', { name: 'Add to shopping list' }).click(),
-                        page.getByRole('button', { name: /Save/ }).click(),
+                        saveAdminForm(page),
                     ]);
                     await expect(listed).toBeVisible();
                     await customer.goto('/cart');
@@ -339,7 +361,7 @@ test.describe('browser workflows', () => {
                 }
                 await page.goto(hideUrl);
                 await page.locator('input[name="is_visible"]').check();
-                await page.getByRole('button', { name: /Save/ }).click();
+                await saveAdminForm(page);
                 await expect(listed).toBeVisible();
             }
         } finally {
@@ -368,7 +390,7 @@ test.describe('browser workflows', () => {
             for (let i = 0; i < 4; i++) {
                 await page.goto(editUrl);
                 await page.locator('input[name="is_visible"]').check();
-                await page.getByRole('button', { name: /Save/ }).click();
+                await saveAdminForm(page);
                 await customer.goto(productUrl);
                 await addToShoppingList(customer);
                 await customer.goto('/cart');
@@ -379,7 +401,7 @@ test.describe('browser workflows', () => {
                 await Promise.all([
                     customer.waitForResponse(isLivewireUpdate),
                     customer.locator('[data-test="confirm-order-button"]').click(),
-                    page.getByRole('button', { name: /Save/ }).click(),
+                    saveAdminForm(page),
                 ]);
 
                 const confirmed = customer.getByRole('row').filter({ hasText: 'IPhone 15' });
@@ -391,7 +413,7 @@ test.describe('browser workflows', () => {
             await customerContext.close();
             await page.goto(editUrl);
             await page.locator('input[name="is_visible"]').check();
-            await page.getByRole('button', { name: /Save/ }).click();
+            await saveAdminForm(page);
         }
     });
 
