@@ -30,6 +30,11 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
       REDIS_PORT: 6379
+      REDIS_CACHE_DB: 1
+      REDIS_SESSION_DB: 2
+      REDIS_QUEUE_DB: 3
+      SESSION_CONNECTION: session
+      REDIS_QUEUE_CONNECTION: queue
       SESSION_DRIVER: redis
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
       CACHE_STORE: redis
@@ -46,13 +51,69 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
-    # Migrations run on startup; demonstration data is never seeded.
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     command:
       - sh
       - -c
-      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize && php artisan migrate --force' && apache2-foreground
+      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize' && apache2-foreground
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      target: app
+    environment:
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      APP_URL: ${APP_URL:?APP_URL is required}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
+      DB_USERNAME: ${DB_MIGRATION_USERNAME:-${DB_USERNAME}}
+      DB_PASSWORD: ${DB_MIGRATION_PASSWORD:-${DB_PASSWORD}}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["php", "artisan", "migrate", "--force"]
+    restart: "no"
+
+  worker:
+    build:
+      context: .
+      target: app
+    environment:
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      APP_URL: ${APP_URL:?APP_URL is required}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDIS_PORT: 6379
+      REDIS_QUEUE_DB: 3
+      REDIS_QUEUE_CONNECTION: queue
+      QUEUE_CONNECTION: redis
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90", "--sleep=1"]
     restart: unless-stopped
 
   db:

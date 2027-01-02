@@ -78,6 +78,12 @@ Docker Compose runs the Laravel application with Apache, a persistent MySQL data
    docker compose up --build -d
    ```
 
+The local Compose configuration separates startup work from the application
+container. `migrate` runs migrations and the demonstration seeder once each
+container project starts, while `worker` runs Redis-backed queue jobs. The
+application waits for the migration service and exposes liveness and readiness
+checks at `/up` and `/health/ready`.
+
 The application is available at <http://localhost:8080>. Database migrations and seeders run when the application container starts. Use `docker compose down` to stop the services; MySQL and Redis data remain in the `db_data` and `redis_data` volumes.
 
 Uploaded files are kept in the `uploads` volume, mounted at `storage/app/public`. **If a container created before this volume existed holds uploads, copy them out before recreating it**, then copy them into the new container:
@@ -101,6 +107,7 @@ Create a `.env.production` file (ignored by Git and excluded from the image) wit
 | `APP_KEY` | Required. Generate it once and keep it stable. |
 | `APP_URL` | Required. The public HTTPS origin. |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | Required. Use strong, unique passwords. |
+| `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD` | Optional migration-only credentials. Falls back to `DB_USERNAME` and `DB_PASSWORD` when omitted. |
 | `REDIS_PASSWORD` | Required. Use a strong, unique password for the internal Redis service. |
 | `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges of the reverse proxy, as seen by the container. Without it, Laravel does not detect HTTPS behind the proxy. |
 | `PUBLIC_STORAGE_URL` | Optional base URL for product images. |
@@ -111,7 +118,11 @@ Create a `.env.production` file (ignored by Git and excluded from the image) wit
 docker compose --env-file .env.production -f compose.prod.yaml up --build -d
 ```
 
-Migrations run at startup. Because nothing is seeded, the database starts without stores or users: register the first account and set its `admin` column to `1`, and insert stores directly in the database (the interface cannot create them, and ordering requires at least one).
+The dedicated `migrate` service runs migrations before the application or
+queue worker starts. It never runs the seeder. Because nothing is seeded, the
+database starts without stores or users: register the first account and set its
+`admin` column to `1`, and insert stores directly in the database (the interface
+cannot create them, and ordering requires at least one).
 
 The Compose project is named `botiga-prod`, so its volumes are new and empty. An existing deployment must back up its database and uploads and restore them into these volumes. Before switching an existing installation from database-backed queues, let its queued jobs finish on the old version; jobs are not migrated to Redis. Existing database-backed sessions are not copied, so users must sign in again after deployment. Redis queue and session data are persisted in its dedicated volume.
 

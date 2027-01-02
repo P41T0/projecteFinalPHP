@@ -22,6 +22,11 @@ services:
       REDIS_CLIENT: phpredis
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_CACHE_DB: 1
+      REDIS_SESSION_DB: 2
+      REDIS_QUEUE_DB: 3
+      SESSION_CONNECTION: session
+      REDIS_QUEUE_CONNECTION: queue
       SESSION_DRIVER: redis
       CACHE_STORE: redis
       QUEUE_CONNECTION: redis
@@ -30,12 +35,71 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    command:
+      - sh
+      - -c
+      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize' && apache2-foreground
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      target: app
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_KEY: ${APP_KEY:-}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-laravel}
+      DB_USERNAME: ${DB_USERNAME:-laravel}
+      DB_PASSWORD: ${DB_PASSWORD:-laravel}
+    depends_on:
+      db:
         condition: service_healthy
     command:
       - sh
       - -c
-      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize && php artisan migrate --force && php artisan db:seed --force' && apache2-foreground
+      - php artisan migrate --force && php artisan db:seed --force
+    restart: "no"
+
+  worker:
+    build:
+      context: .
+      target: app
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_KEY: ${APP_KEY:-}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-laravel}
+      DB_USERNAME: ${DB_USERNAME:-laravel}
+      DB_PASSWORD: ${DB_PASSWORD:-laravel}
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_QUEUE_DB: 3
+      REDIS_QUEUE_CONNECTION: queue
+      QUEUE_CONNECTION: redis
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90", "--sleep=1"]
     restart: unless-stopped
 
   db:
