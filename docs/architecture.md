@@ -12,6 +12,10 @@ Production uses Nginx in front of PHP-FPM. Apache remains the simple local
 development image. Every web response carries a bounded `X-Request-ID`;
 production stderr logs can use Monolog JSON formatting.
 
+Redis uses a 512 MiB memory limit with `noeviction` so cache growth cannot
+silently remove queued work or session keys. Administrators and inventory
+pages use paginated collections instead of loading all catalog records.
+
 The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry points declared in `vite.config.js`; `resources/js/passkeys.js` integrates the WebAuthn client. Product and section views select text columns according to the active locale.
 
 ## Catalog and administration

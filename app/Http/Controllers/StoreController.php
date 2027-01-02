@@ -15,7 +15,7 @@ class StoreController extends Controller
      */
     public function index(): View
     {
-        $store = Store::All();
+        $store = Store::query()->orderBy('town')->paginate(30);
 
         return view('stores.select', ['stores' => $store]);
     }

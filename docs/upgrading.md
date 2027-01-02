@@ -52,3 +52,11 @@ to apply the constraint if duplicates exist. Resolve those duplicates before
 retrying migration; the migration is reversible and does not change inventory
 values. Back up the database before applying or rolling back it as part of a
 deployment batch.
+
+## Nonnegative data constraints
+
+A forward migration adds MySQL `CHECK` constraints for product prices,
+store inventory, order-line quantities, and saved order-line prices. The
+migration refuses to apply if negative values exist; repair those rows first.
+SQLite skips these physical checks because they are MySQL schema safeguards;
+application validation remains shared across both drivers.

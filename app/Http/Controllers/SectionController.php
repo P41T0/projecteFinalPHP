@@ -18,7 +18,7 @@ class SectionController extends Controller
      */
     public function index(): View
     {
-        $section = Section::all();
+        $section = Section::query()->orderBy('name_en')->paginate(30);
 
         return view('sections.select', ['sections' => $section]);
     }

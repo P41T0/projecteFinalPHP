@@ -25,7 +25,7 @@ class ProductController extends Controller
      */
     public function index(): View
     {
-        $product = Product::all();
+        $product = Product::query()->orderBy('name_en')->paginate(30);
 
         return view('products.select', ['products' => $product]);
     }

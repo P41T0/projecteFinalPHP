@@ -14,5 +14,6 @@
         </a>
     </div>
 @endforeach
+{{ $products->links() }}
 <a href="{{route('products.create')}}"><h1 class="m-2 rounded-xl bg-green-700 p-3 text-center font-medium text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300">{{ __('admin.create_product') }}</h1></a>
 </x-layouts::app>

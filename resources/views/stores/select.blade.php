@@ -14,4 +14,5 @@
         </a>
     </div>
 @endforeach
+    {{ $stores->links() }}
 </x-layouts::app>
