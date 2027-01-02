@@ -134,6 +134,7 @@ class ProductController extends Controller
     private function saveProduct(Product $product, ?UploadedFile $image, bool $attachStores): void
     {
         $path = $image ? $this->storeImage($image) : null;
+        $previousPath = $attachStores ? null : $product->image;
         $attributes = array_intersect_key($product->getAttributes(), array_flip([
             'name_ca', 'name_es', 'name_en', 'description_ca', 'description_es', 'description_en',
             'section_id', 'price', 'is_visible',
@@ -165,6 +166,11 @@ class ProductController extends Controller
             if (! $saved && $path !== null && ! Storage::disk('public')->delete($path)) {
                 Log::error('Unable to remove a product image after a failed save.', ['path' => $path]);
             }
+        }
+
+        if ($saved && $path !== null && $previousPath !== null && $previousPath !== $path
+            && ! Storage::disk('public')->delete($previousPath)) {
+            Log::warning('Unable to remove the replaced product image.', ['path' => $previousPath]);
         }
     }
 

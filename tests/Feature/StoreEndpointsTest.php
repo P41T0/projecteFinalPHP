@@ -713,6 +713,7 @@ test('product images use unique generated names and content-derived extensions',
         ->assertRedirect(route('products.index'));
     $secondPath = $product->fresh()->image;
     Storage::disk('public')->assertExists($secondPath);
+    Storage::disk('public')->assertMissing($firstPath);
     expect($secondPath)->toMatch('/^[a-zA-Z0-9]{40}\.png$/')
         ->not->toBe($firstPath);
 });

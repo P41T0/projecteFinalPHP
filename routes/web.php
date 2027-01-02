@@ -29,12 +29,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/contact', [HomeController::class, 'contact'])->name('contact');
 
     Route::get('/cart', [OrderController::class, 'index'])->name('cart.show');
-    Route::post('/cart/products/{product}', [OrderController::class, 'add'])->name('cart.add');
-    Route::post('/cart/{order}', [OrderController::class, 'updateCart'])->name('cart.update');
+    Route::post('/cart/products/{product}', [OrderController::class, 'add'])
+        ->middleware('throttle:30,1')
+        ->name('cart.add');
+    Route::post('/cart/{order}', [OrderController::class, 'updateCart'])
+        ->middleware('throttle:30,1')
+        ->name('cart.update');
 
     Route::get('/orders', [OrderController::class, 'history'])->name('orders.history');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-    Route::post('/orders/{order}', [OrderController::class, 'confirm'])->name('orders.confirm');
+    Route::post('/orders/{order}', [OrderController::class, 'confirm'])
+        ->middleware('throttle:10,1')
+        ->name('orders.confirm');
 });
 
 // Administration

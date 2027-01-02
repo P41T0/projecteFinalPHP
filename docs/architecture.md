@@ -18,7 +18,7 @@ The home page caches visible section and product data as arrays under a versione
 
 Administration routes in `routes/web.php` use the `admin` middleware. `EnsureUserIsAdmin` calls `User::isAdmin()` and returns 404 for both guests and non-administrators. Administrators can create and edit products and sections and edit inventory quantities for existing stores. Empty controller methods do not imply that store creation or deletion is implemented.
 
-New products and sections are hidden by default. Hiding a product or section, or moving a product to a hidden section, removes the affected lines from all open carts within the same transaction. The edit forms warn administrators; confirmed orders remain unchanged, and making an item visible again does not restore removed lines. Creating a product and associating it with each existing store at zero inventory is transactional. A newly uploaded image is removed if the database transaction fails, with cleanup failures logged. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated and replacing an image does not delete the previous file.
+New products and sections are hidden by default. Hiding a product or section, or moving a product to a hidden section, removes the affected lines from all open carts within the same transaction. The edit forms warn administrators; confirmed orders remain unchanged, and making an item visible again does not restore removed lines. Creating a product and associating it with each existing store at zero inventory is transactional. A newly uploaded image is removed if the database transaction fails, with cleanup failures logged. A successful replacement removes the previous stored file. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated.
 
 Catalog cards and product detail pages use a bundled placeholder when an image is unassigned or its file is missing from the public disk. Available product images use `Storage::disk('public')->url()`, so their URLs follow `APP_URL` or the optional `PUBLIC_STORAGE_URL`. A local installation needs `php artisan storage:link`; the Docker image includes the link, and both Compose files store uploads in the `uploads` volume. See the [README](../README.md#running-with-docker) before replacing an older app container.
 
@@ -122,7 +122,7 @@ The application implements comprehensive security measures:
 - `X-Frame-Options: SAMEORIGIN` - Prevents cross-origin framing
 - `X-XSS-Protection: 1; mode=block` - Mitigates XSS attacks
 - `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS; sent only on HTTPS requests
-- `Content-Security-Policy` - Prevents injection attacks; images are limited to the application and the public disk origin
+- `Content-Security-Policy` - Prevents injection attacks; images are limited to the application and the public disk origin, and dynamic code evaluation is disabled
 - `Referrer-Policy` - Controls referrer information
 
 ### Trusted Hosts
@@ -150,6 +150,7 @@ All user inputs are validated:
 - Cart updates validate quantities (0-10 range) and store existence
 - Product prices and store inventory quantities cannot exceed 1,000,000
 - Order confirmation validates order state and ownership
+- Cart mutation and order confirmation routes use per-user request throttles
 
 ### Database Security
 

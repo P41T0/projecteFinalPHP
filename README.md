@@ -40,7 +40,7 @@ Laravel follows its standard default and discards deprecation logs when `LOG_DEP
 
 Administrators can optionally upload an image when creating or editing a product. The server accepts JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 × 4096 pixels, checks the detected type and dimensions, and attempts to decode the image with GD. Files are stored on Laravel's public disk under generated names and content-derived extensions.
 
-The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated, and replacing an image does not remove the previous file.
+The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated. Replacing an image removes the previous file after the database transaction succeeds; a deletion failure is logged without rejecting the successful catalog update.
 
 Image URLs come from the public disk: `APP_URL` followed by `/storage`, unless `PUBLIC_STORAGE_URL` sets another base URL. The Content Security Policy allows images from that origin. A local installation needs `php artisan storage:link` to expose the public disk; the Docker image already includes the link.
 
@@ -56,7 +56,7 @@ The frontend uses Vite Plus and pnpm 12.31.0. Install dependencies with `pnpm in
 
 ## Database migrations
 
-There are currently no pending migrations for the project. Docker Compose continues to run `php artisan migrate --force` at startup so future releases can apply newly added migrations. The [upgrade notes](docs/upgrading.md) preserve the context and deployment precautions for the completed one-time schema and data migrations, including for installations updating from an older version.
+There are currently no pending migrations for the project. Docker Compose runs `php artisan migrate --force` in a dedicated migration service before starting application containers and queue workers. The [upgrade notes](docs/upgrading.md) preserve the context and deployment precautions for the completed one-time schema and data migrations, including for installations updating from an older version.
 
 ## Running with Docker
 

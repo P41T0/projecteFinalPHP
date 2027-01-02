@@ -25,8 +25,8 @@ class SetSecurityHeaders
         // Retain the legacy header for older browsers; current protections come from CSP.
         $response->headers->set('X-XSS-Protection', '1; mode=block');
 
-        // Inline scripts and eval remain allowed for existing frontend integrations.
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src {$this->imageSources()};");
+        // Inline styles and Livewire/Alpine scripts remain allowed; dynamic code evaluation is not.
+        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src {$this->imageSources()};");
 
         // Browsers ignore HSTS over plain HTTP, so only send it on secure requests.
         if ($request->secure()) {
