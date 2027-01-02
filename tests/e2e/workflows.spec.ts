@@ -232,7 +232,8 @@ test.describe('browser workflows', () => {
 
     test('hiding a product warns the administrator and removes it from a customer cart', async ({ adminPage: page, page: customer }) => {
         await page.goto('/dashboard/products/create');
-        const name = `Hidden cart product ${randomUUID()}`;
+        // The admin list is paginated and sorted by name, so the digit keeps it on the first page.
+        const name = `0 Hidden cart product ${randomUUID()}`;
         for (const locale of ['ca', 'es', 'en']) {
             await page.locator(`input[name="name_${locale}"]`).fill(name);
             await page.locator(`input[name="description_${locale}"]`).fill('Browser test product');
