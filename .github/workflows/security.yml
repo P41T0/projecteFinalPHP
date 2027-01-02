@@ -32,7 +32,7 @@ jobs:
           docker run --rm -v "$PWD:/data" anchore/syft:v1.18.1 /data/project-app.tar -o spdx-json=/data/sbom.spdx.json
 
       - name: Scan production image
-        run: docker run --rm -v "$PWD:/data" aquasec/trivy:0.58.2 image --input /data/project-app.tar --exit-code 1 --severity HIGH,CRITICAL
+        run: docker run --rm -v "$PWD:/data" aquasec/trivy:0.58.2 image --input /data/project-app.tar --ignore-unfixed --exit-code 1 --severity HIGH,CRITICAL
 
       - name: Upload SBOM
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.2

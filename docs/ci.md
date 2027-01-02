@@ -43,6 +43,12 @@ docker run --rm project-frontend-audit pnpm audit
 
 The jobs run independently, so a failure in one does not prevent the other from running. Each audit runs only if its image build succeeds, and findings fail its job; inspect its output and update dependencies or otherwise resolve the reported advisories. The audits are intentionally blocking rather than silently accepting known vulnerabilities.
 
+The production image scan uses `--ignore-unfixed`. A HIGH or CRITICAL finding
+fails CI only when Trivy reports a fixed version. Findings for which Debian or
+the upstream package has no fixed version are reported in the scan output but
+do not block the workflow. Review the SBOM and scan results, and upgrade or
+change the base image when a fix becomes available.
+
 Audit results change as advisories are published. Check the latest [security workflow](../.github/workflows/security.yml) run for the current Composer and pnpm audit results.
 
 ## Reproducing image builds and checks locally
