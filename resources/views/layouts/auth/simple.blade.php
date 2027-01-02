@@ -17,6 +17,6 @@
                 </div>
             </div>
         </div>
-        @fluxScripts
+        @fluxScripts(['nonce' => request()->attributes->get('csp_nonce')])
     </body>
 </html>

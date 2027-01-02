@@ -9,8 +9,8 @@
 @foreach ($sections as $section)
     <div class="m-2 rounded-xl border border-green-200 bg-white p-3 hover:bg-green-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800">
         <a href="{{route('sections.edit', $section->id)}}">
-        <p>{{$section->name_ca}} {{ $section->is_visible ? __('admin.visible') : __('admin.hidden') }}</p>
-        <p>{{$section->description_ca}}</p>
+        <p>{{ \App\Support\LocalizedCatalogText::name($section) }} {{ $section->is_visible ? __('admin.visible') : __('admin.hidden') }}</p>
+        <p>{{ \App\Support\LocalizedCatalogText::description($section) }}</p>
         </a>
     </div>
 @endforeach

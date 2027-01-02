@@ -40,13 +40,7 @@
 
                 @forelse ($order->products as $product)
                     <tr>
-                        @if (App::getLocale() == 'ca')
-                            <td>{{ $product->name_ca }}</td>
-                        @elseif(App::getLocale() == 'es')
-                            <td>{{ $product->name_es }}</td>
-                        @elseif(App::getLocale() == 'en')
-                            <td>{{ $product->name_en }}</td>
-                        @endif
+                        <td>{{ \App\Support\LocalizedCatalogText::name($product) }}</td>
 
                         <td class="text-right">
                             {{-- Zero removes the line; the input is limited to one through ten units. --}}

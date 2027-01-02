@@ -51,6 +51,22 @@ test('public and authentication pages render', async ({ page }) => {
     }
 });
 
+test('appearance mode controls the root theme', async ({ page }) => {
+    await page.goto('/');
+
+    await page.evaluate(() => localStorage.setItem('flux.appearance', 'dark'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+
+    await page.evaluate(() => localStorage.setItem('flux.appearance', 'light'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+
+    await page.evaluate(() => localStorage.removeItem('flux.appearance'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveClass(/(?:^|\s)(?:dark)?(?:\s|$)/);
+});
+
 test('localization is applied consistently across pages', async ({ page }) => {
     const translations = {
         ca: {

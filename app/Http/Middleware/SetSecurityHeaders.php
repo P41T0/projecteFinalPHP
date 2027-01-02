@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 class SetSecurityHeaders
@@ -14,9 +15,10 @@ class SetSecurityHeaders
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $response = $next($request);
         $nonce = bin2hex(random_bytes(16));
         $request->attributes->set('csp_nonce', $nonce);
+        Vite::useCspNonce($nonce);
+        $response = $next($request);
 
         // Prevent browsers from MIME sniffing
         $response->headers->set('X-Content-Type-Options', 'nosniff');

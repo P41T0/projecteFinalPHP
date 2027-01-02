@@ -1,23 +1,11 @@
 <x-layouts::app>
     <div class="mx-auto my-12 max-w-4xl justify-center rounded-2xl border border-green-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
-        @if (App::getLocale() == 'ca')
-            <h2 class="text-3xl text-center font-extrabold">{{ $product->name_ca }}</h2>
-        @elseif(App::getLocale() == 'es')
-            <h2 class="text-3xl text-center font-extrabold">{{ $product->name_es }}</h2>
-        @elseif(App::getLocale() == 'en')
-            <h2 class="text-3xl text-center font-extrabold">{{ $product->name_en }}</h2>
-        @endif
-        @if (App::getLocale() == 'ca')
-            <p>{{ $product->description_ca }}</p>
-        @elseif(App::getLocale() == 'es')
-            <p>{{ $product->description_es }}</p>
-        @elseif(App::getLocale() == 'en')
-            <p>{{ $product->description_en }}</p>
-        @endif
+        <h2 class="text-3xl text-center font-extrabold">{{ \App\Support\LocalizedCatalogText::name($product) }}</h2>
+        <p>{{ \App\Support\LocalizedCatalogText::description($product) }}</p>
         <div class="flex justify-center">
             <img class="h-auto w-full max-w-xl"
                 src="{{ \App\Support\ProductImageUrl::forProduct($product) }}"
-                alt="{{ $product->name_ca }}"
+                alt="{{ \App\Support\LocalizedCatalogText::name($product) }}"
                 width="576"
                 height="576"
                 decoding="async">

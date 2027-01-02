@@ -22,7 +22,7 @@
             @forelse ($store->products as $product)
             <label class="block py-2">
                 <caption>{{ __('admin.stock_quantity') }} </caption>
-              <span class="text-gray-700 dark:text-zinc-200">{{$product->name_ca}}
+              <span class="text-gray-700 dark:text-zinc-200">{{ \App\Support\LocalizedCatalogText::name($product) }}
                     <input class="rounded-lg" type="number" name="products[{{$product->id}}]" min="0" value="{{$product->pivot->quantity}}" id="">
               </span>
             </label>
