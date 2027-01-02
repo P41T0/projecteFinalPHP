@@ -10,13 +10,13 @@ PHP 8.5 or later requires BCMath for exact price calculations, the GD extension 
 
 - See the [agent guide](AGENTS.md), [internal project organization](docs/project-structure.md), [architecture and application flows](docs/architecture.md), and [development and validation](docs/validation.md).
 - `app/Http/Controllers`, `app/Models`, and `app/Actions` contain the application's PHP code.
-- `resources/views/pages` contains full-page Livewire components and authentication views.
+- `app/Livewire` contains the full-page components for the storefront, administration, and authentication screens.
+- `resources/views/livewire` contains their views; `resources/views/pages` contains the account settings pages.
 - `resources/views/layouts` contains the application and authentication layouts.
 - `resources/views/components` contains reusable Blade components.
-- `resources/views` also contains the storefront's Blade pages.
 - `resources/css` and `resources/js` contain the Vite entry points.
 
-The Livewire page routes are declared with `Route::livewire` in `routes/settings.php`. Authentication views are selected in `App\Providers\FortifyServiceProvider`.
+The Livewire page routes are declared with `Route::livewire` in `routes/web.php` and `routes/settings.php`. Fortify routes render the authentication components selected in `App\Providers\FortifyServiceProvider`; their forms post to Fortify.
 
 The obsolete Volt provider was removed because the application uses Livewire 4 page components and does not depend on `livewire/volt`.
 

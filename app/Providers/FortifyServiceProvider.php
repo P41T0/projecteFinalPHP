@@ -4,6 +4,13 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Livewire\Auth\ConfirmPassword;
+use App\Livewire\Auth\ForgotPassword;
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\Register;
+use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Auth\TwoFactorChallenge;
+use App\Livewire\Auth\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -40,17 +47,17 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure Fortify views.
+     * Render the authentication pages as Livewire components. Their forms still post to Fortify.
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn () => view('pages::auth.login'));
-        Fortify::verifyEmailView(fn () => view('pages::auth.verify-email'));
-        Fortify::twoFactorChallengeView(fn () => view('pages::auth.two-factor-challenge'));
-        Fortify::confirmPasswordView(fn () => view('pages::auth.confirm-password'));
-        Fortify::registerView(fn () => view('pages::auth.register'));
-        Fortify::resetPasswordView(fn () => view('pages::auth.reset-password'));
-        Fortify::requestPasswordResetLinkView(fn () => view('pages::auth.forgot-password'));
+        Fortify::loginView(fn () => app(Login::class)());
+        Fortify::verifyEmailView(fn () => app(VerifyEmail::class)());
+        Fortify::twoFactorChallengeView(fn () => app(TwoFactorChallenge::class)());
+        Fortify::confirmPasswordView(fn () => app(ConfirmPassword::class)());
+        Fortify::registerView(fn () => app(Register::class)());
+        Fortify::resetPasswordView(fn () => app(ResetPassword::class)());
+        Fortify::requestPasswordResetLinkView(fn () => app(ForgotPassword::class)());
     }
 
     /**

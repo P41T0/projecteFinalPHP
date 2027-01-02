@@ -1,4 +1,3 @@
-<x-layouts::auth>
     <div class="mt-4 flex flex-col gap-6">
         <flux:text class="text-center">
             {{ __('account.verify_email_help') }}
@@ -26,4 +25,3 @@
             </form>
         </div>
     </div>
-</x-layouts::auth>

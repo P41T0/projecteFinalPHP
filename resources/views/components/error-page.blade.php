@@ -11,8 +11,8 @@
         :root { color-scheme: light; font-family: ui-sans-serif, system-ui, sans-serif; }
         :root.dark { color-scheme: dark; }
         * { box-sizing: border-box; }
-        body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 1.5rem; background: #f4f7f4; color: #17231b; }
-        main { width: min(100%, 34rem); padding: 3rem 2rem; text-align: center; background: #fff; border: 1px solid #dce5dc; border-radius: 1rem; box-shadow: 0 1.5rem 4rem #17331a12; }
+        body { min-height: 100vh; min-height: 100svh; margin: 0; display: grid; place-items: center; padding: 1.5rem; background: #f0fdf4; color: #18181b; }
+        main { width: min(100%, 34rem); padding: 3rem 2rem; text-align: center; background: #fff; border: 1px solid #b9f8cf; border-radius: 1rem; box-shadow: 0 1.5rem 4rem #17331a12; }
         .code { margin: 0; color: #16803c; font-size: clamp(4rem, 18vw, 7rem); font-weight: 800; letter-spacing: -.08em; line-height: 1; }
         h1 { margin: 1.5rem 0 .75rem; font-size: 1.75rem; }
         .message { margin: 0 auto; max-width: 27rem; color: #526056; line-height: 1.65; }

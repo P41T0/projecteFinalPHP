@@ -32,7 +32,7 @@ HTTP request
 | `package.json` | Frontend dependencies and Vite/Prettier scripts. |
 | `pnpm-workspace.yaml` | pnpm dependency policy and minimum release age. |
 
-`AppServiceProvider` registers the passkey model, immutable dates, password defaults, and production destructive-command protection. `FortifyServiceProvider` registers authentication actions and selects the Blade authentication views.
+`AppServiceProvider` registers the passkey model, immutable dates, password defaults, and production destructive-command protection. `FortifyServiceProvider` registers authentication actions and selects the authentication page components.
 
 Local and production containers use Nginx and PHP-FPM. Local Nginx terminates
 TLS with a self-signed certificate; production expects an external TLS proxy.
@@ -89,6 +89,10 @@ Full-page Livewire components in `app/Livewire/Storefront/` with views in `resou
 
 `App\Livewire\Concerns\ThrottlesActions` applies the per-user rate limits to mutating actions.
 
+## Authentication components
+
+Full-page components in `app/Livewire/Auth/` (`Login`, `Register`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `TwoFactorChallenge`, `VerifyEmail`) with views in `resources/views/livewire/auth/`. Their forms post to the Fortify routes without Livewire requests; `App\Livewire\Concerns\ShowsSessionErrors` copies the errors flashed by the redirect into the component.
+
 ## Application actions
 
 `app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while components and controllers remain responsible for authorization, messages, and redirects. `app/Actions/Products/SaveProduct.php` creates and updates products (including inventory rows for new products), and `ProductImageManager.php` owns product gallery changes and the five-image limit.
@@ -120,11 +124,11 @@ Files in `database/migrations/` define the schema, query indexes, identifier mig
 - `resources/views/livewire/storefront/` contains the storefront pages.
 - `resources/views/livewire/admin/` contains administration screens; shared admin tabs, translated fields, form actions, and notices are in `resources/views/components/admin/`.
 - `resources/views/components/` contains reusable components such as language switching and passkeys. Shared storefront building blocks are `price`, `product-card`, `page-header`, `empty-state`, `pagination`, `toasts` (notifications raised with the `toast` browser event), and `bottom-navigation` (the fixed navigation shown below the `lg` breakpoint).
-- `resources/views/pages/` contains authentication and Livewire account pages.
+- `resources/views/livewire/auth/` contains the authentication screens and `resources/views/pages/` the Livewire account pages.
 - `resources/views/layouts/` contains all application and authentication layouts, used as `<x-layouts::app>` and `<x-layouts::auth>`. The authentication layouts use the green storefront theme.
 - `resources/views/errors/` contains custom error pages.
 
-Livewire routes are registered in `routes/settings.php`. Fortify authentication views are selected in `App\Providers\FortifyServiceProvider`.
+Livewire routes are registered in `routes/web.php` and `routes/settings.php`. Fortify authentication components are selected in `App\Providers\FortifyServiceProvider`.
 
 ### CSS and JavaScript
 
