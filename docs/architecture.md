@@ -136,6 +136,11 @@ Password sign-in reports the same localized username-or-password error for an un
 
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
 
+Email verification is enabled. New or changed email addresses must complete the
+signed verification route before `verified` account routes can be used.
+Password and two-factor changes regenerate the session ID. Passkey deletion
+and account deletion also invalidate or rebind the authentication session.
+
 Account deletion rechecks the password under a user-row lock, removes the user's database sessions, password-reset tokens and passkeys, detaches their orders, and deletes the user in one transaction. Other session drivers cannot authenticate the deleted user on a later request. Orders and their lines remain, as may data in backups, logs, and requests already in progress; this is not guaranteed legal anonymization. See the [upgrade notes](upgrading.md#order-prices-and-account-deletion).
 
 `/lang/{locale}` accepts `ca`, `en`, and `es`, stores `locale` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` migrates the former `idioma` session key without overriding a newer `locale` value and applies the selected or configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.

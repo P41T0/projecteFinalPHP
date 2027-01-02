@@ -10,6 +10,7 @@ test('password can be updated', function () {
     ]);
 
     $this->actingAs($user);
+    $oldSessionId = session()->getId();
 
     $response = Livewire::test('pages::settings.password')
         ->set('current_password', 'password')
@@ -20,6 +21,7 @@ test('password can be updated', function () {
     $response->assertHasNoErrors();
 
     expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
+    expect(session()->getId())->not->toBe($oldSessionId);
 });
 
 test('correct password must be provided to update password', function () {

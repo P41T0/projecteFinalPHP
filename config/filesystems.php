@@ -51,6 +51,11 @@ return [
                 'throw' => false,
                 'report' => false,
                 'visibility' => 'public',
+                'options' => [
+                    'CacheControl' => 'public, max-age=604800, immutable',
+                    'ContentDisposition' => 'inline',
+                    'ContentType' => 'application/octet-stream',
+                ],
             ]
             : [
                 'driver' => 'local',

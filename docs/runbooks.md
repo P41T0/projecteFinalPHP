@@ -45,3 +45,16 @@ Use migration credentials only for the migration service.
 2. Configure `TRUSTED_PROXIES` only for the reverse-proxy network.
 3. Verify Nginx and PHP-FPM forward the original host and HTTPS state.
 4. Reject unknown hosts through Laravel trusted-host middleware.
+
+## Application-key or passkey rotation
+
+1. Stop application instances and workers.
+2. Back up the database and preserve the existing `APP_KEY`.
+3. If rotating `APP_KEY`, set the replacement in a controlled deployment and
+   provide all encrypted-data and passkey migration prerequisites.
+4. Update `PASSKEYS_USER_HANDLE_SECRET` only with a verified migration plan.
+5. Ask affected users to re-register passkeys if WebAuthn handles change.
+6. Restart Redis-backed sessions and require users to authenticate again.
+
+Never rotate `APP_KEY` or `PASSKEYS_USER_HANDLE_SECRET` without verifying
+encrypted data and passkey recovery procedures for the target deployment.
