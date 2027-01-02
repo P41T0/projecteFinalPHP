@@ -16,6 +16,13 @@ Redis uses a 512 MiB memory limit with `noeviction` so cache growth cannot
 silently remove queued work or session keys. Administrators and inventory
 pages use paginated collections instead of loading all catalog records.
 
+The storefront cache miss uses a short distributed lock to reduce stampedes.
+Catalog image URLs are resolved when the cache payload is built, and Blade
+cards specify dimensions and asynchronous decoding. Request completion logs
+contain the request ID, method, path, status, duration, and response size.
+Database queries lasting at least 500 milliseconds emit a warning with SQL text
+and connection name, but no query bindings or credentials.
+
 Collection and account-deletion actions emit redacted audit log entries that
 contain resource identifiers but not passwords, credentials, or personal form
 data.

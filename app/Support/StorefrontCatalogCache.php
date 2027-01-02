@@ -16,16 +16,56 @@ final class StorefrontCatalogCache
      */
     public static function get(): array
     {
-        return Cache::remember(
-            self::KEY,
-            now()->addSeconds(self::TTL_SECONDS),
-            static fn (): array => Section::query()
+        $cached = Cache::get(self::KEY);
+        if (is_array($cached)) {
+            /** @var array<int, array<string, mixed>> $cached */
+            return $cached;
+        }
+
+        $lock = Cache::lock(self::KEY.'.lock', 5);
+
+        $catalog = $lock->block(3, static function (): array {
+            $cached = Cache::get(self::KEY);
+            if (is_array($cached)) {
+                /** @var array<int, array<string, mixed>> $cached */
+                return $cached;
+            }
+
+            $catalog = Section::query()
                 ->where('is_visible', true)
                 ->with(['products' => fn ($query) => $query->where('is_visible', true)])
                 ->get()
-                ->map(static fn (Section $section): array => $section->toArray())
-                ->all(),
-        );
+                ->map(static function (Section $section): array {
+                    $payload = $section->toArray();
+                    $products = $payload['products'] ?? [];
+                    if (is_array($products)) {
+                        foreach ($products as $index => $product) {
+                            if (is_array($product)) {
+                                /** @var array<string, mixed> $product */
+                                $product['image_url'] = ProductImageUrl::forProduct($product);
+                                $products[$index] = $product;
+                            }
+                        }
+                    } else {
+                        $products = [];
+                    }
+                    $payload['products'] = $products;
+
+                    return $payload;
+                })
+                ->all();
+
+            Cache::put(self::KEY, $catalog, now()->addSeconds(self::TTL_SECONDS));
+
+            return $catalog;
+        });
+
+        if (! is_array($catalog)) {
+            return [];
+        }
+
+        /** @var array<int, array<string, mixed>> $catalog */
+        return $catalog;
     }
 
     public static function invalidate(): void

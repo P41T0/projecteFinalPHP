@@ -30,8 +30,12 @@
                                 @if ($product['is_visible'])
                                     <div class="m-2 max-w-72 rounded-md border border-green-300 bg-green-100 p-2 dark:border-zinc-700 dark:bg-zinc-800">
                                         <img class="mb-3 h-40 w-full object-contain"
-                                            src="{{ $product['image'] && Storage::disk('public')->exists($product['image']) ? Storage::disk('public')->url($product['image']) : asset('images/product-placeholder.svg') }}"
-                                            alt="{{ $product['name_ca'] }}">
+                                            src="{{ $product['image_url'] ?? \App\Support\ProductImageUrl::forProduct($product) }}"
+                                            alt="{{ $product['name_ca'] }}"
+                                            width="288"
+                                            height="160"
+                                            loading="lazy"
+                                            decoding="async">
                                         @if (App::getLocale() == 'ca')
                                             <p class="font-semibold text-lg">{{ $product['name_ca'] }}</p>
                                         @elseif(App::getLocale() == 'es')

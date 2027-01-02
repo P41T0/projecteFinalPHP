@@ -16,8 +16,11 @@
         @endif
         <div class="flex justify-center">
             <img class="h-auto w-full max-w-xl"
-                src="{{ $product->image && Storage::disk('public')->exists($product->image) ? Storage::disk('public')->url($product->image) : asset('images/product-placeholder.svg') }}"
-                alt="{{ $product->name_ca }}">
+                src="{{ \App\Support\ProductImageUrl::forProduct($product) }}"
+                alt="{{ $product->name_ca }}"
+                width="576"
+                height="576"
+                decoding="async">
         </div>
 
         <p>{{ __('storefront.price') }}: {{ $product->price }}€</p>
