@@ -164,6 +164,36 @@ docker run --rm project-frontend-audit pnpm audit
 
 For tests in a disposable container, run `docker compose --profile test run --build --rm test`. This runs all tests, including historical migration checks. CI selects the PHP, MySQL, browser, and historical migration checks according to changed files; see the [CI guide](ci.md#test-selection). The database-backed tests still initialize their own disposable database with the current migrations. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies.
 
+## Disposable load test
+
+Run the public-route smoke/load script only against a disposable application:
+
+```powershell
+.\scripts\load-test.ps1 -BaseUrl 'http://127.0.0.1:8080' -Requests 100 -Concurrency 10
+```
+
+The script reports status counts, elapsed time, average latency, and p95
+latency for `/`, `/health/live`, and `/health/ready`. It is not a substitute for
+MySQL and Redis capacity testing.
+
+## Database backup and restore
+
+Create a MySQL logical backup with:
+
+```powershell
+.\scripts\mysql-backup.ps1 -Project botiga-prod -ComposeFile compose.prod.yaml
+```
+
+Restore explicitly with:
+
+```powershell
+.\scripts\mysql-backup.ps1 -Project botiga-prod -ComposeFile compose.prod.yaml -RestoreFile './backups/mysql-20270102-120000.sql' -Yes
+```
+
+A restore is destructive and requires `-Yes`. Test restores against a disposable
+database before changing production data. Backups do not include uploaded files
+or Redis data. The database-backed tests still initialize their own disposable database with the current migrations. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies.
+
 The browser workflow runs the local Playwright suite without an external test repository. It checks Catalan, Spanish, and English, as well as checkout, login and logout, product publication, the language selector, and customer access restrictions. Workflow tests reuse one administrator session per worker and use separate customer contexts to avoid exhausting the login rate limit. The concurrent browser requests exercise competing operations but do not guarantee that their transactions overlap. They complement, rather than replace, checks against a disposable MySQL database.
 
 These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure port 8080 is free. From a separate PowerShell session, run:

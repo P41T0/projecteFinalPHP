@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class OrderController extends Controller
 {
@@ -29,10 +30,13 @@ class OrderController extends Controller
     public function confirm(Order $order): RedirectResponse
     {
         // Orders are private: a logged-in user can only confirm their own order.
-        abort_unless($order->user_id === Auth::id(), 403);
-
         $user = Auth::user();
         abort_unless($user instanceof User, 403);
+        Gate::forUser($user)->authorize('confirm', $order);
+
+        if (! $order->is_open) {
+            return redirect()->route('orders.show', $order->id);
+        }
 
         $result = $this->cartManager->confirm($user, $order);
 
@@ -46,14 +50,14 @@ class OrderController extends Controller
     public function updateCart(CartRequest $request, Order $order): RedirectResponse
     {
         // Prevent users from modifying another user's order.
-        abort_unless($order->user_id === Auth::id(), 403);
-
         $user = Auth::user();
         abort_unless($user instanceof User, 403);
 
         if (! $order->is_open) {
             return redirect()->route('orders.show', $order->id);
         }
+
+        Gate::forUser($user)->authorize('update', $order);
 
         /** @var array{products: array<array-key, int|string>, store_id: string} $validated */
         $validated = $request->validated();
@@ -121,6 +125,11 @@ class OrderController extends Controller
 
     public function collect(Order $order): RedirectResponse
     {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+        abort_unless(! $order->is_open, 404);
+        Gate::forUser($user)->authorize('collect', $order);
+
         $collected = $this->cartManager->collect($order);
 
         return redirect()->route('admin.orders.pending')
@@ -132,7 +141,9 @@ class OrderController extends Controller
      */
     public function show(Order $order): View|RedirectResponse
     {
-        abort_unless($order->user_id === Auth::id(), 403);
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+        Gate::forUser($user)->authorize('view', $order);
 
         if ($order->is_open == 1) {
             return redirect()->route('cart.show');

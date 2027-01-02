@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 abstract class Controller
 {
@@ -11,6 +12,7 @@ abstract class Controller
     {
         $user = Auth::user();
 
-        abort_unless($user instanceof User && $user->isAdmin(), 403);
+        abort_unless($user instanceof User, 403);
+        Gate::forUser($user)->authorize('manage', $user);
     }
 }
