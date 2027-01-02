@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Models\Order;
 use App\Models\Passkey;
 use App\Models\Product;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passkeys\Passkeys;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -42,6 +44,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Product::class, CatalogPolicy::class);
         Gate::policy(Section::class, CatalogPolicy::class);
         Gate::policy(Store::class, CatalogPolicy::class);
+
+        // Apply the route's administrator check to Livewire updates as well.
+        Livewire::addPersistentMiddleware([EnsureUserIsAdmin::class]);
     }
 
     protected function configureDefaults(): void

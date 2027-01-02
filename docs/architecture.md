@@ -61,7 +61,9 @@ The home page (`home`, `Catalog` component) shows the first 12 visible products 
 
 The home page caches visible section and product data as arrays under a versioned key for 60 seconds, preserving Laravel's default restriction on unserializing cached PHP objects. Creating or updating a product or section invalidates that cache. It does not contain inventory; order confirmation always checks and updates the authoritative MySQL inventory inside its transaction.
 
-Administration routes in `routes/web.php` use the `admin` middleware. `EnsureUserIsAdmin` calls `User::isAdmin()` and returns 404 for both guests and non-administrators. Administrators can create and edit products and sections and edit inventory quantities for existing stores. Empty controller methods do not imply that store creation or deletion is implemented.
+Administration routes in `routes/web.php` are full-page Livewire components behind the `admin` middleware. `EnsureUserIsAdmin` calls `User::isAdmin()` and returns 404 for both guests and non-administrators. It is also registered as Livewire persistent middleware, and every admin component repeats the check (`App\Livewire\Concerns\AuthorizesAdmin`), so update requests cannot bypass it. Administrators can create and edit products, sections, and stores, edit inventory quantities, mark orders as collected, and view the queue status. Deleting stores, products, or sections is not implemented.
+
+Creating a store adds a zero-quantity inventory row for every product in the same transaction. The inventory form can filter products by name; quantities of filtered-out products are kept and saved together with the visible ones.
 
 New products and sections are hidden by default. Hiding a product or section, or moving a product to a hidden section, removes the affected lines from all open carts within the same transaction. The edit forms warn administrators; confirmed orders remain unchanged, and making an item visible again does not restore removed lines. Creating a product and associating it with each existing store at zero inventory is transactional.
 
@@ -72,23 +74,22 @@ Catalog cards use the small copy of the main image and the product page shows a 
 ## Orders
 
 Cart additions, updates, confirmation, and collection mutations are
-coordinated by `app/Actions/Cart/CartManager.php`. Livewire components (and the
-collection controller) authorize the request and translate its result into a
-redirect, notice, or validation message. The
+coordinated by `app/Actions/Cart/CartManager.php`. Livewire components authorize
+the request and translate its result into a redirect, notice, or validation
+message. The
 action retains MySQL row locking, stable lock order, transaction retries, exact
 price snapshots, and inventory decrements in one domain boundary.
 
-Purchase routes require authentication. Customers change orders only through Livewire actions (CSRF-protected `POST` requests to Livewire's update endpoint, rate limited per user); `GET` routes only display them.
+Purchase routes require authentication. Orders change only through Livewire actions (CSRF-protected `POST` requests to Livewire's update endpoint, rate limited per user); `GET` routes only display them.
 
 | Route name | Method and URL | Action |
 | --- | --- | --- |
 | `cart.show` | `GET /cart` | Shows the open order, or an empty cart. Does not create an order. |
 | `orders.show` | `GET /orders/{order}` | Shows a closed order; an open order redirects to the cart. |
 | `orders.history` | `GET /orders` | Shows the signed-in customer's confirmed orders. |
-| `admin.orders.pending` | `GET /dashboard/orders` | Shows confirmed orders awaiting collection to administrators. |
-| `admin.orders.collect` | `POST /dashboard/orders/{order}/collect` | Marks a confirmed order as collected; administrators only. |
+| `admin.orders.pending` | `GET /dashboard/orders` | Shows confirmed orders awaiting collection to administrators, who can mark them as collected. |
 
-Other route names are `home`, `catalog.product`, `contact`, `localization`, `dashboard`, and `stores.*`, `products.*`, and `sections.*` for administration (`index`, `create`, `store`, `edit`, and `update` where implemented). Contact is at `GET /contact`. Administration uses `/dashboard/stores`, `/dashboard/products`, and `/dashboard/sections`, with `/create` and `/{id}/edit` for applicable forms. Creation remains `PUT`, as do updates. The previous Catalan URLs are removed without redirects; update bookmarks and integrations before deployment.
+Other route names are `home`, `catalog.product`, `contact`, `localization`, `dashboard`, `admin.queue` (`/dashboard/queue`), and `stores.*`, `products.*`, and `sections.*` for administration (`index`, `create`, `edit`, and `stores.details`). Contact is at `GET /contact`. Administration uses `/dashboard/stores`, `/dashboard/products`, and `/dashboard/sections`, with `/create` and `/{id}/edit` for applicable forms; `stores.edit` edits inventory and `/dashboard/stores/{store}/details` edits store contact data. All administration routes are `GET`; changes are Livewire actions, so the former `PUT` and `POST` endpoints and the JSON queue response no longer exist. The previous Catalan URLs are removed without redirects; update bookmarks and integrations before deployment.
 
 The navigation includes a shopping list link with a line-count badge; guests are redirected to sign in. Adding from the product page (`ProductDetail::add`) shows a notification and updates the badge without leaving the page. `CartManager` reloads and locks the product and section and returns 404 if either is hidden. It finds the user's first open order, or creates one using the first store ordered by population name. It adds a product with quantity 1 if it is not already present; adding it again does not increase its quantity. Creating an order requires at least one store. Hiding a product or its section removes its lines from open carts, including carts belonging to other customers. Existing hidden lines were removed by an irreversible migration; see the [upgrade notes](upgrading.md#hidden-product-cart-cleanup).
 
@@ -116,7 +117,7 @@ Cart writes and account deletion lock the user row; updates and confirmation rel
 
 Application models and pivots use `HasUuids`; new keys are UUIDv7. Composite indexes cover `products(section_id, is_visible)` and `orders(user_id, is_open)`. Laravel's internal tables do not necessarily use the same key format.
 
-The schema rename migration preserved existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. Store forms use English field names: `name_ca`, `name_es`, `name_en`, `description_ca`, `description_es`, `description_en`, `images`, `remove_images`, `image_positions`, `price`, `section_id`, `is_visible`, `products`, and `store_id` as applicable. Old form field names are not accepted; update external clients. See the [upgrade notes](upgrading.md#store-schema-names) for the migration history and recovery precautions.
+The schema rename migration preserved existing records and foreign keys while replacing the original Catalan table and column names. Historical migration filenames remain unchanged so Laravel does not rerun them. Admin forms use English field names: `name_ca`, `name_es`, `name_en`, `description_ca`, `description_es`, `description_en`, `images`, `remove_images`, `image_positions`, `price`, `section_id`, `is_visible`, and `town`, `address`, `email`, and `phone` for stores. See the [upgrade notes](upgrading.md#store-schema-names) for the migration history and recovery precautions.
 
 | Previous table | Current table |
 | --- | --- |
@@ -189,14 +190,14 @@ All Eloquent models define `$fillable` to prevent unauthorized property assignme
 
 Administrative routes enforce authorization via `EnsureUserIsAdmin` middleware:
 - The middleware returns 404 for guests and non-administrators and allows authenticated administrators
-- Controllers also contain explicit checks where protected operations require it
+- Admin Livewire components repeat the administrator check on every request
 - Order operations verify ownership before modification
 - All data-modifying operations check permissions
 
 ### Input Validation
 
 All user inputs are validated:
-- Form Requests in `app/Http/Requests/` validate store administration input and `AdminRequest` also authorizes administrators; storefront Livewire components validate their own input and check order ownership
+- Livewire components validate their own input (shared catalog rules are in `app/Support/CatalogRules.php`); storefront components also check order ownership
 - Product and section creation requires validation
 - Cart updates validate quantities (0-10 range) and store existence
 - Product prices and store inventory quantities cannot exceed 1,000,000

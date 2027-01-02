@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Admin\PendingOrders;
 use App\Livewire\Storefront\Cart;
 use App\Models\Order;
 use App\Models\Product;
@@ -94,9 +95,9 @@ test('only administrators can review and mark confirmed orders as collected', fu
     $admin->forceFill(['admin' => true])->save();
 
     $this->get(route('admin.orders.pending'))->assertNotFound();
-    $this->post(route('admin.orders.collect', $pending))->assertNotFound();
+    Livewire::test(PendingOrders::class)->assertStatus(404);
     $this->actingAs($customer)->get(route('admin.orders.pending'))->assertNotFound();
-    $this->post(route('admin.orders.collect', $pending))->assertNotFound();
+    Livewire::test(PendingOrders::class)->assertStatus(404);
     $this->assertDatabaseHas('orders', ['id' => $pending->id, 'collected_at' => null]);
 
     $this->actingAs($admin)->get(route('admin.orders.pending'))
@@ -110,22 +111,21 @@ test('only administrators can review and mark confirmed orders as collected', fu
         ->assertSee('24.60')
         ->assertDontSee($cart->id)
         ->assertDontSee($collected->id)
-        ->assertSee(route('admin.orders.collect', $pending));
-    $this->get(route('admin.orders.collect', $pending))->assertMethodNotAllowed();
-    $this->post(route('admin.orders.collect', $cart))->assertNotFound();
+        ->assertSee("collect('{$pending->id}')", false);
+    Livewire::test(PendingOrders::class)->call('collect', $cart->id)->assertStatus(404);
     Log::spy();
-    $this->post(route('admin.orders.collect', $pending))
-        ->assertRedirect(route('admin.orders.pending'))
-        ->assertSessionHas('status', __('cart.collection_saved'));
+    $component = Livewire::test(PendingOrders::class)
+        ->call('collect', $pending->id)
+        ->assertSet('status', __('cart.collection_saved'))
+        ->assertDontSee($pending->id);
     Log::shouldHaveReceived('info')
         ->with('Order collection recorded.', ['order_id' => $pending->id]);
 
     $timestamp = $pending->fresh()->collected_at;
     expect($timestamp)->not->toBeNull();
     $this->travel(1)->minute();
-    $this->post(route('admin.orders.collect', $pending))
-        ->assertRedirect(route('admin.orders.pending'))
-        ->assertSessionHas('status', __('cart.already_collected'));
+    $component->call('collect', $pending->id)
+        ->assertSet('status', __('cart.already_collected'));
     expect($pending->fresh()->collected_at->equalTo($timestamp))->toBeTrue();
     $this->get(route('admin.orders.pending'))->assertDontSee($pending->id)->assertSee($anonymous->id);
     $this->actingAs($customer)->get(route('orders.history'))->assertSee($pending->id)->assertSee(__('cart.collected'));
@@ -154,7 +154,7 @@ test('confirmed orders enter the collection queue without changing stock again o
     Livewire::test(Cart::class)->call('confirm')->assertRedirect(route('orders.show', $order));
     $this->get(route('orders.history'))->assertSee($order->id)->assertSee(__('cart.awaiting_collection'));
     $this->actingAs($admin)->get(route('admin.orders.pending'))->assertSee($order->id);
-    $this->post(route('admin.orders.collect', $order))->assertRedirect(route('admin.orders.pending'));
+    Livewire::test(PendingOrders::class)->call('collect', $order->id)->assertSet('status', __('cart.collection_saved'));
     $this->assertDatabaseHas('store_inventory', ['store_id' => $store->id, 'product_id' => $product->id, 'quantity' => 2]);
     $this->actingAs($customer)->get(route('orders.history'))->assertSee($order->id)->assertSee(__('cart.collected'));
 });

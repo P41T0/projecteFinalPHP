@@ -4,7 +4,7 @@ This document describes where each responsibility lives and which path an HTTP r
 
 ## Overview
 
-The project is a Laravel application using Blade and Livewire components. Laravel manages routes and service registration, controllers prepare domain operations, models represent entities and relationships, and views render the interface.
+The project is a Laravel application using Blade and Livewire components. Laravel manages routes and service registration, Livewire components prepare domain operations, models represent entities and relationships, and views render the interface.
 
 ```text
 HTTP request
@@ -41,35 +41,38 @@ TLS with a self-signed certificate; production expects an external TLS proxy.
 
 The main route files are:
 
-- `routes/web.php`: storefront Livewire pages, locale, and administration controller routes.
+- `routes/web.php`: storefront and administration Livewire pages, health checks, and locale.
 - `routes/settings.php`: Livewire user and account settings pages.
 - `routes/console.php`: custom Artisan commands.
 
 The global `EnsureHttps` middleware follows proxy detection and redirects insecure requests when HTTPS enforcement is enabled. The web middleware group includes `SetLocale` and `SetSecurityHeaders`. `EnsureUserIsAdmin` implements the `admin` alias and returns 404 for guests and non-administrators. Individual routes may additionally require `auth`, `verified`, or `password.confirm`.
 
-Cart and order changes use `POST` or `PUT`; `GET` routes must not change data (the language switcher only stores a session preference). Some creation routes use `PUT`, so do not assume REST semantics. Before adding a route, review the existing names and verbs and preserve authorization.
+Cart, order, and administration changes are Livewire actions (`POST` requests); `GET` routes must not change data (the language switcher only stores a session preference). Before adding a route, review the existing names and verbs and preserve authorization.
 
 ## Controllers
 
-Controllers are in `app/Http/Controllers/` and group operations by domain:
+Controllers in `app/Http/Controllers/` only handle requests that are not pages:
 
 | Controller | Responsibility |
 | --- | --- |
-| `ProductController` | Product selection, creation, editing, and image uploads. |
-| `SectionController` | Section selection and management. |
-| `StoreController` | Store selection and inventory editing. |
-| `OrderController` | Pending collections and marking orders as collected. |
+| `HealthController` | Liveness and readiness checks. |
 | `LocalizationController` | Locale changes between `ca`, `es`, and `en`. |
-| `Controller` | Base controller and administrator helper. |
 
-Form Requests in `app/Http/Requests/` validate incoming store data:
+Livewire components raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
 
-| Request | Used by |
+## Administration components
+
+Full-page Livewire components in `app/Livewire/Admin/` with views in `resources/views/livewire/admin/`:
+
+| Component | Responsibility |
 | --- | --- |
-| `AdminRequest` | Base class that authorizes administrators. |
-| `ProductRequest`, `SectionRequest`, `InventoryRequest` | Product, section, and inventory changes. |
+| `ProductIndex`, `ProductForm` | Product search and filters, creation, editing, and image gallery uploads. |
+| `SectionIndex`, `SectionForm` | Section list, creation, and editing. |
+| `StoreIndex`, `StoreForm`, `StoreInventoryForm` | Store list, contact data, and inventory quantities. |
+| `PendingOrders` | Confirmed orders awaiting collection. |
+| `QueueStatus` | Queue sizes and failed jobs. |
 
-Controllers and Livewire components raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
+All use `App\Livewire\Concerns\AuthorizesAdmin`. `App\Support\CatalogRules` holds the shared translation and image validation rules.
 
 ## Storefront components
 
@@ -88,7 +91,7 @@ Full-page Livewire components in `app/Livewire/Storefront/` with views in `resou
 
 ## Application actions
 
-`app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while components and controllers remain responsible for authorization, messages, and redirects. `app/Actions/Products/ProductImageManager.php` owns product gallery changes and the five-image limit.
+`app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while components and controllers remain responsible for authorization, messages, and redirects. `app/Actions/Products/SaveProduct.php` creates and updates products (including inventory rows for new products), and `ProductImageManager.php` owns product gallery changes and the five-image limit.
 
 ## Models and database
 
@@ -115,7 +118,7 @@ Files in `database/migrations/` define the schema, query indexes, identifier mig
 ### Blade and Livewire views
 
 - `resources/views/livewire/storefront/` contains the storefront pages.
-- `resources/views/products/`, `sections/`, `stores/`, and `orders/` contain administration screens.
+- `resources/views/livewire/admin/` contains administration screens; shared admin tabs, translated fields, form actions, and notices are in `resources/views/components/admin/`.
 - `resources/views/components/` contains reusable components such as language switching and passkeys. Shared storefront building blocks are `price`, `product-card`, `page-header`, `empty-state`, `pagination`, `toasts` (notifications raised with the `toast` browser event), and `bottom-navigation` (the fixed navigation shown below the `lg` breakpoint).
 - `resources/views/pages/` contains authentication and Livewire account pages.
 - `resources/views/layouts/` contains all application and authentication layouts, used as `<x-layouts::app>` and `<x-layouts::auth>`. The authentication layouts use the green storefront theme.
@@ -139,7 +142,7 @@ Application interface translations use English `file.key` identifiers in matchin
 1. The `Catalog` component loads visible sections and their visible products.
 2. Its view selects the name and description for the active locale.
 3. Administration routes pass through the `admin` middleware.
-4. Product and section controllers validate and persist changes.
+4. Admin Livewire components validate and persist changes.
 5. Creating a product and associating every existing store with zero inventory is transactional. Hiding a product or section, or moving a product into a hidden section, removes affected open-cart lines.
 
 Visibility filters the storefront catalog; direct access to a product detail is not an access restriction.

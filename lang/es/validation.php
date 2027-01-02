@@ -215,6 +215,7 @@ return [
         'products' => 'productos',
         'products.*' => 'cantidad',
         'store_id' => 'tienda',
+        'town' => 'población',
         'address' => 'dirección',
         'age' => 'edad',
         'body' => 'contenido',

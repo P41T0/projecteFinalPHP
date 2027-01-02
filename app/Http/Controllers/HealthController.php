@@ -36,19 +36,4 @@ class HealthController extends Controller
             return response()->json(['status' => 'not_ready'], 503);
         }
     }
-
-    public function queue(): JsonResponse
-    {
-        $queues = [];
-        foreach (['default', 'high', 'low'] as $queue) {
-            $queues[$queue] = (int) Queue::size($queue);
-        }
-
-        $failed = DB::table('failed_jobs')->count();
-
-        return response()->json([
-            'queues' => $queues,
-            'failed_jobs' => $failed,
-        ]);
-    }
 }

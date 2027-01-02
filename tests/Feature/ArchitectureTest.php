@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Order;
 use App\Models\User;
 use App\Policies\AdminPolicy;
@@ -33,8 +34,13 @@ test('the application registers explicit policies', function () {
         ->and(Gate::getPolicyFor(Order::class))->toBeInstanceOf(OrderPolicy::class);
 });
 
-test('controllers do not use raw SQL', function () {
-    foreach (glob(app_path('Http/Controllers/*.php')) ?: [] as $file) {
+test('controllers and Livewire components do not use raw SQL', function () {
+    $files = [
+        ...glob(app_path('Http/Controllers/*.php')) ?: [],
+        ...glob(app_path('Livewire/*/*.php')) ?: [],
+        ...glob(app_path('Actions/*/*.php')) ?: [],
+    ];
+    foreach ($files as $file) {
         if (str_ends_with($file, '/HealthController.php') || str_ends_with($file, '\\HealthController.php')) {
             continue;
         }
@@ -43,6 +49,16 @@ test('controllers do not use raw SQL', function () {
             ->not->toContain('DB::raw')
             ->and($content)->not->toContain('DB::select')
             ->and($content)->not->toContain('DB::statement');
+    }
+});
+
+test('every administration component checks the administrator on each request', function () {
+    $files = glob(app_path('Livewire/Admin/*.php')) ?: [];
+    expect($files)->not->toBeEmpty();
+
+    foreach ($files as $file) {
+        $class = 'App\\Livewire\\Admin\\'.basename($file, '.php');
+        expect(class_uses_recursive($class))->toContain(AuthorizesAdmin::class);
     }
 });
 

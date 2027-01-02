@@ -2,10 +2,15 @@
 
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LocalizationController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\SectionController;
-use App\Http\Controllers\StoreController;
+use App\Livewire\Admin\PendingOrders;
+use App\Livewire\Admin\ProductForm;
+use App\Livewire\Admin\ProductIndex;
+use App\Livewire\Admin\QueueStatus;
+use App\Livewire\Admin\SectionForm;
+use App\Livewire\Admin\SectionIndex;
+use App\Livewire\Admin\StoreForm;
+use App\Livewire\Admin\StoreIndex;
+use App\Livewire\Admin\StoreInventoryForm;
 use App\Livewire\Storefront\Cart;
 use App\Livewire\Storefront\Catalog;
 use App\Livewire\Storefront\Contact;
@@ -37,33 +42,23 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/orders/{order}', OrderConfirmation::class)->name('orders.show');
 });
 
-// Administration
+// Administration: changes are made through Livewire actions, which repeat the administrator check.
 Route::middleware('admin')->prefix('dashboard')->group(function () {
-    Route::get('/queue', [HealthController::class, 'queue'])->name('admin.queue');
-    Route::get('/orders', [OrderController::class, 'pending'])->name('admin.orders.pending');
-    Route::post('/orders/{order}/collect', [OrderController::class, 'collect'])->name('admin.orders.collect');
+    Route::livewire('/queue', QueueStatus::class)->name('admin.queue');
+    Route::livewire('/orders', PendingOrders::class)->name('admin.orders.pending');
 
-    Route::controller(StoreController::class)->name('stores.')->group(function () {
-        Route::get('/stores', 'index')->name('index');
-        Route::get('/stores/{store}/edit', 'edit')->name('edit');
-        Route::put('/stores/{store}', 'update')->name('update');
-    });
+    Route::livewire('/stores', StoreIndex::class)->name('stores.index');
+    Route::livewire('/stores/create', StoreForm::class)->name('stores.create');
+    Route::livewire('/stores/{store}/edit', StoreInventoryForm::class)->name('stores.edit');
+    Route::livewire('/stores/{store}/details', StoreForm::class)->name('stores.details');
 
-    Route::controller(ProductController::class)->name('products.')->group(function () {
-        Route::get('/products', 'index')->name('index');
-        Route::get('/products/create', 'create')->name('create');
-        Route::put('/products', 'store')->name('store');
-        Route::get('/products/{product}/edit', 'edit')->name('edit');
-        Route::put('/products/{product}', 'update')->name('update');
-    });
+    Route::livewire('/products', ProductIndex::class)->name('products.index');
+    Route::livewire('/products/create', ProductForm::class)->name('products.create');
+    Route::livewire('/products/{product}/edit', ProductForm::class)->name('products.edit');
 
-    Route::controller(SectionController::class)->name('sections.')->group(function () {
-        Route::get('/sections', 'index')->name('index');
-        Route::get('/sections/create', 'create')->name('create');
-        Route::put('/sections', 'store')->name('store');
-        Route::get('/sections/{section}/edit', 'edit')->name('edit');
-        Route::put('/sections/{section}', 'update')->name('update');
-    });
+    Route::livewire('/sections', SectionIndex::class)->name('sections.index');
+    Route::livewire('/sections/create', SectionForm::class)->name('sections.create');
+    Route::livewire('/sections/{section}/edit', SectionForm::class)->name('sections.edit');
 });
 
 require __DIR__.'/settings.php';
