@@ -2,10 +2,21 @@
 
 namespace App\Providers;
 
+use App\Models\Order;
 use App\Models\Passkey;
+use App\Models\Product;
+use App\Models\Section;
+use App\Models\Store;
+use App\Models\User;
+use App\Policies\AdminPolicy;
+use App\Policies\CatalogPolicy;
+use App\Policies\OrderPolicy;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passkeys\Passkeys;
@@ -26,6 +37,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Gate::policy(User::class, AdminPolicy::class);
+        Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(Product::class, CatalogPolicy::class);
+        Gate::policy(Section::class, CatalogPolicy::class);
+        Gate::policy(Store::class, CatalogPolicy::class);
     }
 
     protected function configureDefaults(): void
@@ -47,5 +63,17 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null
         );
+
+        DB::listen(function (QueryExecuted $query): void {
+            if ($query->time < 500) {
+                return;
+            }
+
+            Log::warning('Slow database query.', [
+                'duration_ms' => $query->time,
+                'connection' => $query->connectionName,
+                'sql' => $query->sql,
+            ]);
+        });
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
+use App\Jobs\GenerateProductImageVariant;
+use App\Jobs\ScanUploadedImage;
 use App\Models\Product;
 use App\Models\Section;
 use App\Models\Store;
@@ -25,7 +27,7 @@ class ProductController extends Controller
      */
     public function index(): View
     {
-        $product = Product::all();
+        $product = Product::query()->orderBy('name_en')->paginate(30);
 
         return view('products.select', ['products' => $product]);
     }
@@ -67,11 +69,6 @@ class ProductController extends Controller
 
         return redirect()->route('products.index');
     }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(Product $product): void {}
 
     /**
      * Show the form for editing the specified resource.
@@ -139,6 +136,7 @@ class ProductController extends Controller
     private function saveProduct(Product $product, ?UploadedFile $image, bool $attachStores): void
     {
         $path = $image ? $this->storeImage($image) : null;
+        $previousPath = $attachStores ? null : $product->image;
         $attributes = array_intersect_key($product->getAttributes(), array_flip([
             'name_ca', 'name_es', 'name_en', 'description_ca', 'description_es', 'description_en',
             'section_id', 'price', 'is_visible',
@@ -171,13 +169,18 @@ class ProductController extends Controller
                 Log::error('Unable to remove a product image after a failed save.', ['path' => $path]);
             }
         }
-    }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Product $product): void
-    {
-        $this->authorizeAdmin();
+        if ($path !== null && $previousPath !== null && $previousPath !== $path
+            && ! Storage::disk('public')->delete($previousPath)) {
+            Log::warning('Unable to remove the replaced product image.', ['path' => $previousPath]);
+        }
+
+        if ($path !== null && is_string(config('integrations.clamav.host')) && config('integrations.clamav.host') !== '') {
+            dispatch(new ScanUploadedImage($path));
+        }
+
+        if ($path !== null) {
+            dispatch(new GenerateProductImageVariant($path));
+        }
     }
 }

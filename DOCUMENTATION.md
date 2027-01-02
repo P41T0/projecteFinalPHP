@@ -108,7 +108,7 @@ Use [docs/validation.md](docs/validation.md) to select the right test file and t
 - Application entities and pivots use UUIDv7 identifiers; framework-owned internal tables retain their Laravel formats.
 - Passkeys require HTTPS or `localhost`, and `APP_KEY` must remain stable.
 - Product uploads accept JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 x 4096 pixels.
-- Original uploaded files are retained and are not re-encoded or sanitized.
+- Original uploaded files are retained and are not re-encoded or sanitized. Successful replacements remove the previous file.
 - Docker Compose persists MySQL data and `storage/app/public` uploads in volumes.
 - Production uses [compose.prod.yaml](compose.prod.yaml); see the [README](README.md#production-with-docker).
 - The current cart and order flow does not implement payment, inventory reservation, or stock deduction.

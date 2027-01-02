@@ -40,7 +40,7 @@ Laravel follows its standard default and discards deprecation logs when `LOG_DEP
 
 Administrators can optionally upload an image when creating or editing a product. The server accepts JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 × 4096 pixels, checks the detected type and dimensions, and attempts to decode the image with GD. Files are stored on Laravel's public disk under generated names and content-derived extensions.
 
-The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated, and replacing an image does not remove the previous file.
+The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated. Replacing an image removes the previous file after the database transaction succeeds; a deletion failure is logged without rejecting the successful catalog update.
 
 Image URLs come from the public disk: `APP_URL` followed by `/storage`, unless `PUBLIC_STORAGE_URL` sets another base URL. The Content Security Policy allows images from that origin. A local installation needs `php artisan storage:link` to expose the public disk; the Docker image already includes the link.
 
@@ -56,7 +56,7 @@ The frontend uses Vite Plus and pnpm 12.31.0. Install dependencies with `pnpm in
 
 ## Database migrations
 
-There are currently no pending migrations for the project. Docker Compose continues to run `php artisan migrate --force` at startup so future releases can apply newly added migrations. The [upgrade notes](docs/upgrading.md) preserve the context and deployment precautions for the completed one-time schema and data migrations, including for installations updating from an older version.
+Docker Compose runs `php artisan migrate --force` in a dedicated migration service before starting application containers and queue workers. The [upgrade notes](docs/upgrading.md) describe schema and data migrations and their deployment precautions, including the irreversible normalization of negative inventory and price values.
 
 ## Running with Docker
 
@@ -78,6 +78,12 @@ Docker Compose runs the Laravel application with Apache, a persistent MySQL data
    docker compose up --build -d
    ```
 
+The local Compose configuration separates startup work from the application
+container. `migrate` runs migrations and the demonstration seeder once each
+container project starts, while `worker` runs Redis-backed queue jobs. The
+application waits for the migration service and exposes liveness and readiness
+checks at `/up` and `/health/ready`.
+
 The application is available at <http://localhost:8080>. Database migrations and seeders run when the application container starts. Use `docker compose down` to stop the services; MySQL and Redis data remain in the `db_data` and `redis_data` volumes.
 
 Uploaded files are kept in the `uploads` volume, mounted at `storage/app/public`. **If a container created before this volume existed holds uploads, copy them out before recreating it**, then copy them into the new container:
@@ -90,9 +96,25 @@ docker compose cp ./uploads-backup/. app:/var/www/html/storage/app/public
 
 `compose.yaml` is for local development only: it seeds demonstration accounts with known passwords. It runs Redis for cache, sessions, and queues; Redis data is stored in the `redis_data` volume.
 
+Optional free Docker profiles add containerized infrastructure:
+
+```powershell
+docker compose --profile object-storage up -d rustfs rustfs-init
+docker compose --profile security-tools up -d clamav
+docker compose --profile observability up -d jaeger otel-collector
+docker compose --profile backup up -d backup
+docker compose --profile load-test run --rm k6
+```
+
+- RustFS provides S3-compatible product storage on ports 9000/9001.
+- ClamAV provides asynchronous TCP malware scanning on port 3310.
+- Jaeger is available at <http://127.0.0.1:16686> with OTLP collection on port 4318.
+- k6 runs public-route load tests with 10 VUs for 30 seconds.
+- The backup profile writes daily MySQL dumps to a Docker volume and retains seven days.
+
 ## Production with Docker
 
-[`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads, MySQL, and Redis data in volumes, and publishes the application only on `127.0.0.1:8080`. Redis is password-protected and only reachable on the internal Compose network. Put a TLS-terminating reverse proxy in front of the application.
+[`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads, MySQL, and Redis data in volumes, and publishes Nginx only on `127.0.0.1:8080`. PHP-FPM is private to the Compose network, and Redis is password-protected and private. Put a TLS-terminating reverse proxy in front of Nginx.
 
 Create a `.env.production` file (ignored by Git and excluded from the image) with these values:
 
@@ -101,6 +123,7 @@ Create a `.env.production` file (ignored by Git and excluded from the image) wit
 | `APP_KEY` | Required. Generate it once and keep it stable. |
 | `APP_URL` | Required. The public HTTPS origin. |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | Required. Use strong, unique passwords. |
+| `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD` | Optional migration-only credentials. Falls back to `DB_USERNAME` and `DB_PASSWORD` when omitted. |
 | `REDIS_PASSWORD` | Required. Use a strong, unique password for the internal Redis service. |
 | `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges of the reverse proxy, as seen by the container. Without it, Laravel does not detect HTTPS behind the proxy. |
 | `PUBLIC_STORAGE_URL` | Optional base URL for product images. |
@@ -111,13 +134,19 @@ Create a `.env.production` file (ignored by Git and excluded from the image) wit
 docker compose --env-file .env.production -f compose.prod.yaml up --build -d
 ```
 
-Migrations run at startup. Because nothing is seeded, the database starts without stores or users: register the first account and set its `admin` column to `1`, and insert stores directly in the database (the interface cannot create them, and ordering requires at least one).
+The dedicated `migrate` service runs migrations before the application or
+queue worker starts. It never runs the seeder. Because nothing is seeded, the
+database starts without stores or users: register the first account and set its
+`admin` column to `1`, and insert stores directly in the database (the interface
+cannot create them, and ordering requires at least one).
 
 The Compose project is named `botiga-prod`, so its volumes are new and empty. An existing deployment must back up its database and uploads and restore them into these volumes. Before switching an existing installation from database-backed queues, let its queued jobs finish on the old version; jobs are not migrated to Redis. Existing database-backed sessions are not copied, so users must sign in again after deployment. Redis queue and session data are persisted in its dedicated volume.
 
 Requests for hosts other than the `APP_URL` host and its subdomains are rejected; see the [architecture guide](docs/architecture.md#trusted-hosts).
 
-The storefront and open-order lookup use composite database indexes. These indexes are included in the current schema; Docker Compose applies any future migrations automatically on startup.
+The storefront, order history, pending collections, and inventory lookups use composite database indexes. The dedicated Compose migration service applies future migrations before application containers and queue workers start.
+
+Operational outage procedures are collected in [docs/runbooks.md](docs/runbooks.md).
 
 ## Testing
 

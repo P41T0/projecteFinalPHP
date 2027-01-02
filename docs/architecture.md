@@ -6,21 +6,61 @@ This document describes the current implementation, not a specification of futur
 
 `public/index.php` starts Laravel. `bootstrap/app.php` loads `routes/web.php` and `routes/console.php`, registers `/up`, and adds `SetLocale` to the web middleware group. Store routes call controllers that return Blade views. Account pages are Livewire components registered in `routes/settings.php`; Fortify configures authentication views in `app/Providers/FortifyServiceProvider.php`.
 
-The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry points declared in `vite.config.js`; `resources/js/passkeys.js` integrates the WebAuthn client. Product and section views select text columns according to the active locale.
+`/health/live` is a process-liveness endpoint. `/health/ready` verifies one database query and one cache read/write before returning success. Compose starts migration and queue-worker services separately from the application container. Redis cache, session, and queue roles use logical Redis databases 1, 2, and 3 respectively.
+
+Production uses Nginx in front of PHP-FPM. Apache remains the simple local
+development image. Every web response carries a bounded `X-Request-ID`;
+production stderr logs can use Monolog JSON formatting.
+
+Redis uses a 512 MiB memory limit with `noeviction` so cache growth cannot
+silently remove queued work or session keys. Administrators and inventory
+pages use paginated collections instead of loading all catalog records.
+
+The storefront cache miss uses a short distributed lock to reduce stampedes.
+Catalog image URLs are resolved when the cache payload is built, and Blade
+cards specify dimensions and asynchronous decoding. Request completion logs
+contain the request ID, method, path, status, duration, and response size.
+Database queries lasting at least 500 milliseconds emit a warning with SQL text
+and connection name, but no query bindings or credentials.
+
+Free opt-in Docker profiles provide RustFS S3-compatible storage, ClamAV
+upload scanning, Jaeger/OpenTelemetry tracing, k6 load tests, and scheduled
+MySQL snapshots. These services remain disabled by default and use no external
+account or paid API.
+
+Fortify and passkeys regenerate the session after authentication. Registration,
+password-reset, and passkey routes use a per-IP or per-IP/email rate limiter.
+The CSP blocks dynamic evaluation and unapproved inline scripts while retaining
+nonce support and explicit image origins. Livewire uses its CSP-safe Alpine
+build so interactive expressions work without allowing `unsafe-eval`. Signed
+requests for secrets or images are provider decisions; no in-repository secret
+or CDN credential is assumed.
+
+Collection and account-deletion actions emit redacted audit log entries that
+contain resource identifiers but not passwords, credentials, or personal form
+data.
+
+The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry points declared in `vite.config.js`; `resources/js/passkeys.js` integrates the WebAuthn client. Instrument Sans is bundled locally with Fontsource, so fonts do not require a third-party origin or a CSP exception. Product and section views select text columns according to the active locale.
 
 ## Catalog and administration
 
 The home page (`home`) loads sections and eagerly loads visible products for visible sections; the view filters hidden items. Product detail is public and displays inventory by store at `GET /products/{product}` (`catalog.product`). Direct access to a product detail does not apply the visibility filter, so visibility is not an access restriction.
 
-The home page caches visible section and product data as arrays for 60 seconds, preserving Laravel's default restriction on unserializing cached PHP objects. Creating or updating a product or section invalidates that cache. It does not contain inventory; order confirmation always checks and updates the authoritative MySQL inventory inside its transaction.
+The home page caches visible section and product data as arrays under a versioned key for 60 seconds, preserving Laravel's default restriction on unserializing cached PHP objects. Creating or updating a product or section invalidates that cache. It does not contain inventory; order confirmation always checks and updates the authoritative MySQL inventory inside its transaction.
 
 Administration routes in `routes/web.php` use the `admin` middleware. `EnsureUserIsAdmin` calls `User::isAdmin()` and returns 404 for both guests and non-administrators. Administrators can create and edit products and sections and edit inventory quantities for existing stores. Empty controller methods do not imply that store creation or deletion is implemented.
 
-New products and sections are hidden by default. Hiding a product or section, or moving a product to a hidden section, removes the affected lines from all open carts within the same transaction. The edit forms warn administrators; confirmed orders remain unchanged, and making an item visible again does not restore removed lines. Creating a product and associating it with each existing store at zero inventory is transactional. A newly uploaded image is removed if the database transaction fails, with cleanup failures logged. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated and replacing an image does not delete the previous file.
+New products and sections are hidden by default. Hiding a product or section, or moving a product to a hidden section, removes the affected lines from all open carts within the same transaction. The edit forms warn administrators; confirmed orders remain unchanged, and making an item visible again does not restore removed lines. Creating a product and associating it with each existing store at zero inventory is transactional. A newly uploaded image is removed if the database transaction fails, with cleanup failures logged. A successful replacement removes the previous stored file. Product image uploads are limited to JPEG, PNG, GIF, or WebP, with a maximum size of 2 MiB and dimensions of 4096 × 4096 pixels. The server checks the detected type and dimensions and attempts to decode the image with PHP GD, then stores the original file on Laravel's public disk under a generated name and content-derived extension. GIF animation is preserved, but these checks do not re-encode or sanitize image contents. Existing uploads are not revalidated.
 
 Catalog cards and product detail pages use a bundled placeholder when an image is unassigned or its file is missing from the public disk. Available product images use `Storage::disk('public')->url()`, so their URLs follow `APP_URL` or the optional `PUBLIC_STORAGE_URL`. A local installation needs `php artisan storage:link`; the Docker image includes the link, and both Compose files store uploads in the `uploads` volume. See the [README](../README.md#running-with-docker) before replacing an older app container.
 
 ## Orders
+
+Cart additions, updates, confirmation, and collection mutations are
+coordinated by `app/Actions/Cart/CartManager.php`. Controllers authorize the
+request and translate its result into a redirect or validation response. The
+action retains MySQL row locking, stable lock order, transaction retries, exact
+price snapshots, and inventory decrements in one domain boundary.
 
 Purchase routes require authentication. Requests that change an order use CSRF-protected `POST` (or `PUT`) routes; `GET` routes only display it.
 
@@ -97,6 +137,11 @@ Password sign-in reports the same localized username-or-password error for an un
 
 Passkeys are optional and require HTTPS or localhost. `APP_URL` must match the origin and `APP_KEY` must remain stable. Fortify actions and shared validation are in `app/Actions/Fortify/` and `app/Concerns/`.
 
+Email verification is enabled. New or changed email addresses must complete the
+signed verification route before `verified` account routes can be used.
+Password and two-factor changes regenerate the session ID. Passkey deletion
+and account deletion also invalidate or rebind the authentication session.
+
 Account deletion rechecks the password under a user-row lock, removes the user's database sessions, password-reset tokens and passkeys, detaches their orders, and deletes the user in one transaction. Other session drivers cannot authenticate the deleted user on a later request. Orders and their lines remain, as may data in backups, logs, and requests already in progress; this is not guaranteed legal anonymization. See the [upgrade notes](upgrading.md#order-prices-and-account-deletion).
 
 `/lang/{locale}` accepts `ca`, `en`, and `es`, stores `locale` in the session, and redirects back only when the previous URL uses the same host; otherwise it redirects to the home page. `SetLocale` migrates the former `idioma` session key without overriding a newer `locale` value and applies the selected or configured locale to each web request. Errors raised by a matched web route use that locale; requests for unmatched URLs do not pass through the web middleware group and may use the configured default locale instead.
@@ -114,7 +159,7 @@ The application implements comprehensive security measures:
 - `X-Frame-Options: SAMEORIGIN` - Prevents cross-origin framing
 - `X-XSS-Protection: 1; mode=block` - Mitigates XSS attacks
 - `Strict-Transport-Security: max-age=31536000` - Enforces HTTPS; sent only on HTTPS requests
-- `Content-Security-Policy` - Prevents injection attacks; images are limited to the application and the public disk origin
+- `Content-Security-Policy` - Prevents injection attacks; images are limited to the application and the public disk origin, and dynamic code evaluation is disabled
 - `Referrer-Policy` - Controls referrer information
 
 ### Trusted Hosts
@@ -142,6 +187,7 @@ All user inputs are validated:
 - Cart updates validate quantities (0-10 range) and store existence
 - Product prices and store inventory quantities cannot exceed 1,000,000
 - Order confirmation validates order state and ownership
+- Cart mutation and order confirmation routes use per-user request throttles
 
 ### Database Security
 

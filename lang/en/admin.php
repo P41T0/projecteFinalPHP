@@ -36,4 +36,5 @@ return [
     'invalid_store_products' => 'One or more products do not belong to this store.',
     'product_saved' => 'Product saved!',
     'section_saved' => 'Section saved!',
+    'queue_status' => 'Queue status',
 ];

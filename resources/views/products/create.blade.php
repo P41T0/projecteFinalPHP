@@ -66,7 +66,7 @@
                     <select class="px-4 py-3 w-full rounded-full" name="section_id">
                         @foreach ($sections as $section)
                             <option value="{{ $section->id }}">
-                                {{ $section->name_ca }}</option>
+                                {{ \App\Support\LocalizedCatalogText::name($section) }}</option>
                         @endforeach
                     </select>
 

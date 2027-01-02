@@ -9,7 +9,7 @@ Thank you for contributing. Please keep changes focused and explain the problem 
 3. Create a branch for your change and make focused commits.
 4. Add or update tests for behavior changes and update relevant documentation and translations.
 
-Take care with `composer setup`: it generates an application key and runs migrations. Docker Compose also runs migrations and the demonstration seeder on application startup. Never use these commands against shared or production data without understanding their effects.
+Take care with `composer setup`: it generates an application key and runs migrations. Docker Compose runs migrations and the local demonstration seeder in dedicated startup services. Never use these commands against shared or production data without understanding their effects.
 
 ## Branch and pull request naming
 

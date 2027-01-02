@@ -2,6 +2,7 @@
 
 use App\Concerns\PasswordValidationRules;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -32,6 +33,8 @@ new class extends Component {
         Auth::user()->update([
             'password' => $validated['password'],
         ]);
+
+        Session::regenerate();
 
         $this->reset('current_password', 'password', 'password_confirmation');
 

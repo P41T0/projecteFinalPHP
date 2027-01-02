@@ -18,7 +18,7 @@ class SectionController extends Controller
      */
     public function index(): View
     {
-        $section = Section::all();
+        $section = Section::query()->orderBy('name_en')->paginate(30);
 
         return view('sections.select', ['sections' => $section]);
     }
@@ -57,11 +57,6 @@ class SectionController extends Controller
 
         return redirect()->route('sections.index');
     }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(Section $section): void {}
 
     /**
      * Show the form for editing the specified resource.
@@ -106,13 +101,5 @@ class SectionController extends Controller
         Session::flash('message', __('admin.section_saved'));
 
         return redirect()->route('sections.index');
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Section $section): void
-    {
-        $this->authorizeAdmin();
     }
 }

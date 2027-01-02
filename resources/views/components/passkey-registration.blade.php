@@ -4,39 +4,7 @@
 
 {{-- Browser support controls whether the add button and registration form are available. --}}
 <div
-    x-data="{
-        supported: false,
-        showForm: false,
-        name: '',
-        loading: false,
-        error: null,
-        updateSupport() {
-            this.supported = Boolean(window.Passkeys?.isSupported());
-        },
-        init() {
-            this.updateSupport();
-            window.addEventListener('passkeys:ready', () => this.updateSupport(), { once: true });
-        },
-        async register() {
-            if (!this.name.trim()) return;
-
-            this.loading = true;
-            this.error = null;
-
-            try {
-                await window.Passkeys.register({ name: this.name.trim() });
-                this.name = '';
-                this.showForm = false;
-                await $wire.loadPasskeys();
-            } catch (error) {
-                if (!(error instanceof window.PasskeyUserCancelledError)) {
-                    this.error = error?.message || String(error);
-                }
-            } finally {
-                this.loading = false;
-            }
-        },
-    }"
+    x-data="passkeyRegistration"
 >
     <template x-if="!supported">
         <flux:text>{{ __('account.passkey_unsupported') }}</flux:text>

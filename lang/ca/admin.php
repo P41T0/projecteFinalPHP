@@ -36,4 +36,5 @@ return [
     'invalid_store_products' => 'Un o més productes no pertanyen a aquesta botiga.',
     'product_saved' => 'Producte desat!',
     'section_saved' => 'Secció desada!',
+    'queue_status' => 'Estat de la cua',
 ];

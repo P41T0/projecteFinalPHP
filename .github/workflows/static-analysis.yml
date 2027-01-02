@@ -34,7 +34,7 @@ jobs:
         run: composer install --no-interaction --no-progress
 
       - name: Run PHPStan
-        run: vendor/bin/phpstan analyse app --level=max --no-progress
+        run: vendor/bin/phpstan analyse app --level=max --no-progress --memory-limit=1G
 
   semgrep:
     name: Semgrep Security Scan

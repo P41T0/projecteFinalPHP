@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocalizationController;
 use App\Http\Controllers\OrderController;
@@ -7,6 +8,9 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\StoreController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/health/live', [HealthController::class, 'live'])->name('health.live');
+Route::get('/health/ready', [HealthController::class, 'ready'])->name('health.ready');
 
 // Public catalog
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -25,16 +29,23 @@ Route::middleware('auth')->group(function () {
     Route::get('/contact', [HomeController::class, 'contact'])->name('contact');
 
     Route::get('/cart', [OrderController::class, 'index'])->name('cart.show');
-    Route::post('/cart/products/{product}', [OrderController::class, 'add'])->name('cart.add');
-    Route::post('/cart/{order}', [OrderController::class, 'updateCart'])->name('cart.update');
+    Route::post('/cart/products/{product}', [OrderController::class, 'add'])
+        ->middleware('throttle:30,1')
+        ->name('cart.add');
+    Route::post('/cart/{order}', [OrderController::class, 'updateCart'])
+        ->middleware('throttle:30,1')
+        ->name('cart.update');
 
     Route::get('/orders', [OrderController::class, 'history'])->name('orders.history');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-    Route::post('/orders/{order}', [OrderController::class, 'confirm'])->name('orders.confirm');
+    Route::post('/orders/{order}', [OrderController::class, 'confirm'])
+        ->middleware('throttle:60,1')
+        ->name('orders.confirm');
 });
 
 // Administration
 Route::middleware('admin')->prefix('dashboard')->group(function () {
+    Route::get('/queue', [HealthController::class, 'queue'])->name('admin.queue');
     Route::get('/orders', [OrderController::class, 'pending'])->name('admin.orders.pending');
     Route::post('/orders/{order}/collect', [OrderController::class, 'collect'])->name('admin.orders.collect');
 

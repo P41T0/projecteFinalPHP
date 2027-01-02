@@ -9,10 +9,11 @@
 @foreach ($products as $product)
     <div class="m-2 rounded-xl border border-green-200 bg-white p-3 hover:bg-green-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800">
         <a href="{{route('products.edit', $product->id)}} ">
-        <p>{{$product->name_ca}} {{ $product->is_visible ? __('admin.visible') : __('admin.hidden') }}</p>
-        <p>{{$product->description_ca}}</p>
+        <p>{{ \App\Support\LocalizedCatalogText::name($product) }} {{ $product->is_visible ? __('admin.visible') : __('admin.hidden') }}</p>
+        <p>{{ \App\Support\LocalizedCatalogText::description($product) }}</p>
         </a>
     </div>
 @endforeach
+{{ $products->links() }}
 <a href="{{route('products.create')}}"><h1 class="m-2 rounded-xl bg-green-700 p-3 text-center font-medium text-white hover:bg-green-800 dark:bg-green-400 dark:text-green-950 dark:hover:bg-green-300">{{ __('admin.create_product') }}</h1></a>
 </x-layouts::app>

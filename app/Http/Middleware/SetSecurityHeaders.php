@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 class SetSecurityHeaders
@@ -14,6 +15,9 @@ class SetSecurityHeaders
      */
     public function handle(Request $request, Closure $next): Response
     {
+        $nonce = bin2hex(random_bytes(16));
+        $request->attributes->set('csp_nonce', $nonce);
+        Vite::useCspNonce($nonce);
         $response = $next($request);
 
         // Prevent browsers from MIME sniffing
@@ -25,8 +29,8 @@ class SetSecurityHeaders
         // Retain the legacy header for older browsers; current protections come from CSP.
         $response->headers->set('X-XSS-Protection', '1; mode=block');
 
-        // Inline scripts and eval remain allowed for existing frontend integrations.
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src {$this->imageSources()};");
+        // Dynamic code evaluation and unapproved inline scripts are blocked.
+        $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self' 'unsafe-inline'; img-src {$this->imageSources()};");
 
         // Browsers ignore HSTS over plain HTTP, so only send it on secure requests.
         if ($request->secure()) {

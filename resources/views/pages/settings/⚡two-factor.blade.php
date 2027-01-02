@@ -9,6 +9,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Support\Facades\Session;
 
 new class extends Component {
     #[Locked]
@@ -51,6 +52,7 @@ new class extends Component {
     public function enable(EnableTwoFactorAuthentication $enableTwoFactorAuthentication): void
     {
         $enableTwoFactorAuthentication(auth()->user());
+        Session::regenerate();
 
         if (! $this->requiresConfirmation) {
             $this->twoFactorEnabled = auth()->user()->hasEnabledTwoFactorAuthentication();
@@ -102,6 +104,7 @@ new class extends Component {
         $this->validate();
 
         $confirmTwoFactorAuthentication(auth()->user(), $this->code);
+        Session::regenerate();
 
         $this->closeModal();
 
@@ -124,6 +127,7 @@ new class extends Component {
     public function disable(DisableTwoFactorAuthentication $disableTwoFactorAuthentication): void
     {
         $disableTwoFactorAuthentication(auth()->user());
+        Session::regenerate();
 
         $this->twoFactorEnabled = false;
     }
@@ -340,18 +344,8 @@ new class extends Component {
 
                     <div
                         class="flex items-center space-x-2"
-                        x-data="{
-                            copied: false,
-                            async copy() {
-                                try {
-                                    await navigator.clipboard.writeText('{{ $manualSetupKey }}');
-                                    this.copied = true;
-                                    setTimeout(() => this.copied = false, 1500);
-                                } catch (e) {
-                                    console.warn('Could not copy to clipboard');
-                                }
-                            }
-                        }"
+                        x-data="twoFactorSetupKey"
+                        data-clipboard-text="{{ $manualSetupKey }}"
                     >
                         <div class="flex items-stretch w-full border rounded-xl dark:border-stone-700">
                             @empty($manualSetupKey)

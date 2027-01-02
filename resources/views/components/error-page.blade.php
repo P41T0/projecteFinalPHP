@@ -6,7 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $code }} — {{ $title }}</title>
-    @fluxAppearance
+    @fluxAppearance(['nonce' => request()->attributes->get('csp_nonce')])
     <style>
         :root { color-scheme: light; font-family: ui-sans-serif, system-ui, sans-serif; }
         :root.dark { color-scheme: dark; }

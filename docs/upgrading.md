@@ -1,6 +1,6 @@
 # Migration and upgrade notes
 
-This document records the non-trivial schema and data migrations that brought the project to its current state. All migrations pending at the time of this update have been applied. Keep these notes for deployments upgrading from older versions and for recovery planning; they are not a list of migrations still to run.
+This document records non-trivial schema and data migrations. Keep these notes for deployments upgrading from older versions and for recovery planning; check each installation's migration status to see what remains to run.
 
 Before deploying a future release, back up the database and follow the release's migration instructions. Check migration status before running migrations or rollbacks. Laravel can roll back an entire migration batch, and restoring a verified backup may be the only safe recovery for irreversible data changes.
 
@@ -43,3 +43,37 @@ Rollback refuses to remove the collection column once a collection has been reco
 The migration permanently removed hidden products and products in hidden sections from open carts, without changing confirmed orders. Hiding a product or section and moving a product to a hidden section also remove affected open-cart lines. Publishing it again does not restore those lines.
 
 The cleanup cannot be reversed; its rollback deliberately fails, and recovering removed lines requires restoring a backup. Do not mix application versions during deployment: an older instance can add hidden products back to a cart. Check migration batches before any rollback.
+
+## Query and inventory indexes
+
+The forward migration adds an order-history index and a unique inventory pair on
+`store_id` and `product_id`. It checks for duplicate inventory rows and refuses
+to apply the constraint if duplicates exist. Resolve those duplicates before
+retrying migration; the migration is reversible and does not change inventory
+values. Back up the database before applying or rolling back it as part of a
+deployment batch.
+
+## Nonnegative data constraints
+
+The migrations replace negative product prices, store inventory quantities,
+order-line quantities, and saved order-line prices with zero in the existing
+tables. This includes confirmed order lines and can change historical totals.
+Null saved prices and nonnegative values are preserved. Back up the database
+and stop application instances and workers before migrating; restoring the
+backup is the only way to recover the original negative values. A follow-up
+migration also performs the cleanup on installations that already ran the
+original migration.
+
+MySQL and MariaDB additionally receive `CHECK` constraints for these columns.
+SQLite skips the physical checks; application validation remains shared.
+MySQL schema changes are not transactional; the constraint migration can be
+retried after a partial failure. Rolling it back removes the checks but does not
+restore normalized data.
+
+## Inventory index rollback
+
+Rolling back the inventory uniqueness migration requires MySQL foreign keys to
+retain supporting indexes on `store_id` and `product_id`. The rollback creates
+those indexes before dropping `store_inventory_store_product_unique`. Verify
+the migration and foreign-key indexes on a disposable MySQL database before
+rolling back an existing installation.

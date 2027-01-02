@@ -45,5 +45,5 @@ For the internal directory map and request flow, read [docs/project-structure.md
 ## Execution precautions
 
 - `composer setup` generates an application key and runs migrations. Do not run it against an existing environment without checking the consequences. Changing `APP_KEY` affects encrypted data and passkeys.
-- Docker Compose runs migrations **and the seeder** when the application starts. The seeder creates demonstration data only when all tables it checks are empty; it is not production initialization.
+- Docker Compose runs migrations and the local demonstration seeder in dedicated startup services before application containers and queue workers start. The seeder creates demonstration data only when all tables it checks are empty; it is not production initialization.
 - Run tests and migration or rollback experiments only against disposable test databases, never shared or production data. Consult the README warnings before upgrading MySQL or migrating passkeys.

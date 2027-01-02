@@ -158,30 +158,66 @@ docker run --rm project-frontend-audit pnpm audit
 | Locale or error pages | `tests/Feature/LocalizationTest.php`, `tests/Feature/ErrorPagesTest.php`: locale selection, migration of the legacy session key, PHP translation keys, absence of JSON phrase catalogs, matching application keys and placeholders, validation messages, and localized errors from matched web routes. Storefront, cart, and administration localization is also covered by `tests/Feature/StoreEndpointsTest.php`. |
 | Login, registration, recovery, or two-factor authentication | `tests/Feature/Auth/` and `tests/Feature/Settings/TwoFactorAuthenticationTest.php`; login tests cover localized generic credential failures in rendered pages and JSON responses, missing fields, and two-factor accounts. Registration tests cover invalid input, duplicate emails, and rejected admin assignment. |
 | Profile, appearance, password, or passkeys | `tests/Feature/Settings/`. |
-| Browser pages and workflows | `tests/e2e/pages.spec.ts` and `tests/e2e/workflows.spec.ts`; Playwright covers page rendering, checkout, authentication, product publishing, language selection, and administration access. Order confirmation's stock availability and inventory mutations are covered by `tests/Feature/StoreEndpointsTest.php`; run the inventory confirmation tests against disposable MySQL as well when changing its locking behavior. |
+| Browser pages and workflows | `tests/e2e/pages.spec.ts` and `tests/e2e/workflows.spec.ts`; Playwright covers page rendering, same-origin font loading under CSP, checkout, authentication, product publishing, language selection, and administration access. Order confirmation's stock availability and inventory mutations are covered by `tests/Feature/StoreEndpointsTest.php`; run the inventory confirmation tests against disposable MySQL as well when changing its locking behavior. |
 | UUIDs or passkey migration | `tests/Feature/UuidIdsTest.php`, `tests/Feature/PasskeyIdMigrationTest.php`; run these on both SQLite and a disposable MySQL database. |
+| Nonnegative data migration | `tests/Feature/NonnegativeInventoryMigrationTest.php`; run on SQLite and disposable MySQL to check existing data, prefixed tables, constraints, retry, and rollback. |
 | Store schema or order-price migration | `tests/Feature/StoreSchemaMigrationTest.php`; run on both SQLite and a disposable MySQL database to check data, duplicate preflight, price backfill, foreign keys, indexes, and guarded rollback. |
 
 For tests in a disposable container, run `docker compose --profile test run --build --rm test`. This runs all tests, including historical migration checks. CI selects the PHP, MySQL, browser, and historical migration checks according to changed files; see the [CI guide](ci.md#test-selection). The database-backed tests still initialize their own disposable database with the current migrations. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies.
 
+## Disposable load test
+
+Run the public-route smoke/load script only against a disposable application:
+
+```powershell
+.\scripts\load-test.ps1 -BaseUrl 'http://127.0.0.1:8080' -Requests 100 -Concurrency 10
+```
+
+The script reports status counts, elapsed time, average latency, and p95
+latency for `/`, `/health/live`, and `/health/ready`. It is not a substitute for
+MySQL and Redis capacity testing.
+
+## Database backup and restore
+
+Create a MySQL logical backup with:
+
+```powershell
+.\scripts\mysql-backup.ps1 -Project botiga-prod -ComposeFile compose.prod.yaml
+```
+
+Restore explicitly with:
+
+```powershell
+.\scripts\mysql-backup.ps1 -Project botiga-prod -ComposeFile compose.prod.yaml -RestoreFile './backups/mysql-20270102-120000.sql' -Yes
+```
+
+A restore is destructive and requires `-Yes`. Test restores against a disposable
+database before changing production data. Backups do not include uploaded files
+or Redis data. The database-backed tests still initialize their own disposable database with the current migrations. `.github/workflows/security.yml` runs Semgrep and audits Composer and pnpm dependencies.
+
 The browser workflow runs the local Playwright suite without an external test repository. It checks Catalan, Spanish, and English, as well as checkout, login and logout, product publication, the language selector, and customer access restrictions. Workflow tests reuse one administrator session per worker and use separate customer contexts to avoid exhausting the login rate limit. The concurrent browser requests exercise competing operations but do not guarantee that their transactions overlap. They complement, rather than replace, checks against a disposable MySQL database.
 
-These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure port 8080 is free. From a separate PowerShell session, run:
+These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure the selected app port (8080 by default) and Mailpit web port (8025 by default) are free. Override them with `APP_PORT` and `MAILPIT_WEB_PORT` if needed. From a separate PowerShell session, run:
 
 ```powershell
 $project = "store-e2e-$([guid]::NewGuid().ToString('N'))"
 $env:APP_KEY = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+$env:APP_PORT = "8080"
 $env:APP_URL = "http://127.0.0.1:8080"
 $env:APP_ENV = "local"
-docker compose -p $project up --build -d db app
+$env:MAIL_MAILER = "smtp"
+$env:MAIL_HOST = "mailpit"
+$env:MAIL_PORT = "1025"
+docker compose -p $project --profile e2e up --build -d mailpit db redis migrate app
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
 $env:E2E_BASE_URL = "http://127.0.0.1:8080"
+$env:E2E_MAILPIT_API_URL = "http://127.0.0.1:8025"
 pnpm run test:e2e
 docker compose -p $project down --volumes
 ```
 
-Wait for the app to finish its migrations and seeding before starting Playwright. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment. Inventory deduction is covered by feature tests.
+Wait for the app to finish its migrations and seeding, and for Mailpit to be ready, before starting Playwright. Mailpit captures registration-verification messages so the browser tests exercise the real signed verification flow without external credentials or delivery. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment. Inventory deduction is covered by feature tests.
 
 For focused localization, storefront, error-page, and password sign-in checks in a disposable SQLite container, run:
 

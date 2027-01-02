@@ -38,15 +38,34 @@ return [
             'report' => false,
         ],
 
-        'public' => [
-            'driver' => 'local',
-            'root' => storage_path('app/public'),
-            // PUBLIC_STORAGE_URL covers images served from another path or host.
-            'url' => rtrim((string) (env('PUBLIC_STORAGE_URL') ?: rtrim((string) (env('APP_URL') ?: 'http://localhost'), '/').'/storage'), '/'),
-            'visibility' => 'public',
-            'throw' => false,
-            'report' => false,
-        ],
+        'public' => env('PUBLIC_FILESYSTEM_DISK', 'local') === 's3'
+            ? [
+                'driver' => 's3',
+                'key' => env('AWS_ACCESS_KEY_ID'),
+                'secret' => env('AWS_SECRET_ACCESS_KEY'),
+                'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+                'bucket' => env('AWS_BUCKET'),
+                'url' => rtrim((string) (env('PUBLIC_STORAGE_URL') ?: env('AWS_URL') ?: ''), '/'),
+                'endpoint' => env('AWS_ENDPOINT'),
+                'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', true),
+                'throw' => false,
+                'report' => false,
+                'visibility' => 'public',
+                'options' => [
+                    'CacheControl' => 'public, max-age=604800, immutable',
+                    'ContentDisposition' => 'inline',
+                    'ContentType' => 'application/octet-stream',
+                ],
+            ]
+            : [
+                'driver' => 'local',
+                'root' => storage_path('app/public'),
+                // PUBLIC_STORAGE_URL covers images served from another path or host.
+                'url' => rtrim((string) (env('PUBLIC_STORAGE_URL') ?: rtrim((string) (env('APP_URL') ?: 'http://localhost'), '/').'/storage'), '/'),
+                'visibility' => 'public',
+                'throw' => false,
+                'report' => false,
+            ],
 
         's3' => [
             'driver' => 's3',

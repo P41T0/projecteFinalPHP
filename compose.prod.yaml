@@ -3,13 +3,23 @@
 name: botiga-prod
 
 services:
+  nginx:
+    build:
+      context: .
+      target: nginx-prod
+    ports:
+      - "${APP_BIND:-127.0.0.1:8080}:80"
+    volumes:
+      - uploads:/var/www/html/storage/app/public:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
   app:
     build:
       context: .
-      target: app
-    ports:
-      # Bound to loopback: publish it through a TLS-terminating reverse proxy.
-      - "${APP_BIND:-127.0.0.1:8080}:80"
+      target: app-fpm
     environment:
       APP_NAME: ${APP_NAME:-Electronics store}
       APP_ENV: production
@@ -20,6 +30,7 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       LOG_CHANNEL: stderr
       LOG_LEVEL: ${LOG_LEVEL:-warning}
+      LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
@@ -30,10 +41,26 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
       REDIS_PORT: 6379
+      REDIS_CACHE_DB: 1
+      REDIS_SESSION_DB: 2
+      REDIS_QUEUE_DB: 3
+      SESSION_CONNECTION: session
+      REDIS_QUEUE_CONNECTION: queue
       SESSION_DRIVER: redis
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
       CACHE_STORE: redis
       QUEUE_CONNECTION: redis
+      PUBLIC_FILESYSTEM_DISK: ${PUBLIC_FILESYSTEM_DISK:-local}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      AWS_BUCKET: ${AWS_BUCKET:-uploads}
+      AWS_URL: ${AWS_URL:-}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_USE_PATH_STYLE_ENDPOINT: ${AWS_USE_PATH_STYLE_ENDPOINT:-true}
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       MAIL_MAILER: ${MAIL_MAILER:-log}
       MAIL_SCHEME: ${MAIL_SCHEME:-}
       MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
@@ -46,13 +73,141 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
-    # Migrations run on startup; demonstration data is never seeded.
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\",9000)===false?1:0);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     command:
       - sh
       - -c
-      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize && php artisan migrate --force' && apache2-foreground
+      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize' && php-fpm -F
+    restart: unless-stopped
+
+  rustfs:
+    profiles: ["object-storage"]
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+    volumes:
+      - rustfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 2 -O /dev/null http://127.0.0.1:9000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rustfs-init:
+    profiles: ["object-storage"]
+    image: amazon/aws-cli:2.27.1
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint:
+      - sh
+      - -c
+      - aws --endpoint-url http://rustfs:9000 s3 mb s3://uploads || true; aws --endpoint-url http://rustfs:9000 s3api put-bucket-policy --bucket uploads --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::uploads/*"]}]}'
+    restart: "no"
+
+  clamav:
+    profiles: ["security-tools"]
+    image: clamav/clamav:latest
+    volumes:
+      - clamav_data:/var/lib/clamav
+    restart: unless-stopped
+
+  backup:
+    profiles: ["backup"]
+    image: mysql:26.10
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+    volumes:
+      - backup_data:/backups
+    command:
+      - sh
+      - -c
+      - 'while true; do mysqldump -h db -uroot -p"$$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --set-gtid-purged=OFF "$$MYSQL_DATABASE" > "/backups/mysql-$$(date +%Y%m%d-%H%M%S).sql"; find /backups -type f -mtime +7 -delete; sleep 86400; done'
+    restart: unless-stopped
+
+  otel-collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./docker/otel-collector.yaml:/etc/otel-collector.yaml:ro
+    depends_on:
+      jaeger:
+        condition: service_started
+    restart: unless-stopped
+
+  jaeger:
+    profiles: ["observability"]
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      target: app-fpm
+    environment:
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      APP_URL: ${APP_URL:?APP_URL is required}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
+      DB_USERNAME: ${DB_MIGRATION_USERNAME:-${DB_USERNAME}}
+      DB_PASSWORD: ${DB_MIGRATION_PASSWORD:-${DB_PASSWORD}}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["php", "artisan", "migrate", "--force"]
+    restart: "no"
+
+  worker:
+    build:
+      context: .
+      target: app-fpm
+    environment:
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      APP_URL: ${APP_URL:?APP_URL is required}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDIS_PORT: 6379
+      REDIS_QUEUE_DB: 3
+      REDIS_QUEUE_CONNECTION: queue
+      QUEUE_CONNECTION: redis
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90", "--sleep=1"]
     restart: unless-stopped
 
   db:
@@ -62,8 +217,11 @@ services:
       MYSQL_USER: ${DB_USERNAME:?DB_USERNAME is required}
       MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      MYSQL_MIGRATION_USER: ${DB_MIGRATION_USERNAME:-${DB_USERNAME}}
+      MYSQL_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-${DB_PASSWORD}}
     volumes:
       - db_data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} || exit 1"]
       interval: 5s
@@ -78,7 +236,7 @@ services:
     command:
       - sh
       - -c
-      - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+      - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD" --maxmemory 512mb --maxmemory-policy noeviction
     volumes:
       - redis_data:/data
     healthcheck:
@@ -92,3 +250,6 @@ volumes:
   db_data:
   redis_data:
   uploads:
+  rustfs_data:
+  clamav_data:
+  backup_data:

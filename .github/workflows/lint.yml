@@ -24,3 +24,27 @@ jobs:
 
       - name: Check PHP formatting
         run: docker run --rm project-lint composer test:lint
+
+      - name: Check frontend formatting
+        run: docker run --rm project-lint pnpm run format:check
+
+      - name: Validate Docker Compose configurations
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          APP_URL: http://127.0.0.1:8080
+          DB_DATABASE: laravel
+          DB_USERNAME: laravel
+          DB_PASSWORD: laravel-password
+          DB_ROOT_PASSWORD: root-password
+          REDIS_PASSWORD: redis-password
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.prod.yaml config --quiet
+
+      - name: Lint Dockerfile
+        run: |
+          docker run --rm -i hadolint/hadolint hadolint --ignore DL3008 --ignore DL4006 - < Dockerfile
+
+      - name: Lint GitHub Actions workflows
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9

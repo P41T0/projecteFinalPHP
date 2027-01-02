@@ -6,10 +6,10 @@ GitHub Actions workflows are defined in `.github/workflows/`. They run checks on
 
 | Workflow | Triggers | Checks |
 | --- | --- | --- |
-| `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint with `composer test:lint`. |
+| `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint, frontend formatting, Compose configuration checks, Hadolint, and actionlint. |
 | `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Selects Pest on PHP 8.5 and 8.6 and disposable MySQL tests based on changed files. Selected MySQL jobs build both application images. |
 | `codeql.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for GitHub Actions workflows. |
-| `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep security rules and Composer and pnpm dependency audits. |
+| `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep, Composer/pnpm audits, an SPDX SBOM generator, and Trivy high/critical container scanning. |
 | `browser-tests.yml` | Pushes and pull requests targeting `develop` or `main` | For relevant changes, starts the application and MySQL with Docker Compose, installs Chromium, and runs Playwright. No external browser-test repository or token is required. |
 
 ## Test selection
@@ -42,6 +42,12 @@ docker run --rm project-frontend-audit pnpm audit
 ```
 
 The jobs run independently, so a failure in one does not prevent the other from running. Each audit runs only if its image build succeeds, and findings fail its job; inspect its output and update dependencies or otherwise resolve the reported advisories. The audits are intentionally blocking rather than silently accepting known vulnerabilities.
+
+The production image scan uses `--ignore-unfixed`. A HIGH or CRITICAL finding
+fails CI only when Trivy reports a fixed version. Findings for which Debian or
+the upstream package has no fixed version are reported in the scan output but
+do not block the workflow. Review the SBOM and scan results, and upgrade or
+change the base image when a fix becomes available.
 
 Audit results change as advisories are published. Check the latest [security workflow](../.github/workflows/security.yml) run for the current Composer and pnpm audit results.
 

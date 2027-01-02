@@ -458,7 +458,7 @@ test('editing a store only loads its associated products', function () {
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    $response->assertOk()->assertSee($product->name_ca);
+    $response->assertOk()->assertSee($product->name_en);
     $productQueries = collect($queries)->filter(
         fn (array $query) => preg_match('/\bfrom\s+[`"]?products[`"]?/i', $query['query'])
     );
@@ -713,6 +713,7 @@ test('product images use unique generated names and content-derived extensions',
         ->assertRedirect(route('products.index'));
     $secondPath = $product->fresh()->image;
     Storage::disk('public')->assertExists($secondPath);
+    Storage::disk('public')->assertMissing($firstPath);
     expect($secondPath)->toMatch('/^[a-zA-Z0-9]{40}\.png$/')
         ->not->toBe($firstPath);
 });
@@ -1407,7 +1408,7 @@ test('product detail uses a placeholder when no image is assigned', function () 
     $this->get(route('catalog.product', $product))
         ->assertOk()
         ->assertSee('src="'.asset('images/product-placeholder.svg').'"', false)
-        ->assertSee('alt="Telèfon"', false);
+        ->assertSee('alt="Phone"', false);
 });
 
 test('product views use the placeholder when an assigned image file is missing', function () {

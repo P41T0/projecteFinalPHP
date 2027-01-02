@@ -34,6 +34,8 @@ HTTP request
 
 `AppServiceProvider` registers the passkey model, immutable dates, password defaults, and production destructive-command protection. `FortifyServiceProvider` registers authentication actions and selects the Blade authentication views.
 
+Production containers use Nginx and PHP-FPM; local development retains Apache.
+
 ## Routes and middleware
 
 The main route files are:
@@ -69,6 +71,10 @@ Form Requests in `app/Http/Requests/` validate incoming store data:
 | `CartRequest` | Cart updates; authorizes the order owner. |
 
 Controllers raise HTTP exceptions when authorization or state expectations fail. Order operations must verify both ownership and open state.
+
+## Application actions
+
+`app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while controllers remain responsible for route and redirect handling.
 
 ## Models and database
 

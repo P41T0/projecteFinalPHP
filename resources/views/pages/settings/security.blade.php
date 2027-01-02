@@ -1,6 +1,7 @@
 <?php
 
 use Laravel\Passkeys\Actions\DeletePasskey;
+use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -52,6 +53,7 @@ new #[Title('account.security_settings')] class extends Component {
         $passkey = auth()->user()->passkeys()->findOrFail($this->deletingPasskeyId);
 
         $deletePasskey(auth()->user(), $passkey);
+        Session::regenerate();
 
         $this->closeDeleteModal();
         $this->loadPasskeys();

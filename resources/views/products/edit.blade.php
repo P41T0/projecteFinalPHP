@@ -59,7 +59,7 @@
                     <select class="px-4 py-3 w-full rounded-full" name="section_id" aria-describedby="product-visibility-warning">
                         @foreach ($sections as $section)
                         <option value="{{$section->id}}" {{ $section->id == $product->section_id ? 'selected' : '' }}>
-                            {{$section->name_ca}}</option>
+                            {{ \App\Support\LocalizedCatalogText::name($section) }}</option>
                         @endforeach
                     </select>
 
