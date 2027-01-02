@@ -28,6 +28,23 @@ For every code change, explain what it does in the pull request description or a
 - Run security tests if changing any authentication, authorization, database queries, or input handling code.
 - Describe the change, list checks performed and any limitations, and include screenshots for visible interface changes.
 - Mention migrations, configuration changes, and deployment or rollback precautions when applicable. Do not commit credentials, `.env`, or generated dependencies.
+- Use the pull request template and complete every applicable validation checkbox. Mark an item as not applicable instead of treating a required check as passed.
+
+## Pull request reviews
+
+- Keep pull requests focused on one problem and explain the behavior change.
+- Respond to review comments with specific code or test changes.
+- Do not merge while required checks or unresolved review threads remain.
+- Rebase or merge the current `main` branch before the final merge when the pull request template or CI indicates that it is stale.
+
+## Maintainer repository settings
+
+Repository owners should keep `main` protected and require the relevant lint,
+test, browser, security, static-analysis, and CodeQL checks before merge.
+Owners should also set the repository description and topics, keep issues and
+the security policy visible, and decide explicitly whether discussions or the
+wiki are enabled. These GitHub settings require owner permissions and are not
+changed by application code or pull requests.
 
 ### Code Quality Checks
 

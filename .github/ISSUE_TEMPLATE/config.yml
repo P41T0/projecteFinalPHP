@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability report
+    url: https://github.com/P41T0/projecteFinalPHP/security/policy
+    about: Report suspected vulnerabilities privately instead of using a public issue.

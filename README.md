@@ -1,10 +1,28 @@
 # Electronics store
 
+[![Lint](https://github.com/P41T0/projecteFinalPHP/actions/workflows/lint.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/lint.yml)
+[![Tests](https://github.com/P41T0/projecteFinalPHP/actions/workflows/tests.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/tests.yml)
+[![Browser tests](https://github.com/P41T0/projecteFinalPHP/actions/workflows/browser-tests.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/browser-tests.yml)
+[![Security](https://github.com/P41T0/projecteFinalPHP/actions/workflows/security.yml/badge.svg)](https://github.com/P41T0/projecteFinalPHP/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 ## Introduction
 
 This application uses Laravel 13, Livewire 4, Tailwind CSS 4, Fortify, and the [Flux UI](https://fluxui.dev) component library.
 
 PHP 8.5 or later requires BCMath for exact price calculations, the GD extension with JPEG, PNG, GIF, and WebP support for product image uploads, and the Redis extension for Redis-backed cache, sessions, and queues. The Docker image includes these extensions. A non-Docker setup also needs a Redis server reachable at `REDIS_HOST` and `REDIS_PORT`.
+
+## Main branch status
+
+| Item | Current state |
+| --- | --- |
+| Branch | [`main`](https://github.com/P41T0/projecteFinalPHP/tree/main) |
+| Latest commit | [`ef505a0`](https://github.com/P41T0/projecteFinalPHP/commit/ef505a0e682af2023eade2f5ae51ae808fce2084) - merge of pull request [#77](https://github.com/P41T0/projecteFinalPHP/pull/77) |
+| Merged | 2027-01-02 |
+| Latest workflow runs | Linter, PHP tests, browser tests, security, static analysis, and CodeQL passed |
+| Branch protection | Not configured publicly |
+
+This table is a snapshot of the repository state at merge time. The badges above and the [Actions page](https://github.com/P41T0/projecteFinalPHP/actions) show live workflow results.
 
 ## Project structure
 
@@ -265,8 +283,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for project-specific contribution and val
 
 ## Code of Conduct
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Please review and abide by the project [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-The Laravel + Livewire starter kit is open-sourced software licensed under the MIT license.
+This project is open-sourced software licensed under the [MIT license](LICENSE).
