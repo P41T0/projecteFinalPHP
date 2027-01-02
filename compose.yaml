@@ -1,16 +1,33 @@
 services:
+  nginx:
+    build:
+      context: .
+      target: nginx-local
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+      - "127.0.0.1:${HTTPS_PORT:-8443}:443"
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      APP_URL: ${APP_URL:-https://localhost:8443}
+    volumes:
+      - uploads:/var/www/html/storage/app/public:ro
+      - local_tls:/etc/nginx/local-tls
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
   app:
     build:
       context: .
-      target: app
-    ports:
-      - "${APP_PORT:-8080}:80"
+      target: app-fpm
     environment:
       APP_NAME: ${APP_NAME:-Electronics store}
       APP_ENV: ${APP_ENV:-local}
       APP_KEY: ${APP_KEY:-}
       APP_DEBUG: ${APP_DEBUG:-true}
-      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_URL: ${APP_URL:-https://localhost:8443}
+      ENFORCE_HTTPS: "true"
       PUBLIC_STORAGE_URL: ${PUBLIC_STORAGE_URL:-}
       LOG_CHANNEL: ${LOG_CHANNEL:-stack}
       DB_CONNECTION: mysql
@@ -31,6 +48,7 @@ services:
       SESSION_CONNECTION: session
       REDIS_QUEUE_CONNECTION: queue
       SESSION_DRIVER: redis
+      SESSION_SECURE_COOKIE: "true"
       CACHE_STORE: redis
       QUEUE_CONNECTION: redis
       PUBLIC_FILESYSTEM_DISK: ${PUBLIC_FILESYSTEM_DISK:-local}
@@ -54,7 +72,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "php -r \"exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);\""]
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\",9000)===false?1:0);'"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -62,7 +80,7 @@ services:
     command:
       - sh
       - -c
-      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize' && apache2-foreground
+      - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize' && php-fpm -F
     restart: unless-stopped
 
   rustfs:
@@ -140,7 +158,9 @@ services:
     profiles: ["load-test"]
     image: grafana/k6:0.55.0
     environment:
-      BASE_URL: http://app:80
+      BASE_URL: https://nginx
+      APP_HOST_HEADER: localhost:${HTTPS_PORT:-8443}
+      K6_INSECURE_LOCAL_TLS: "true"
     volumes:
       - ./tests/k6:/scripts:ro
     command: ["run", "/scripts/public-routes.js"]
@@ -167,7 +187,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-local}
       APP_KEY: ${APP_KEY:-}
-      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_URL: ${APP_URL:-https://localhost:8443}
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
@@ -190,7 +210,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-local}
       APP_KEY: ${APP_KEY:-}
-      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_URL: ${APP_URL:-https://localhost:8443}
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
@@ -263,3 +283,4 @@ volumes:
   rustfs_data:
   clamav_data:
   backup_data:
+  local_tls:

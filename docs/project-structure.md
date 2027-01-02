@@ -34,7 +34,8 @@ HTTP request
 
 `AppServiceProvider` registers the passkey model, immutable dates, password defaults, and production destructive-command protection. `FortifyServiceProvider` registers authentication actions and selects the Blade authentication views.
 
-Production containers use Nginx and PHP-FPM; local development retains Apache.
+Local and production containers use Nginx and PHP-FPM. Local Nginx terminates
+TLS with a self-signed certificate; production expects an external TLS proxy.
 
 ## Routes and middleware
 
@@ -44,7 +45,7 @@ The main route files are:
 - `routes/settings.php`: Livewire user and account settings pages.
 - `routes/console.php`: custom Artisan commands.
 
-The web middleware group includes `SetLocale` and `SetSecurityHeaders`. `EnsureUserIsAdmin` implements the `admin` alias and returns 404 for guests and non-administrators. Individual routes may additionally require `auth`, `verified`, or `password.confirm`.
+The global `EnsureHttps` middleware follows proxy detection and redirects insecure requests when HTTPS enforcement is enabled. The web middleware group includes `SetLocale` and `SetSecurityHeaders`. `EnsureUserIsAdmin` implements the `admin` alias and returns 404 for guests and non-administrators. Individual routes may additionally require `auth`, `verified`, or `password.confirm`.
 
 Cart and order changes use `POST` or `PUT`; `GET` routes must not change data (the language switcher only stores a session preference). Some creation routes use `PUT`, so do not assume REST semantics. Before adding a route, review the existing names and verbs and preserve authorization.
 

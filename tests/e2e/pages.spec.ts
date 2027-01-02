@@ -20,6 +20,17 @@ async function login(page: Page) {
     await expect(page).toHaveURL(/\/dashboard$/);
 }
 
+test('local HTTP redirects to HTTPS after an HTTPS visit', async ({ page }) => {
+    const httpOrigin = process.env.E2E_HTTP_URL;
+    test.skip(!httpOrigin, 'E2E_HTTP_URL is required for the local redirect test');
+
+    const httpsUrl = new URL('/health/live?transport=check', process.env.E2E_BASE_URL || 'https://localhost:8443');
+    const httpUrl = new URL('/health/live?transport=check', httpOrigin);
+    await page.goto(httpsUrl.toString());
+    await page.goto(httpUrl.toString());
+    await expect(page).toHaveURL(httpsUrl.toString());
+});
+
 test('public and authentication pages render', async ({ page }) => {
     await expectSuccessfulPage(page, '/');
 

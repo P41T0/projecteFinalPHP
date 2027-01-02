@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureHttps;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\RequestContext;
 use App\Http\Middleware\SetLocale;
@@ -8,6 +9,7 @@ use App\Http\Middleware\ThrottleAuthenticationRoutes;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustProxies;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Reject forged Host headers: only the APP_URL host and its subdomains are accepted.
         $middleware->trustHosts();
+        $middleware->insertAfter(TrustProxies::class, EnsureHttps::class);
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToGroup('web', SetSecurityHeaders::class);
         $middleware->appendToGroup('web', RequestContext::class);

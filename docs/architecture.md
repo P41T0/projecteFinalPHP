@@ -8,9 +8,22 @@ This document describes the current implementation, not a specification of futur
 
 `/health/live` is a process-liveness endpoint. `/health/ready` verifies one database query and one cache read/write before returning success. Compose starts migration and queue-worker services separately from the application container. Redis cache, session, and queue roles use logical Redis databases 1, 2, and 3 respectively.
 
-Production uses Nginx in front of PHP-FPM. Apache remains the simple local
-development image. Every web response carries a bounded `X-Request-ID`;
-production stderr logs can use Monolog JSON formatting.
+Both local and production containers use Nginx in front of private PHP-FPM.
+Locally Nginx terminates HTTPS with an automatically renewed self-signed
+certificate, and redirects loopback HTTP to the canonical HTTPS origin.
+Browsers do not trust this certificate by default. Local Nginx suppresses
+HSTS because it would upgrade the nonstandard HTTP port to TLS on that same
+port instead of allowing the redirect to the HTTPS port. Production continues to
+require an external TLS-terminating reverse proxy. Every web response carries
+a bounded `X-Request-ID`; production stderr logs can use Monolog JSON formatting.
+
+The global `EnsureHttps` middleware runs after Laravel's trusted-proxy
+middleware. When enabled, it redirects insecure requests to the HTTPS
+`APP_URL` origin with status 308 and preserves the path and query. Docker
+enables it in both configurations; non-Docker deployments can enable it with
+`ENFORCE_HTTPS=true`. It does not trust forwarded headers from untrusted
+proxies, and a misconfigured proxy can cause redirect loops. The initial HTTP
+request is still unencrypted; enforcement does not replace TLS at the edge.
 
 Redis uses a 512 MiB memory limit with `noeviction` so cache growth cannot
 silently remove queued work or session keys. Administrators and inventory

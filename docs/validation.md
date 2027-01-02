@@ -12,6 +12,8 @@ composer dev
 
 This starts the Laravel server, queue listener, and Vite. For frontend development alone, use `pnpm run dev`; to build assets, use `pnpm run build`. `composer setup` also generates `APP_KEY` and runs migrations: read the precautions in [AGENTS.md](../AGENTS.md) before using it on an existing installation.
 
+`composer dev` uses Laravel's HTTP development server, not the Docker Nginx HTTPS setup. For that separate workflow, set `APP_URL` to its actual HTTP origin and leave `ENFORCE_HTTPS` disabled. Use the Docker setup for local HTTPS and automatic HTTP redirection.
+
 ## Dependency updates
 
 Update dependencies in Docker so the PHP and Node versions match the project images.
@@ -152,6 +154,7 @@ docker run --rm project-frontend-audit pnpm audit
 
 | Change | Starting point |
 | --- | --- |
+| HTTPS enforcement or trusted proxies | `tests/Feature/HttpsEnforcementTest.php` and the trusted-proxy and transport-security cases in `tests/Feature/StoreEndpointsTest.php`. The HTTPS integration and browser checks below exercise the Docker entry point. |
 | Catalog, administration, inventory, or cart | `tests/Feature/StoreEndpointsTest.php`: English routes and fields, authorization, input validation, product transaction rollback, cached catalog reuse/invalidation, hidden-product cart cleanup, exact confirmed prices, ownership, and live MySQL stock checks and deductions on confirmation. `tests/Feature/HiddenCartMigrationTest.php` checks the cleanup migration and irreversible rollback. Run these on SQLite and disposable MySQL. |
 | Order history or collection | `tests/Feature/OrderHistoryTest.php` and `tests/Feature/OrderCollectionMigrationTest.php`: ownership, administrator access, pending and collected states, saved prices, existing-order migration, and guarded rollback. Run the migration and collection tests on SQLite and disposable MySQL. |
 | Product image uploads | `tests/Feature/StoreEndpointsTest.php`: rejected disguised and malformed files, size and dimension limits, supported formats, and generated storage names. |
@@ -170,12 +173,11 @@ For tests in a disposable container, run `docker compose --profile test run --bu
 Run the public-route smoke/load script only against a disposable application:
 
 ```powershell
-.\scripts\load-test.ps1 -BaseUrl 'http://127.0.0.1:8080' -Requests 100 -Concurrency 10
+docker compose cp nginx:/etc/nginx/local-tls/current/cert.pem "$env:TEMP\store-local-cert.pem"
+.\scripts\load-test.ps1 -CertificatePath "$env:TEMP\store-local-cert.pem" -Requests 100 -Concurrency 10
 ```
 
-The script reports status counts, elapsed time, average latency, and p95
-latency for `/`, `/health/live`, and `/health/ready`. It is not a substitute for
-MySQL and Redis capacity testing.
+The script uses the explicitly provided public certificate to verify TLS and reports status counts, elapsed time, average latency, and p95 latency for `/`, `/health/live`, and `/health/ready`. Copy the certificate again after renewal. The optional k6 profile bypasses certificate verification only for its disposable load test. Neither test is a substitute for MySQL and Redis capacity testing.
 
 ## Database backup and restore
 
@@ -197,27 +199,35 @@ or Redis data. The database-backed tests still initialize their own disposable d
 
 The browser workflow runs the local Playwright suite without an external test repository. It checks Catalan, Spanish, and English, as well as checkout, login and logout, product publication, the language selector, and customer access restrictions. Workflow tests reuse one administrator session per worker and use separate customer contexts to avoid exhausting the login rate limit. The concurrent browser requests exercise competing operations but do not guarantee that their transactions overlap. They complement, rather than replace, checks against a disposable MySQL database.
 
-These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure the selected app port (8080 by default) and Mailpit web port (8025 by default) are free. Override them with `APP_PORT` and `MAILPIT_WEB_PORT` if needed. From a separate PowerShell session, run:
+These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure the HTTP (8080), HTTPS (8443), and Mailpit web (8025) ports are free. Override `APP_PORT`, `HTTPS_PORT`, and `MAILPIT_WEB_PORT` as needed, and keep `APP_URL` and `E2E_BASE_URL` consistent with the HTTPS port. From a separate PowerShell session, run:
 
 ```powershell
 $project = "store-e2e-$([guid]::NewGuid().ToString('N'))"
+$env:COMPOSE_PROJECT_NAME = $project
 $env:APP_KEY = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 $env:APP_PORT = "8080"
-$env:APP_URL = "http://127.0.0.1:8080"
+$env:HTTPS_PORT = "8443"
+$env:APP_URL = "https://localhost:8443"
 $env:APP_ENV = "local"
 $env:MAIL_MAILER = "smtp"
 $env:MAIL_HOST = "mailpit"
 $env:MAIL_PORT = "1025"
-docker compose -p $project --profile e2e up --build -d mailpit db redis migrate app
+docker compose --profile e2e up --build -d mailpit nginx worker
+# After the services are ready, run this from a Bash shell with the same environment:
+# bash scripts/test-local-https.sh
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
-$env:E2E_BASE_URL = "http://127.0.0.1:8080"
+$env:E2E_BASE_URL = "https://localhost:8443"
+$env:E2E_HTTP_URL = "http://localhost:8080"
+$env:E2E_INSECURE_TLS = "1"
 $env:E2E_MAILPIT_API_URL = "http://127.0.0.1:8025"
 pnpm run test:e2e
-docker compose -p $project down --volumes
+docker compose down --volumes
 ```
 
-Wait for the app to finish its migrations and seeding, and for Mailpit to be ready, before starting Playwright. Mailpit captures registration-verification messages so the browser tests exercise the real signed verification flow without external credentials or delivery. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment. Inventory deduction is covered by feature tests.
+Wait for Nginx and the app to finish starting and for Mailpit to be ready before starting Playwright. `E2E_INSECURE_TLS=1` bypasses browser certificate validation only for this disposable test; it does not install trust or test TLS authentication. Mailpit captures registration-verification messages so the browser tests exercise the real signed verification flow without external credentials or delivery. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment. Inventory deduction is covered by feature tests.
+
+Run `bash scripts/test-local-https.sh` against the same disposable project while it is running. It verifies the certificate explicitly with `curl --cacert`, checks redirects, HTTPS headers, the application and certificate renewal. It forces a new certificate, so do not run it against an environment whose current certificate must be retained. Bash, Docker, curl, and OpenSSL are required; CI runs it before Playwright.
 
 For focused localization, storefront, error-page, and password sign-in checks in a disposable SQLite container, run:
 

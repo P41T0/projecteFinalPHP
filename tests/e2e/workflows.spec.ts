@@ -4,6 +4,8 @@ import { expect, test as base, type Page } from '@playwright/test';
 const testPassword = 'Browser-Test-2026!';
 const adminEmail = 'pau.tort@uvic.cat';
 const adminPassword = 'provapag.123456';
+const baseURL = process.env.E2E_BASE_URL || 'https://localhost:8443';
+const ignoreHTTPSErrors = process.env.E2E_INSECURE_TLS === '1';
 
 type MailpitMessage = {
     ID: string;
@@ -42,7 +44,7 @@ async function waitForVerificationUrl(email: string) {
                 .find((href) => href.includes('/email/verify/'));
 
             if (link) {
-                return new URL(link, process.env.E2E_BASE_URL || 'http://127.0.0.1:8080').toString();
+                return new URL(link, baseURL).toString();
             }
         }
 
@@ -84,7 +86,7 @@ async function signOut(page: Page) {
 
 const test = base.extend<{}, { adminPage: Page }>({
     adminPage: [async ({ browser }, use) => {
-        const context = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:8080' });
+        const context = await browser.newContext({ baseURL, ignoreHTTPSErrors });
         try {
             const page = await context.newPage();
             await selectEnglish(page);
@@ -287,7 +289,7 @@ test.describe('browser workflows', () => {
             throw new Error('The product has no identifier');
         }
 
-        const customerContext = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:8080' });
+        const customerContext = await browser.newContext({ baseURL, ignoreHTTPSErrors });
         try {
             const customer = await customerContext.newPage();
             await selectEnglish(customer);
@@ -365,7 +367,7 @@ test.describe('browser workflows', () => {
             throw new Error('The product has no identifier');
         }
         const editUrl = `/dashboard/products/${productId}/edit`;
-        const customerContext = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:8080' });
+        const customerContext = await browser.newContext({ baseURL, ignoreHTTPSErrors });
         try {
             const customer = await customerContext.newPage();
             await selectEnglish(customer);

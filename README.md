@@ -60,7 +60,7 @@ Docker Compose runs `php artisan migrate --force` in a dedicated migration servi
 
 ## Running with Docker
 
-Docker Compose runs the Laravel application with Apache, a persistent MySQL database, and Redis for cache, sessions, and queues.
+Docker Compose runs Nginx with PHP-FPM, a persistent MySQL database, and Redis for cache, sessions, and queues.
 
 **Existing MySQL 8.4 installations:** back up the database before upgrading. MySQL 26.10 cannot be assumed to upgrade an existing 8.4 data directory directly. Follow the [MySQL upgrade documentation](https://dev.mysql.com/doc/refman/en/upgrade-paths.html), or restore a logical backup into a new MySQL 26.10 volume before starting this configuration. Do not remove the existing `db_data` volume without verifying the backup.
 
@@ -68,7 +68,7 @@ Docker Compose runs the Laravel application with Apache, a persistent MySQL data
 2. Generate an application key:
 
    ```powershell
-   docker compose run --rm app php artisan key:generate --show
+   docker compose run --rm --no-deps app php artisan key:generate --show
    ```
 
    Put the displayed value in `.env` as `APP_KEY=...`.
@@ -84,7 +84,17 @@ container project starts, while `worker` runs Redis-backed queue jobs. The
 application waits for the migration service and exposes liveness and readiness
 checks at `/up` and `/health/ready`.
 
-The application is available at <http://localhost:8080>. Database migrations and seeders run when the application container starts. Use `docker compose down` to stop the services; MySQL and Redis data remain in the `db_data` and `redis_data` volumes.
+The application is available at <https://localhost:8443>. HTTP on <http://localhost:8080> redirects to HTTPS, preserving the path and query; an initial HTTP request is not encrypted. Both ports bind only to `127.0.0.1`. Set `APP_PORT` and `HTTPS_PORT` to change them, and set `APP_URL` to the corresponding `https://localhost:<HTTPS_PORT>` origin in `.env`; Nginx refuses to start if they disagree. Existing installations must update `APP_URL` themselves; do not regenerate `APP_KEY`. Changing the origin may require signing in again and re-registering passkeys.
+
+As an additional safeguard, Laravel redirects HTTP requests to the configured HTTPS `APP_URL` with status 308. Both Docker configurations enable this check. Outside Docker, it is disabled by default; set `ENFORCE_HTTPS=true` and an HTTPS `APP_URL` to enable it.
+
+Nginx automatically creates a self-signed certificate for `localhost` and `127.0.0.1` in the persistent `local_tls` volume, checks it at startup, and renews it before expiry. It logs generation and renewal errors; inspect `docker compose logs nginx` if startup or renewal fails. The private key remains inside the volume and is not included in the repository. Do not copy it or use it for production.
+
+**The browser will warn that this certificate is not trusted.** No authority is installed in Windows or the browser, and renewal produces a new certificate. This is expected, not a browser or server failure. Let’s Encrypt cannot issue certificates for localhost; a trusted certificate requires a controlled public domain or explicitly installing local trust. For browser automation and load tests, see the isolated test instructions in the [validation guide](docs/validation.md).
+
+Local Nginx suppresses HSTS: with nonstandard ports, HSTS would upgrade HTTP on port 8080 to HTTPS on the same port instead of following the redirect to 8443. A previously saved HSTS policy for `localhost` may need to be removed from the browser. Production HSTS behavior is unchanged.
+
+Database migrations and seeders run in the migration service. Use `docker compose down` to stop the services; MySQL, Redis, uploads, and the local certificate remain in their volumes.
 
 Uploaded files are kept in the `uploads` volume, mounted at `storage/app/public`. **If a container created before this volume existed holds uploads, copy them out before recreating it**, then copy them into the new container:
 
@@ -125,7 +135,7 @@ Create a `.env.production` file (ignored by Git and excluded from the image) wit
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | Required. Use strong, unique passwords. |
 | `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD` | Optional migration-only credentials. Falls back to `DB_USERNAME` and `DB_PASSWORD` when omitted. |
 | `REDIS_PASSWORD` | Required. Use a strong, unique password for the internal Redis service. |
-| `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges of the reverse proxy, as seen by the container. Without it, Laravel does not detect HTTPS behind the proxy. |
+| `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges of the reverse proxy, as seen by the container. Without it, Laravel does not detect HTTPS behind the proxy and HTTPS enforcement can cause a redirect loop. |
 | `PUBLIC_STORAGE_URL` | Optional base URL for product images. |
 | `APP_BIND` | Optional published address and port; defaults to `127.0.0.1:8080`. |
 | `MAIL_*` | Mail server settings. The default `log` mailer does not send messages. |

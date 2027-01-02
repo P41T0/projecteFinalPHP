@@ -55,28 +55,33 @@ jobs:
       - name: Start application with Docker Compose
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-          APP_URL: http://127.0.0.1:8080
+          APP_URL: https://localhost:8443
           MAIL_MAILER: smtp
           MAIL_HOST: mailpit
           MAIL_PORT: 1025
-        run: docker compose --profile e2e up --build -d mailpit db redis migrate app
+        run: docker compose --profile e2e up --build -d mailpit nginx worker
 
       - name: Wait for application
         run: |
           for attempt in $(seq 1 60); do
-            if curl --fail --silent --show-error http://127.0.0.1:8080/health/ready >/dev/null \
+            if curl --insecure --fail --silent --show-error https://localhost:8443/health/ready >/dev/null \
               && curl --fail --silent --show-error http://127.0.0.1:8025/api/v1/messages >/dev/null; then
               exit 0
             fi
             echo "Waiting for application (attempt $attempt/60)" >&2
             sleep 2
           done
-          docker compose logs app
+          docker compose logs nginx app
           exit 1
+
+      - name: Verify local TLS and redirects
+        run: bash scripts/test-local-https.sh
 
       - name: Run browser tests
         env:
-          E2E_BASE_URL: http://127.0.0.1:8080
+          E2E_BASE_URL: https://localhost:8443
+          E2E_HTTP_URL: http://localhost:8080
+          E2E_INSECURE_TLS: '1'
           E2E_MAILPIT_API_URL: http://127.0.0.1:8025
           BROWSER_TEST_FILES: ${{ needs.changes.outputs.browser_files }}
         run: |

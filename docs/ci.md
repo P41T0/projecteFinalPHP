@@ -24,7 +24,8 @@ Historical migration tests and the MySQL rollback guard run when migration files
 
 The CI builds these stages from the repository's [Dockerfile](../Dockerfile):
 
-- `app` is the production image, including built frontend assets.
+- `app` is the PHP-FPM application image, including built frontend assets; `app-fpm` is the equivalent deployment target.
+- `nginx-prod` serves the production frontend behind an external TLS proxy. `nginx-local` adds local self-signed TLS generation and renewal.
 - `app-test` contains the PHP development dependencies used by tests and linting.
 - `frontend-build` contains Node.js, pnpm, and the installed frontend dependencies; the pnpm audit job uses it for `pnpm audit`.
 

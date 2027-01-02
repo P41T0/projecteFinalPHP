@@ -26,6 +26,7 @@ services:
       APP_KEY: ${APP_KEY:?APP_KEY is required}
       APP_DEBUG: "false"
       APP_URL: ${APP_URL:?APP_URL is required}
+      ENFORCE_HTTPS: "true"
       PUBLIC_STORAGE_URL: ${PUBLIC_STORAGE_URL:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       LOG_CHANNEL: stderr
