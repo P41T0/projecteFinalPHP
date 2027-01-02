@@ -4,7 +4,7 @@ services:
       context: .
       target: app
     ports:
-      - "8080:80"
+      - "${APP_PORT:-8080}:80"
     environment:
       APP_NAME: ${APP_NAME:-Electronics store}
       APP_ENV: ${APP_ENV:-local}
@@ -19,6 +19,9 @@ services:
       DB_DATABASE: ${DB_DATABASE:-laravel}
       DB_USERNAME: ${DB_USERNAME:-laravel}
       DB_PASSWORD: ${DB_PASSWORD:-laravel}
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+      MAIL_PORT: ${MAIL_PORT:-1025}
       REDIS_CLIENT: phpredis
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -102,6 +105,13 @@ services:
     volumes:
       - clamav_data:/var/lib/clamav
     restart: unless-stopped
+
+  mailpit:
+    profiles: ["e2e"]
+    image: axllent/mailpit:v1.27.0@sha256:fb84cfb1c3a33007cfdee8ba5a77b8c6c894de5b1a368372ddc5c965cf5c0b6d
+    ports:
+      - "${MAILPIT_WEB_PORT:-8025}:8025"
+    restart: "no"
 
   otel-collector:
     profiles: ["observability"]

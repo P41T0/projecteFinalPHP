@@ -1,0 +1,61 @@
+document.addEventListener("alpine:init", () => {
+    window.Alpine.data("actionMessage", () => ({
+        shown: false,
+        timeout: null,
+
+        init() {
+            this.$wire.on(this.$el.dataset.event, () => {
+                clearTimeout(this.timeout);
+                this.shown = true;
+                this.timeout = setTimeout(() => {
+                    this.shown = false;
+                }, 2000);
+            });
+        },
+    }));
+
+    window.Alpine.data("twoFactorChallenge", () => ({
+        showRecoveryInput: false,
+        code: "",
+        recovery_code: "",
+
+        init() {
+            this.showRecoveryInput =
+                this.$el.dataset.showRecoveryInput === "true";
+        },
+
+        toggleInput() {
+            this.showRecoveryInput = !this.showRecoveryInput;
+            this.code = "";
+            this.recovery_code = "";
+
+            this.$dispatch("clear-2fa-auth-code");
+
+            this.$nextTick(() => {
+                if (this.showRecoveryInput) {
+                    this.$refs.recovery_code?.focus();
+                } else {
+                    this.$dispatch("focus-2fa-auth-code");
+                }
+            });
+        },
+    }));
+
+    window.Alpine.data("twoFactorSetupKey", () => ({
+        copied: false,
+
+        async copy() {
+            try {
+                await navigator.clipboard.writeText(
+                    this.$el.dataset.clipboardText,
+                );
+                this.copied = true;
+                setTimeout(() => {
+                    this.copied = false;
+                }, 1500);
+            } catch {
+                console.warn("Could not copy to clipboard");
+            }
+        },
+    }));
+});

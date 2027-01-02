@@ -197,22 +197,27 @@ or Redis data. The database-backed tests still initialize their own disposable d
 
 The browser workflow runs the local Playwright suite without an external test repository. It checks Catalan, Spanish, and English, as well as checkout, login and logout, product publication, the language selector, and customer access restrictions. Workflow tests reuse one administrator session per worker and use separate customer contexts to avoid exhausting the login rate limit. The concurrent browser requests exercise competing operations but do not guarantee that their transactions overlap. They complement, rather than replace, checks against a disposable MySQL database.
 
-These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure port 8080 is free. From a separate PowerShell session, run:
+These tests register users and create orders and products, and rely on the demonstration seeder. **Never point them at a shared or production application or database.** Use a fresh, isolated Compose project and ensure the selected app port (8080 by default) and Mailpit web port (8025 by default) are free. Override them with `APP_PORT` and `MAILPIT_WEB_PORT` if needed. From a separate PowerShell session, run:
 
 ```powershell
 $project = "store-e2e-$([guid]::NewGuid().ToString('N'))"
 $env:APP_KEY = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+$env:APP_PORT = "8080"
 $env:APP_URL = "http://127.0.0.1:8080"
 $env:APP_ENV = "local"
-docker compose -p $project up --build -d db app
+$env:MAIL_MAILER = "smtp"
+$env:MAIL_HOST = "mailpit"
+$env:MAIL_PORT = "1025"
+docker compose -p $project --profile e2e up --build -d mailpit db redis migrate app
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
 $env:E2E_BASE_URL = "http://127.0.0.1:8080"
+$env:E2E_MAILPIT_API_URL = "http://127.0.0.1:8025"
 pnpm run test:e2e
 docker compose -p $project down --volumes
 ```
 
-Wait for the app to finish its migrations and seeding before starting Playwright. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment. Inventory deduction is covered by feature tests.
+Wait for the app to finish its migrations and seeding, and for Mailpit to be ready, before starting Playwright. Mailpit captures registration-verification messages so the browser tests exercise the real signed verification flow without external credentials or delivery. The final command removes only this newly created project's volumes; never use it with an existing project whose data must be retained. The checkout test confirms a pickup order; it does not test payment. Inventory deduction is covered by feature tests.
 
 For focused localization, storefront, error-page, and password sign-in checks in a disposable SQLite container, run:
 

@@ -5,9 +5,51 @@ const testPassword = 'Browser-Test-2026!';
 const adminEmail = 'pau.tort@uvic.cat';
 const adminPassword = 'provapag.123456';
 
+type MailpitMessage = {
+    ID: string;
+    To?: Array<{ Address: string }>;
+};
+
 async function selectEnglish(page: Page) {
     await page.goto('/lang/en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+}
+
+async function waitForVerificationUrl(email: string) {
+    const apiUrl = process.env.E2E_MAILPIT_API_URL;
+    if (!apiUrl) {
+        throw new Error('E2E_MAILPIT_API_URL must point to the E2E Mailpit API');
+    }
+
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+        const messagesResponse = await fetch(`${apiUrl}/api/v1/messages?limit=100`);
+        if (!messagesResponse.ok) {
+            throw new Error(`Mailpit returned HTTP ${messagesResponse.status} while listing messages`);
+        }
+        const payload = await messagesResponse.json() as { messages?: MailpitMessage[] };
+        const message = payload.messages?.find((item) => item.To?.some((recipient) => recipient.Address === email));
+
+        if (message) {
+            const messageResponse = await fetch(`${apiUrl}/api/v1/message/${encodeURIComponent(message.ID)}`);
+            if (!messageResponse.ok) {
+                throw new Error(`Mailpit returned HTTP ${messageResponse.status} while reading a message`);
+            }
+            const content = await messageResponse.json() as { HTML?: string; Text?: string };
+            const body = `${content.HTML ?? ''}\n${content.Text ?? ''}`.replace(/&amp;/g, '&');
+            const link = [...body.matchAll(/href=["']([^"']+)["']/gi)]
+                .map((match) => match[1])
+                .find((href) => href.includes('/email/verify/'));
+
+            if (link) {
+                return new URL(link, process.env.E2E_BASE_URL || 'http://127.0.0.1:8080').toString();
+            }
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+
+    throw new Error(`Timed out waiting for the email-verification message sent to ${email}`);
 }
 
 async function registerCustomer(page: Page, expectedUrl: RegExp = /\/dashboard$/) {
@@ -19,6 +61,8 @@ async function registerCustomer(page: Page, expectedUrl: RegExp = /\/dashboard$/
     await page.locator('input[name="password"]').fill(testPassword);
     await page.locator('input[name="password_confirmation"]').fill(testPassword);
     await page.locator('[data-test="register-user-button"]').click();
+    await expect(page).toHaveURL(/\/email\/verify$/);
+    await page.goto(await waitForVerificationUrl(email));
     await expect(page).toHaveURL(expectedUrl);
 
     return email;
@@ -166,7 +210,7 @@ test.describe('browser workflows', () => {
             await page.locator(`input[name="description_${locale}"]`).fill('Browser test product');
         }
         await page.locator('input[name="price"]').fill('12.50');
-        await page.locator('select[name="section_id"]').selectOption({ label: 'Telefonia mòbil' });
+        await page.locator('select[name="section_id"]').selectOption({ label: 'Mobile telephony' });
         await page.getByRole('button', { name: /Save/ }).click();
         await expect(page).toHaveURL(/\/dashboard\/products$/);
         await expect(page.getByRole('link').filter({ hasText: name })).toContainText('(currently hidden)');
@@ -192,7 +236,7 @@ test.describe('browser workflows', () => {
             await page.locator(`input[name="description_${locale}"]`).fill('Browser test product');
         }
         await page.locator('input[name="price"]').fill('12.50');
-        await page.locator('select[name="section_id"]').selectOption({ label: 'Telefonia mòbil' });
+        await page.locator('select[name="section_id"]').selectOption({ label: 'Mobile telephony' });
         await page.getByRole('button', { name: /Save/ }).click();
         await page.getByRole('link').filter({ hasText: name }).click();
         const editUrl = page.url();

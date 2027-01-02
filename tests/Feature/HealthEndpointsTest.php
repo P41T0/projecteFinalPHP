@@ -36,3 +36,10 @@ test('web responses use a nonce CSP without unsafe inline scripts', function () 
     preg_match('/script-src[^;]+/', $policy, $matches);
     expect($matches[0] ?? '')->not->toContain("'unsafe-inline'");
 });
+
+test('Livewire serves its CSP-safe Alpine build', function () {
+    $response = $this->get('/login');
+
+    expect(app('livewire')->isCspSafe())->toBeTrue()
+        ->and($response->getContent())->toMatch('/livewire\.js\?id=[^"]+-csp/');
+});

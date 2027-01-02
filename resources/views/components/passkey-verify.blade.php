@@ -12,39 +12,9 @@
 
 {{-- The bundle signals readiness after exposing the API used by this Alpine component. --}}
 <div
-    x-data="{
-        supported: false,
-        loading: false,
-        error: null,
-        updateSupport() {
-            this.supported = Boolean(window.Passkeys?.isSupported());
-        },
-        init() {
-            this.updateSupport();
-            window.addEventListener('passkeys:ready', () => this.updateSupport(), { once: true });
-        },
-        async verify() {
-            this.loading = true;
-            this.error = null;
-
-            try {
-                const response = await window.Passkeys.verify({
-                    routes: {
-                        options: '{{ route($optionsRoute) }}',
-                        submit: '{{ route($submitRoute) }}',
-                    },
-                });
-
-                window.location.assign(response.redirect || '/');
-            } catch (error) {
-                if (!(error instanceof window.PasskeyUserCancelledError)) {
-                    this.error = error?.message || String(error);
-                }
-            } finally {
-                this.loading = false;
-            }
-        },
-    }"
+    x-data="passkeyVerify"
+    data-options-route="{{ route($optionsRoute) }}"
+    data-submit-route="{{ route($submitRoute) }}"
 >
     <template x-if="supported">
         <div>
