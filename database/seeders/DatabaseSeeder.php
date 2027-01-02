@@ -2,13 +2,23 @@
 
 namespace Database\Seeders;
 
+use App\Models\ProductImage;
 use App\Models\User;
+use App\Support\StorefrontCatalogCache;
+use Database\Seeders\Demo\DemoCatalog;
+use Database\Seeders\Demo\DemoIllustrator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 class DatabaseSeeder extends Seeder
 {
+    /** @var list<string> */
+    private array $writtenFiles = [];
+
     /**
      * Seed the application's database.
      */
@@ -24,60 +34,172 @@ class DatabaseSeeder extends Seeder
         }
 
         // Seed all application data atomically so incomplete demo data is rolled back.
-        DB::transaction(fn () => $this->seedData());
+        $this->writtenFiles = [];
+        try {
+            DB::transaction(fn () => $this->seedData());
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($this->writtenFiles);
+
+            throw $exception;
+        }
+
+        StorefrontCatalogCache::invalidate();
     }
 
     private function seedData(): void
     {
         $users = User::factory(10)->create();
-        $phoneSectionId = (string) Str::uuid7();
-        $computerSectionId = (string) Str::uuid7();
-        $productIds = [(string) Str::uuid7(), (string) Str::uuid7(), (string) Str::uuid7(), (string) Str::uuid7()];
-        $storeIds = [(string) Str::uuid7(), (string) Str::uuid7(), (string) Str::uuid7()];
-        $orderIds = [(string) Str::uuid7(), (string) Str::uuid7()];
 
         DB::table('users')->insert([
             ['id' => (string) Str::uuid7(), 'name' => 'Pau', 'email' => 'pau.tort@uvic.cat', 'email_verified_at' => now(), 'password' => bcrypt('provapag.123456'), 'admin' => true],
             ['id' => (string) Str::uuid7(), 'name' => 'Usuari Admin', 'email' => 'usuariadministrador@p41t.com', 'email_verified_at' => now(), 'password' => bcrypt('UsuariAdmin.1234'), 'admin' => true],
         ]);
-        DB::table('sections')->insert([
-            ['id' => $phoneSectionId, 'name_ca' => 'Telefonia mòbil', 'name_es' => 'Telefonía móvil', 'name_en' => 'Mobile telephony', 'description_ca' => 'Telèfons mòbils, smartwatches, auriculars i altres accessoris', 'description_es' => 'Teléfonos móviles, smartwatches, auriculares y otros accesorios', 'description_en' => 'Mobile phones, smartwatches, headphones, and other accessories', 'is_visible' => true],
-            ['id' => $computerSectionId, 'name_ca' => 'Ordinadors', 'name_es' => 'Ordenadores', 'name_en' => 'Computers', 'description_ca' => 'Ordinadors portàtils i accessoris', 'description_es' => 'Ordenadores portátiles y accesorios', 'description_en' => 'Laptops and accessories', 'is_visible' => true],
-        ]);
-        DB::table('products')->insert([
-            ['id' => $productIds[0], 'name_ca' => 'IPhone 15', 'name_es' => 'IPhone 15', 'name_en' => 'IPhone 15', 'description_ca' => 'Telèfon mòbil', 'description_es' => 'Teléfono móvil', 'description_en' => 'Mobile phone', 'price' => '1499.99', 'is_visible' => true, 'section_id' => $phoneSectionId],
-            ['id' => $productIds[1], 'name_ca' => 'Google Pixel 8', 'name_es' => 'Google Pixel 8', 'name_en' => 'Google Pixel 8', 'description_ca' => 'Telèfon mòbil', 'description_es' => 'Teléfono móvil', 'description_en' => 'Mobile phone', 'price' => '899.99', 'is_visible' => true, 'section_id' => $phoneSectionId],
-            ['id' => $productIds[2], 'name_ca' => 'ASUS TUF GAMING', 'name_es' => 'ASUS TUF GAMING', 'name_en' => 'ASUS TUF GAMING', 'description_ca' => 'Ordinador portàtil', 'description_es' => 'Ordenador portátil', 'description_en' => 'Gaming laptop', 'price' => '1299.99', 'is_visible' => true, 'section_id' => $computerSectionId],
-            ['id' => $productIds[3], 'name_ca' => 'Chromebook', 'name_es' => 'Chromebook', 'name_en' => 'Chromebook', 'description_ca' => 'Ordinador portàtil', 'description_es' => 'Ordenador portátil', 'description_en' => 'Laptop computer', 'price' => '399.99', 'is_visible' => true, 'section_id' => $computerSectionId],
-        ]);
-        DB::table('stores')->insert([
-            ['id' => $storeIds[0], 'town' => 'Roda de Ter', 'address' => 'Carrer Nou, nº 25', 'phone' => '938256145', 'email' => 'botigaroda@botiga.cat'],
-            ['id' => $storeIds[1], 'town' => 'Vic', 'address' => 'Plaça Major, nº 10', 'phone' => '938542662', 'email' => 'botigavic@botiga.cat'],
-            ['id' => $storeIds[2], 'town' => 'Manlleu', 'address' => 'Plaça Fra Bernardí, nº 1', 'phone' => '938234512', 'email' => 'botigamanlleu@botiga.cat'],
-        ]);
-        DB::table('orders')->insert([
-            ['id' => $orderIds[0], 'store_id' => $storeIds[0], 'user_id' => $users[0]->id],
-            ['id' => $orderIds[1], 'store_id' => $storeIds[1], 'user_id' => $users[2]->id],
-        ]);
-        DB::table('store_inventory')->insert([
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[0], 'product_id' => $productIds[0], 'quantity' => 3],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[1], 'product_id' => $productIds[0], 'quantity' => 8],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[2], 'product_id' => $productIds[0], 'quantity' => 0],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[0], 'product_id' => $productIds[2], 'quantity' => 5],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[1], 'product_id' => $productIds[2], 'quantity' => 0],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[2], 'product_id' => $productIds[2], 'quantity' => 0],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[0], 'product_id' => $productIds[1], 'quantity' => 0],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[1], 'product_id' => $productIds[1], 'quantity' => 0],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[2], 'product_id' => $productIds[1], 'quantity' => 4],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[0], 'product_id' => $productIds[3], 'quantity' => 0],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[1], 'product_id' => $productIds[3], 'quantity' => 6],
-            ['id' => (string) Str::uuid7(), 'store_id' => $storeIds[2], 'product_id' => $productIds[3], 'quantity' => 0],
-        ]);
-        DB::table('order_lines')->insert([
-            ['id' => (string) Str::uuid7(), 'order_id' => $orderIds[0], 'product_id' => $productIds[0], 'quantity' => 4],
-            ['id' => (string) Str::uuid7(), 'order_id' => $orderIds[0], 'product_id' => $productIds[2], 'quantity' => 6],
-            ['id' => (string) Str::uuid7(), 'order_id' => $orderIds[1], 'product_id' => $productIds[0], 'quantity' => 2],
-            ['id' => (string) Str::uuid7(), 'order_id' => $orderIds[1], 'product_id' => $productIds[3], 'quantity' => 8],
-        ]);
+
+        $storeIds = $this->seedStores();
+        $productIds = $this->seedCatalog();
+        $this->seedInventory($storeIds, $productIds);
+        $this->seedOrders($users->modelKeys(), $storeIds, $productIds);
+    }
+
+    /** @return array<string, string> Store identifiers keyed by town */
+    private function seedStores(): array
+    {
+        $stores = [];
+        $storeIds = [];
+        foreach (DemoCatalog::stores() as $store) {
+            $storeIds[$store['town']] = (string) Str::uuid7();
+            $stores[] = ['id' => $storeIds[$store['town']], ...$store];
+        }
+        DB::table('stores')->insert($stores);
+
+        return $storeIds;
+    }
+
+    /** @return array<string, string> Product identifiers keyed by name */
+    private function seedCatalog(): array
+    {
+        $illustrator = app(DemoIllustrator::class);
+        $productIds = [];
+
+        foreach (DemoCatalog::sections() as $sectionIndex => $section) {
+            $sectionId = (string) Str::uuid7();
+            DB::table('sections')->insert([
+                'id' => $sectionId,
+                'name_ca' => $section['name'][0],
+                'name_es' => $section['name'][1],
+                'name_en' => $section['name'][2],
+                'description_ca' => $section['description'][0],
+                'description_es' => $section['description'][1],
+                'description_en' => $section['description'][2],
+                'is_visible' => true,
+            ]);
+
+            foreach ($section['products'] as $productIndex => [$name, $price, $type]) {
+                $productId = (string) Str::uuid7();
+                $productIds[$name] = $productId;
+                DB::table('products')->insert([
+                    'id' => $productId,
+                    'name_ca' => $name,
+                    'name_es' => $name,
+                    'name_en' => $name,
+                    'description_ca' => $section['types'][$type][0],
+                    'description_es' => $section['types'][$type][1],
+                    'description_en' => $section['types'][$type][2],
+                    'price' => $price,
+                    'is_visible' => true,
+                    'section_id' => $sectionId,
+                ]);
+                $this->seedImages($illustrator, $productId, $section['kind'], $sectionIndex + $productIndex, 3 + $productIndex % 3);
+            }
+        }
+
+        return $productIds;
+    }
+
+    private function seedImages(DemoIllustrator $illustrator, string $productId, string $kind, int $color, int $count): void
+    {
+        $images = [];
+        for ($position = 0; $position < $count; $position++) {
+            $illustration = $illustrator->render($kind, $color, $position);
+            $path = Str::uuid7().'.webp';
+            $smallPath = ProductImage::variantPath($path, 'small');
+            $this->writeFile($path, $illustration['large']);
+            $this->writeFile($smallPath, $illustration['small']);
+            // The illustration already has gallery dimensions, so it doubles as the large variant.
+            $images[] = [
+                'id' => (string) Str::uuid7(),
+                'product_id' => $productId,
+                'path' => $path,
+                'small_path' => $smallPath,
+                'large_path' => $path,
+                'position' => $position,
+            ];
+        }
+        DB::table('product_images')->insert($images);
+    }
+
+    private function writeFile(string $path, string $contents): void
+    {
+        $this->writtenFiles[] = $path;
+        if (! Storage::disk('public')->put($path, $contents)) {
+            throw new RuntimeException("Unable to store the demo image {$path}.");
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $storeIds
+     * @param  array<string, string>  $productIds
+     */
+    private function seedInventory(array $storeIds, array $productIds): void
+    {
+        // Known quantities that the documented browser workflows rely on.
+        $fixed = [
+            'IPhone 15' => ['Roda de Ter' => 3, 'Vic' => 8, 'Manlleu' => 0],
+            'Google Pixel 8' => ['Roda de Ter' => 0, 'Vic' => 0, 'Manlleu' => 4],
+            'ASUS TUF GAMING' => ['Roda de Ter' => 5, 'Vic' => 0, 'Manlleu' => 0],
+            'Chromebook' => ['Roda de Ter' => 0, 'Vic' => 6, 'Manlleu' => 0],
+        ];
+
+        $inventory = [];
+        foreach ($productIds as $name => $productId) {
+            foreach ($storeIds as $town => $storeId) {
+                $inventory[] = [
+                    'id' => (string) Str::uuid7(),
+                    'store_id' => $storeId,
+                    'product_id' => $productId,
+                    // Deterministic spread with roughly one store in four out of stock.
+                    'quantity' => $fixed[$name][$town] ?? max(0, crc32("{$name}|{$town}") % 16 - 3),
+                ];
+            }
+        }
+        foreach (array_chunk($inventory, 500) as $chunk) {
+            DB::table('store_inventory')->insert($chunk);
+        }
+    }
+
+    /**
+     * @param  array<int, int|string>  $userIds
+     * @param  array<string, string>  $storeIds
+     * @param  array<string, string>  $productIds
+     */
+    private function seedOrders(array $userIds, array $storeIds, array $productIds): void
+    {
+        $orders = [
+            ['user_id' => $userIds[0], 'store_id' => $storeIds['Roda de Ter'], 'lines' => ['IPhone 15' => 4, 'ASUS TUF GAMING' => 6]],
+            ['user_id' => $userIds[2], 'store_id' => $storeIds['Vic'], 'lines' => ['IPhone 15' => 2, 'Chromebook' => 8]],
+        ];
+
+        foreach ($orders as $order) {
+            $orderId = (string) Str::uuid7();
+            DB::table('orders')->insert(['id' => $orderId, 'store_id' => $order['store_id'], 'user_id' => $order['user_id']]);
+            foreach ($order['lines'] as $name => $quantity) {
+                DB::table('order_lines')->insert([
+                    'id' => (string) Str::uuid7(),
+                    'order_id' => $orderId,
+                    'product_id' => $productIds[$name],
+                    'quantity' => $quantity,
+                ]);
+            }
+        }
     }
 }

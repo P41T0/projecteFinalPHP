@@ -96,6 +96,8 @@ Local Nginx suppresses HSTS: with nonstandard ports, HSTS would upgrade HTTP on 
 
 Database migrations and seeders run in the migration service. Use `docker compose down` to stop the services; MySQL, Redis, uploads, and the local certificate remain in their volumes.
 
+On an empty database the demonstration seeder creates 12 pickup stores, 12 sections, 120 products with stock in every store, and three to five images per product. The images are flat illustrations that the seeder draws with GD and writes to the public disk, so no external files are needed. Expect the first start to take a little longer. Existing databases are left unchanged; to load the larger catalog locally, recreate the disposable local volumes with `docker compose down -v` (this **deletes** all local data and uploads).
+
 Uploaded files are kept in the `uploads` volume, mounted at `storage/app/public`. **If a container created before this volume existed holds uploads, copy them out before recreating it**, then copy them into the new container:
 
 ```powershell

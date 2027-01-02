@@ -57,7 +57,8 @@ test('public and authentication pages render', async ({ page }) => {
 
     expect(productLinks.length, 'the catalog should contain product links').toBeGreaterThan(0);
 
-    for (const path of productLinks) {
+    // The demo catalog is large, so a sample keeps this check fast.
+    for (const path of productLinks.slice(0, 8)) {
         await expectSuccessfulPage(page, path);
     }
 });
@@ -232,7 +233,7 @@ test('authenticated account and administration pages render', async ({ page }) =
         );
         expect(editPaths.length, `${indexPath} should contain edit pages`).toBeGreaterThan(0);
 
-        for (const path of new Set(editPaths)) {
+        for (const path of [...new Set(editPaths)].slice(0, 5)) {
             await expectSuccessfulPage(page, path);
             await expect(page.locator('body'), `${path} should render its content`).toContainText(content);
         }

@@ -176,6 +176,14 @@ jobs:
                   cat /tmp/rollback.log
                   exit 1
                 else
+                  grep -F "Rollback would lose additional product images" /tmp/rollback.log || { cat /tmp/rollback.log; exit 1; }
+                fi
+                # Drop the extra demo gallery images so the rollback reaches the older cart migration.
+                php artisan tinker --execute="DB::table(\"product_images\")->where(\"position\", \">\", 0)->delete();"
+                if php artisan migrate:rollback --force > /tmp/rollback.log 2>&1; then
+                  cat /tmp/rollback.log
+                  exit 1
+                else
                   grep -F "Restore a backup to recover cart lines" /tmp/rollback.log || { cat /tmp/rollback.log; exit 1; }
                 fi
                 php artisan test "$@"
