@@ -41,6 +41,20 @@ return new class extends Migration
         }
 
         if (Schema::hasIndex('store_inventory', 'store_inventory_store_product_unique')) {
+            if (DB::connection()->getDriverName() === 'mysql' || DB::connection()->getDriverName() === 'mariadb') {
+                if (! Schema::hasIndex('store_inventory', ['store_id'])) {
+                    Schema::table('store_inventory', function (Blueprint $table) {
+                        $table->index('store_id', 'store_inventory_store_idx');
+                    });
+                }
+
+                if (! Schema::hasIndex('store_inventory', ['product_id'])) {
+                    Schema::table('store_inventory', function (Blueprint $table) {
+                        $table->index('product_id', 'store_inventory_product_idx');
+                    });
+                }
+            }
+
             Schema::table('store_inventory', function (Blueprint $table) {
                 $table->dropUnique('store_inventory_store_product_unique');
             });

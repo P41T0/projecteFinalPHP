@@ -60,3 +60,11 @@ store inventory, order-line quantities, and saved order-line prices. The
 migration refuses to apply if negative values exist; repair those rows first.
 SQLite skips these physical checks because they are MySQL schema safeguards;
 application validation remains shared across both drivers.
+
+## Inventory index rollback
+
+Rolling back the inventory uniqueness migration requires MySQL foreign keys to
+retain supporting indexes on `store_id` and `product_id`. The rollback creates
+those indexes before dropping `store_inventory_store_product_unique`. Verify
+the migration and foreign-key indexes on a disposable MySQL database before
+rolling back an existing installation.

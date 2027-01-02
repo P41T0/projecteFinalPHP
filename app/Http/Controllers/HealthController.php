@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 
 class HealthController extends Controller
 {
@@ -26,6 +27,7 @@ class HealthController extends Controller
             }
 
             Cache::forget($cacheKey);
+            Queue::size('default');
 
             return response()->json(['status' => 'ready']);
         } catch (\Throwable $exception) {

@@ -6,7 +6,7 @@ test('the liveness endpoint reports process health', function () {
         ->assertExactJson(['status' => 'ok']);
 });
 
-test('the readiness endpoint reports database and cache health', function () {
+test('the readiness endpoint reports database, cache, and queue health', function () {
     $this->get('/health/ready')
         ->assertOk()
         ->assertExactJson(['status' => 'ready']);
