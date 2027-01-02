@@ -53,6 +53,7 @@ jobs:
         run: pnpm exec playwright install --with-deps
 
       - name: Start application with Docker Compose
+        id: start_application
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
           APP_URL: https://localhost:8443
@@ -77,6 +78,9 @@ jobs:
       - name: Verify local TLS and redirects
         run: bash scripts/test-local-https.sh
 
+      - name: Verify database health check
+        run: bash scripts/test-db-health.sh
+
       - name: Run browser tests
         env:
           E2E_BASE_URL: https://localhost:8443
@@ -94,6 +98,10 @@ jobs:
             echo "Invalid browser test selection" >&2
             exit 1
           fi
+
+      - name: Show container logs after failure
+        if: failure() && (steps.start_application.outcome == 'failure' || steps.start_application.outcome == 'success')
+        run: docker compose logs --no-color db migrate app nginx worker
 
       - name: Stop application
         if: always()

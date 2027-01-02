@@ -6,7 +6,7 @@ This document describes the current implementation, not a specification of futur
 
 `public/index.php` starts Laravel. `bootstrap/app.php` loads `routes/web.php` and `routes/console.php`, registers `/up`, and adds `SetLocale` to the web middleware group. Store routes call controllers that return Blade views. Account pages are Livewire components registered in `routes/settings.php`; Fortify configures authentication views in `app/Providers/FortifyServiceProvider.php`.
 
-`/health/live` is a process-liveness endpoint. `/health/ready` verifies one database query and one cache read/write before returning success. Compose starts migration and queue-worker services separately from the application container. Redis cache, session, and queue roles use logical Redis databases 1, 2, and 3 respectively.
+`/health/live` is a process-liveness endpoint. `/health/ready` verifies one database query and one cache read/write before returning success. Compose starts migration and queue-worker services separately from the application container. Before migrations start, the MySQL health check executes a query over TCP using the application database and credentials; the initialization-only socket server is not sufficient. Redis cache, session, and queue roles use logical Redis databases 1, 2, and 3 respectively.
 
 Both local and production containers use Nginx in front of private PHP-FPM.
 Locally Nginx terminates HTTPS with an automatically renewed self-signed

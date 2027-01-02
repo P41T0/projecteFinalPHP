@@ -229,6 +229,8 @@ Wait for Nginx and the app to finish starting and for Mailpit to be ready before
 
 Run `bash scripts/test-local-https.sh` against the same disposable project while it is running. It verifies the certificate explicitly with `curl --cacert`, checks redirects, HTTPS headers, the application and certificate renewal. It forces a new certificate, so do not run it against an environment whose current certificate must be retained. Bash, Docker, curl, and OpenSSL are required; CI runs it before Playwright.
 
+Run `bash scripts/test-db-health.sh` against the running disposable project to check that the database health check accepts the configured database and credentials and rejects invalid ones. The browser workflow runs this check and prints container logs before cleanup if startup or tests fail.
+
 For focused localization, storefront, error-page, and password sign-in checks in a disposable SQLite container, run:
 
 ```powershell
