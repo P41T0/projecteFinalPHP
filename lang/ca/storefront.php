@@ -8,6 +8,8 @@ return [
     'buy' => 'Comprar',
     'no_sections' => 'No hi ha seccions',
     'price' => 'Preu',
+    'product_images' => 'Imatges del producte',
+    'show_image' => 'Mostrar la imatge :number',
     'add_to_cart' => 'Afegir a la llista de la compra',
     'unavailable_to_order' => 'Aquest producte no es pot afegir a cap comanda actualment',
     'available_stores' => 'El producte es troba disponible en les botigues de:',

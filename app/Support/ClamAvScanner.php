@@ -4,7 +4,7 @@ namespace App\Support;
 
 use RuntimeException;
 
-final class ClamAvScanner
+class ClamAvScanner
 {
     public function scan(string $contents): bool
     {

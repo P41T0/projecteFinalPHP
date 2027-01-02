@@ -1,4 +1,19 @@
 document.addEventListener("alpine:init", () => {
+  window.Alpine.data("productGallery", () => ({
+    show(event) {
+      const thumbnail = event.currentTarget;
+      this.$refs.main.src = thumbnail.href;
+      this.$root
+        .querySelectorAll("[aria-current]")
+        .forEach((link) =>
+          link.setAttribute(
+            "aria-current",
+            link === thumbnail ? "true" : "false"
+          )
+        );
+    },
+  }));
+
   window.Alpine.data("actionMessage", () => ({
     shown: false,
     timeout: null,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Products\ProductImageManager;
 use App\Http\Requests\ProductRequest;
 use App\Jobs\GenerateProductImageVariant;
 use App\Jobs\ScanUploadedImage;
@@ -49,7 +50,7 @@ class ProductController extends Controller
     {
         $this->authorizeAdmin();
 
-        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, image?: UploadedFile|null, price: numeric-string|int|float, section_id: string} $validated */
+        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, images?: array<int, UploadedFile>|null, price: numeric-string|int|float, section_id: string} $validated */
         $validated = $request->validated();
         $product = new Product;
         $product->name_ca = $validated['name_ca'];
@@ -59,10 +60,9 @@ class ProductController extends Controller
         $product->description_es = $validated['description_es'];
         $product->description_en = $validated['description_en'];
         $product->section_id = $validated['section_id'];
-        $image = $validated['image'] ?? null;
         $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = false;
-        $this->saveProduct($product, $image, true);
+        $this->saveProduct($product, array_values($validated['images'] ?? []), true);
         StorefrontCatalogCache::invalidate();
 
         Session::flash('message', __('admin.product_saved'));
@@ -90,7 +90,7 @@ class ProductController extends Controller
     {
         $this->authorizeAdmin();
 
-        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, image?: UploadedFile|null, price: numeric-string|int|float, section_id: string} $validated */
+        /** @var array{name_ca: string, name_es: string, name_en: string, description_ca: string, description_es: string, description_en: string, images?: array<int, UploadedFile>|null, remove_images?: array<int, string>|null, image_positions?: array<string, int|string>|null, price: numeric-string|int|float, section_id: string} $validated */
         $validated = $request->validated();
 
         $product->name_ca = $validated['name_ca'];
@@ -100,10 +100,15 @@ class ProductController extends Controller
         $product->description_es = $validated['description_es'];
         $product->description_en = $validated['description_en'];
         $product->section_id = $validated['section_id'];
-        $image = $validated['image'] ?? null;
         $product->price = $this->normalizePrice($validated['price']);
         $product->is_visible = $request->boolean('is_visible');
-        $this->saveProduct($product, $image, false);
+        $this->saveProduct(
+            $product,
+            array_values($validated['images'] ?? []),
+            false,
+            array_values($validated['remove_images'] ?? []),
+            array_map(intval(...), $validated['image_positions'] ?? []),
+        );
         StorefrontCatalogCache::invalidate();
         Session::flash('message', __('admin.product_saved'));
 
@@ -133,27 +138,34 @@ class ProductController extends Controller
         return bcadd($price, '0', 2);
     }
 
-    private function saveProduct(Product $product, ?UploadedFile $image, bool $attachStores): void
+    /**
+     * @param  list<UploadedFile>  $images
+     * @param  list<string>  $removeIds
+     * @param  array<string, int>  $positions
+     */
+    private function saveProduct(Product $product, array $images, bool $attachStores, array $removeIds = [], array $positions = []): void
     {
-        $path = $image ? $this->storeImage($image) : null;
-        $previousPath = $attachStores ? null : $product->image;
         $attributes = array_intersect_key($product->getAttributes(), array_flip([
             'name_ca', 'name_es', 'name_en', 'description_ca', 'description_es', 'description_en',
             'section_id', 'price', 'is_visible',
         ]));
 
+        $paths = [];
+        $obsoleteFiles = [];
         $saved = false;
         try {
-            DB::transaction(function () use ($product, $attributes, $path, $attachStores): void {
+            foreach ($images as $image) {
+                $paths[] = $this->storeImage($image);
+            }
+
+            $obsoleteFiles = DB::transaction(function () use ($product, $attributes, $paths, $attachStores, $removeIds, $positions): array {
                 $product = $attachStores
                     ? new Product
                     : Product::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
                 $product->fill($attributes);
-                if ($path !== null) {
-                    $product->image = $path;
-                }
                 $section = Section::query()->whereKey($product->section_id)->lockForUpdate()->firstOrFail();
                 $product->save();
+                $obsoleteFiles = ProductImageManager::sync($product, $paths, $removeIds, $positions);
 
                 if ($attachStores) {
                     foreach (Store::all() as $store) {
@@ -162,24 +174,25 @@ class ProductController extends Controller
                 } elseif (! $product->is_visible || ! $section->is_visible) {
                     HiddenCartProducts::removeProduct($product);
                 }
+
+                return $obsoleteFiles;
             }, 3);
             $saved = true;
         } finally {
-            if (! $saved && $path !== null && ! Storage::disk('public')->delete($path)) {
-                Log::error('Unable to remove a product image after a failed save.', ['path' => $path]);
+            if (! $saved && $paths !== [] && ! Storage::disk('public')->delete($paths)) {
+                Log::error('Unable to remove product images after a failed save.', ['paths' => $paths]);
             }
         }
 
-        if ($path !== null && $previousPath !== null && $previousPath !== $path
-            && ! Storage::disk('public')->delete($previousPath)) {
-            Log::warning('Unable to remove the replaced product image.', ['path' => $previousPath]);
+        if ($obsoleteFiles !== [] && ! Storage::disk('public')->delete($obsoleteFiles)) {
+            Log::warning('Unable to remove deleted product images.', ['paths' => $obsoleteFiles]);
         }
 
-        if ($path !== null && is_string(config('integrations.clamav.host')) && config('integrations.clamav.host') !== '') {
-            dispatch(new ScanUploadedImage($path));
-        }
-
-        if ($path !== null) {
+        $scan = is_string(config('integrations.clamav.host')) && config('integrations.clamav.host') !== '';
+        foreach ($paths as $path) {
+            if ($scan) {
+                dispatch(new ScanUploadedImage($path));
+            }
             dispatch(new GenerateProductImageVariant($path));
         }
     }

@@ -75,7 +75,7 @@ Controllers raise HTTP exceptions when authorization or state expectations fail.
 
 ## Application actions
 
-`app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while controllers remain responsible for route and redirect handling.
+`app/Actions/Cart/CartManager.php` owns cart add/update/confirm and order collection mutations. It centralizes transaction boundaries, user and catalog row locks, stock decrements, and retry behavior while controllers remain responsible for route and redirect handling. `app/Actions/Products/ProductImageManager.php` owns product gallery changes and the five-image limit.
 
 ## Models and database
 
@@ -85,7 +85,8 @@ Eloquent models are in `app/Models/` and represent store entities and pivots:
 | --- | --- |
 | `User` | Users, administrator status, orders, and passkeys. |
 | `Section` | Sections with three-language names/descriptions and visibility. |
-| `Product` | Catalog data, price, image, visibility, stores, and orders. |
+| `Product` | Catalog data, price, visibility, images, stores, and orders. |
+| `ProductImage` | Ordered gallery image with its original and resized file paths. |
 | `Store` | Pickup town, address, phone, and email. |
 | `Order` | Nullable user, pickup store, and `is_open` state. |
 | `StoreInventory` | Product-store pivot containing inventory quantity. |

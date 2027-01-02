@@ -2,6 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Models\ProductImage;
+use App\Support\StorefrontCatalogCache;
+use GdImage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
@@ -9,6 +12,9 @@ use Illuminate\Support\Facades\Storage;
 class GenerateProductImageVariant implements ShouldQueue
 {
     use Queueable;
+
+    /** Longest edge in pixels for catalog cards and the product gallery. */
+    public const array SIZES = ['small' => 480, 'large' => 1024];
 
     public function __construct(public readonly string $path) {}
 
@@ -25,37 +31,48 @@ class GenerateProductImageVariant implements ShouldQueue
             return;
         }
 
+        $variants = [];
+        foreach (self::SIZES as $size => $maximum) {
+            $webp = $this->resize($image, $maximum);
+            if ($webp !== null) {
+                $variant = ProductImage::variantPath($this->path, $size);
+                $disk->put($variant, $webp);
+                $variants["{$size}_path"] = $variant;
+            }
+        }
+        imagedestroy($image);
+
+        if ($variants === []) {
+            return;
+        }
+
+        // The image may have been removed while this job was queued.
+        if (ProductImage::query()->where('path', $this->path)->update($variants) === 0) {
+            $disk->delete(array_values($variants));
+
+            return;
+        }
+
+        StorefrontCatalogCache::invalidate();
+    }
+
+    private function resize(GdImage $image, int $maximum): ?string
+    {
         $width = imagesx($image);
         $height = imagesy($image);
-        $scale = min(1, 1024 / max($width, $height));
+        $scale = min(1, $maximum / max($width, $height));
         $targetWidth = max(1, (int) round($width * $scale));
         $targetHeight = max(1, (int) round($height * $scale));
         $variant = imagecreatetruecolor($targetWidth, $targetHeight);
-        if (function_exists('imagealphablending')) {
-            imagealphablending($variant, false);
-            imagesavealpha($variant, true);
-        }
+        imagealphablending($variant, false);
+        imagesavealpha($variant, true);
         imagecopyresampled($variant, $image, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
-        imagedestroy($image);
-        $image = $variant;
 
-        $webpPath = pathinfo($this->path, PATHINFO_FILENAME).'.webp';
         ob_start();
-        $saved = @imagewebp($image, null, 82);
+        $saved = @imagewebp($variant, null, 82);
         $webp = ob_get_clean();
-        if ($saved && is_string($webp) && $webp !== '') {
-            $disk->put($webpPath, $webp);
-        }
+        imagedestroy($variant);
 
-        if (function_exists('imageavif')) {
-            ob_start();
-            $saved = imageavif($image, null, 82);
-            $avif = ob_get_clean();
-            if ($saved && is_string($avif) && $avif !== '') {
-                $disk->put(pathinfo($this->path, PATHINFO_FILENAME).'.avif', $avif);
-            }
-        }
-
-        imagedestroy($image);
+        return $saved && is_string($webp) && $webp !== '' ? $webp : null;
     }
 }

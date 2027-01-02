@@ -2,14 +2,7 @@
     <div class="mx-auto my-12 max-w-4xl justify-center rounded-2xl border border-green-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 class="text-3xl text-center font-extrabold">{{ \App\Support\LocalizedCatalogText::name($product) }}</h2>
         <p>{{ \App\Support\LocalizedCatalogText::description($product) }}</p>
-        <div class="flex justify-center">
-            <img class="h-auto w-full max-w-xl"
-                src="{{ \App\Support\ProductImageUrl::forProduct($product) }}"
-                alt="{{ \App\Support\LocalizedCatalogText::name($product) }}"
-                width="576"
-                height="576"
-                decoding="async">
-        </div>
+        <x-product-gallery :product="$product" :name="\App\Support\LocalizedCatalogText::name($product)" />
 
         <p>{{ __('storefront.price') }}: {{ $product->price }}€</p>
         @if ($product->is_visible && $product->section->is_visible)

@@ -3,33 +3,46 @@
 namespace App\Support;
 
 use App\Models\Product;
+use App\Models\ProductImage;
 use Illuminate\Support\Facades\Storage;
 
 final class ProductImageUrl
 {
     /**
-     * @param  Product|array<string, mixed>  $product
+     * URL of the product's main image.
+     *
+     * @param  Product|array<string, mixed>  $product  a model or its serialized form with loaded images
      */
-    public static function forProduct(Product|array $product): string
+    public static function forProduct(Product|array $product, string $size = 'large'): string
     {
-        $image = is_array($product) ? ($product['image'] ?? null) : $product->image;
-        if (! is_string($image) || $image === '') {
-            return asset('images/product-placeholder.svg');
+        if ($product instanceof Product) {
+            return self::forImage($product->images->first(), $size);
         }
 
-        if (! Storage::disk('public')->exists($image)) {
-            return asset('images/product-placeholder.svg');
+        $images = $product['images'] ?? null;
+        $image = is_array($images) ? ($images[0] ?? null) : null;
+
+        /** @var array<string, mixed>|null $image */
+        return self::forImage(is_array($image) ? $image : null, $size);
+    }
+
+    /**
+     * @param  ProductImage|array<string, mixed>|null  $image
+     */
+    public static function forImage(ProductImage|array|null $image, string $size = 'large'): string
+    {
+        if ($image instanceof ProductImage) {
+            $image = $image->getAttributes();
         }
 
-        $base = pathinfo($image, PATHINFO_FILENAME);
-        $formats = ['avif', 'webp'];
-        foreach ($formats as $format) {
-            $variant = "{$base}.{$format}";
-            if (Storage::disk('public')->exists($variant)) {
-                return Storage::disk('public')->url($variant);
+        // Prefer the requested variant and fall back to the original while it is still queued.
+        foreach (["{$size}_path", 'path'] as $attribute) {
+            $path = $image[$attribute] ?? null;
+            if (is_string($path) && $path !== '' && Storage::disk('public')->exists($path)) {
+                return Storage::disk('public')->url($path);
             }
         }
 
-        return Storage::disk('public')->url($image);
+        return asset('images/product-placeholder.svg');
     }
 }

@@ -50,11 +50,7 @@
                         placeholder="{{ __('admin.enter_product_description') }}">
             </label>
             
-            <label class="block py-2">
-                <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.image') }}
-
-                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="image" id="">
-            </label>
+            <x-product-image-fields />
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.price') }}
                     <input class="rounded-lg" type="number" name="price" step="0.01" min="0" id="">

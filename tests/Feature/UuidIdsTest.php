@@ -124,6 +124,8 @@ test('legacy identifiers are migrated without breaking relationships or changing
         Artisan::call('migrate', ['--database' => 'uuid_legacy_test', '--force' => true]);
         $constraintsMigration = require database_path('migrations/2027_01_02_000001_add_nonnegative_inventory_constraints.php');
         $constraintsMigration->down();
+        $imagesMigration = require database_path('migrations/2027_01_03_000000_create_product_images_table.php');
+        $imagesMigration->down();
         $schemaMigration = require database_path('migrations/2026_12_30_000000_rename_store_schema_to_english.php');
         $schemaMigration->down();
 
@@ -192,6 +194,7 @@ test('legacy identifiers are migrated without breaking relationships or changing
 
         $schemaMigration->up();
         $constraintsMigration->up();
+        $imagesMigration->up();
 
         $migrated = User::query()->where('email', $user->email)->firstOrFail();
         $order = Order::query()->with(['user', 'products'])->firstOrFail();
@@ -209,7 +212,7 @@ test('legacy identifiers are migrated without breaking relationships or changing
         expect(fn () => $migration->down())->toThrow(LogicException::class);
     } finally {
         Schema::disableForeignKeyConstraints();
-        foreach (['order_lines', 'store_inventory', 'orders', 'products', 'stores', 'sections',
+        foreach (['product_images', 'order_lines', 'store_inventory', 'orders', 'products', 'stores', 'sections',
             'linia_comanda', 'estoc_botiga', 'comanda', 'producte', 'botiga', 'seccio',
             'passkeys', 'sessions', 'password_reset_tokens', 'users', 'cache', 'cache_locks',
             'jobs', 'job_batches', 'failed_jobs', 'migrations'] as $table) {

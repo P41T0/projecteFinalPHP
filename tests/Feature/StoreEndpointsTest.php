@@ -1,10 +1,13 @@
 <?php
 
+use App\Jobs\ScanUploadedImage;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\Section;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\ClamAvScanner;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -50,6 +53,11 @@ function endpointProduct(Section $section, array $overrides = []): Product
     $product->save();
 
     return $product;
+}
+
+function endpointImage(Product $product, string $path, int $position = 0): ProductImage
+{
+    return $product->images()->create(['path' => $path, 'position' => $position]);
 }
 
 function endpointStore(): Store
@@ -109,7 +117,7 @@ test('store forms submit English field names and reject the previous names', fun
         ->assertOk()
         ->assertSee('name="name_ca"', false)
         ->assertSee('name="section_id"', false)
-        ->assertSee('name="image"', false);
+        ->assertSee('name="images[]"', false);
     $this->get(route('products.edit', $product))
         ->assertOk()
         ->assertSee('name="is_visible"', false);
@@ -621,8 +629,8 @@ test('product endpoints validate prices, images, and section ids before writing'
     $this->assertDatabaseCount('products', 1);
 
     $this->put(route('products.store'), endpointProductPayload($section->id, [
-        'image' => UploadedFile::fake()->create('not-an-image.txt', 1, 'text/plain'),
-    ]))->assertSessionHasErrors('image');
+        'images' => [UploadedFile::fake()->create('not-an-image.txt', 1, 'text/plain')],
+    ]))->assertSessionHasErrors('images.0');
     $this->assertDatabaseCount('products', 1);
 
     $this->put(route('products.update', $product), endpointProductPayload($section->id, [
@@ -647,7 +655,7 @@ test('a failed inventory association rolls back product creation and removes its
     });
 
     expect(fn () => $this->put(route('products.store'), endpointProductPayload($section->id, [
-        'image' => UploadedFile::fake()->image('product.png'),
+        'images' => [UploadedFile::fake()->image('product.png')],
     ])))->toThrow(RuntimeException::class, 'Simulated inventory failure');
 
     $this->assertDatabaseCount('products', 0);
@@ -658,7 +666,8 @@ test('a failed inventory association rolls back product creation and removes its
 test('product image uploads reject disguised files and invalid image headers on create and update', function () {
     Storage::fake('public');
     $section = endpointSection();
-    $product = endpointProduct($section, ['image' => 'existing.png']);
+    $product = endpointProduct($section);
+    endpointImage($product, 'existing.png');
     $this->actingAs(endpointAdmin());
 
     foreach ([
@@ -670,26 +679,26 @@ test('product image uploads reject disguised files and invalid image headers on 
 
         foreach ([route('products.store'), route('products.update', $product)] as $url) {
             $upload = new UploadedFile($temporary->getRealPath(), $name, $claimedType, null, true);
-            $this->putJson($url, endpointProductPayload($section->id, ['image' => $upload]))
+            $this->putJson($url, endpointProductPayload($section->id, ['images' => [$upload]]))
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors('image');
+                ->assertJsonValidationErrors('images.0');
         }
     }
 
     $largeImage = UploadedFile::fake()->image('large.png')->size(2049);
-    $this->putJson(route('products.store'), endpointProductPayload($section->id, ['image' => $largeImage]))
+    $this->putJson(route('products.store'), endpointProductPayload($section->id, ['images' => [$largeImage]]))
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('image');
+        ->assertJsonValidationErrors('images.0');
 
     foreach ([[4097, 1], [1, 4097]] as [$width, $height]) {
         $oversizedImage = UploadedFile::fake()->image('oversized.png', $width, $height);
-        $this->putJson(route('products.update', $product), endpointProductPayload($section->id, ['image' => $oversizedImage]))
+        $this->putJson(route('products.update', $product), endpointProductPayload($section->id, ['images' => [$oversizedImage]]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('image');
+            ->assertJsonValidationErrors('images.0');
     }
 
     $this->assertDatabaseCount('products', 1);
-    expect($product->fresh()->image)->toBe('existing.png')
+    expect($product->images()->pluck('path')->all())->toBe(['existing.png'])
         ->and(Storage::disk('public')->allFiles())->toBeEmpty();
 });
 
@@ -700,22 +709,29 @@ test('product images use unique generated names and content-derived extensions',
     $temporary = UploadedFile::fake()->image('source.png');
 
     $upload = new UploadedFile($temporary->getRealPath(), 'photo.php.jpg', 'image/jpeg', null, true);
-    $this->put(route('products.store'), endpointProductPayload($section->id, ['image' => $upload]))
+    $this->put(route('products.store'), endpointProductPayload($section->id, ['images' => [$upload]]))
         ->assertRedirect(route('products.index'));
     $product = Product::query()->where('name_ca', 'Carregador')->firstOrFail();
-    $firstPath = $product->image;
-    Storage::disk('public')->assertExists($firstPath);
-    expect($firstPath)->toMatch('/^[a-zA-Z0-9]{40}\.png$/')
-        ->and(Storage::disk('public')->get($firstPath))->toBe(file_get_contents($temporary->getRealPath()));
+    $first = $product->images()->sole();
+    Storage::disk('public')->assertExists($first->path);
+    expect($first->path)->toMatch('/^[a-zA-Z0-9]{40}\.png$/')
+        ->and(Storage::disk('public')->get($first->path))->toBe(file_get_contents($temporary->getRealPath()));
+    foreach ($first->files() as $file) {
+        Storage::disk('public')->assertExists($file);
+    }
 
     $upload = new UploadedFile($temporary->getRealPath(), 'photo.php.jpg', 'image/jpeg', null, true);
-    $this->put(route('products.update', $product), endpointProductPayload($section->id, ['image' => $upload]))
-        ->assertRedirect(route('products.index'));
-    $secondPath = $product->fresh()->image;
-    Storage::disk('public')->assertExists($secondPath);
-    Storage::disk('public')->assertMissing($firstPath);
-    expect($secondPath)->toMatch('/^[a-zA-Z0-9]{40}\.png$/')
-        ->not->toBe($firstPath);
+    $this->put(route('products.update', $product), endpointProductPayload($section->id, [
+        'images' => [$upload],
+        'remove_images' => [$first->id],
+    ]))->assertRedirect(route('products.index'));
+    $second = $product->images()->sole();
+    Storage::disk('public')->assertExists($second->path);
+    foreach ($first->files() as $file) {
+        Storage::disk('public')->assertMissing($file);
+    }
+    expect($second->path)->toMatch('/^[a-zA-Z0-9]{40}\.png$/')
+        ->not->toBe($first->path);
 });
 
 test('product uploads accept supported image formats and the maximum image dimensions', function () {
@@ -723,14 +739,18 @@ test('product uploads accept supported image formats and the maximum image dimen
     $section = endpointSection();
     $product = endpointProduct($section);
     $this->actingAs(endpointAdmin());
+    $replaceImages = function (UploadedFile $upload) use ($section, $product): void {
+        $this->put(route('products.update', $product), endpointProductPayload($section->id, [
+            'images' => [$upload],
+            'remove_images' => $product->images()->pluck('id')->all(),
+        ]))->assertRedirect(route('products.index'))
+            ->assertSessionHasNoErrors();
+        Storage::disk('public')->assertExists($product->images()->sole()->path);
+    };
 
     foreach (['jpeg', 'png', 'gif', 'webp'] as $extension) {
         foreach ([[4096, 1], [1, 4096]] as [$width, $height]) {
-            $upload = UploadedFile::fake()->image("image.{$extension}", $width, $height);
-            $this->put(route('products.update', $product), endpointProductPayload($section->id, ['image' => $upload]))
-                ->assertRedirect(route('products.index'))
-                ->assertSessionHasNoErrors();
-            Storage::disk('public')->assertExists($product->fresh()->image);
+            $replaceImages(UploadedFile::fake()->image("image.{$extension}", $width, $height));
         }
     }
 
@@ -739,17 +759,88 @@ test('product uploads accept supported image formats and the maximum image dimen
     $rows = str_repeat("\0".str_repeat("\0", 512), 4096);
     $compressed = gzcompress($rows);
     unset($rows);
-    $maximum = UploadedFile::fake()->createWithContent(
+    $replaceImages(UploadedFile::fake()->createWithContent(
         'maximum.png',
         "\x89PNG\r\n\x1a\n"
             .$chunk('IHDR', pack('NNCCCCC', 4096, 4096, 1, 0, 0, 0, 0))
             .$chunk('IDAT', $compressed)
             .$chunk('IEND', '')
-    );
-    $this->put(route('products.update', $product), endpointProductPayload($section->id, ['image' => $maximum]))
-        ->assertRedirect(route('products.index'))
-        ->assertSessionHasNoErrors();
-    Storage::disk('public')->assertExists($product->fresh()->image);
+    ));
+});
+
+test('products keep several images in order and can choose a new main image', function () {
+    Storage::fake('public');
+    $section = endpointSection();
+    $this->actingAs(endpointAdmin());
+
+    $this->put(route('products.store'), endpointProductPayload($section->id, ['images' => [
+        UploadedFile::fake()->image('front.png', 1200, 900),
+        UploadedFile::fake()->image('back.webp', 40, 30),
+    ]]))->assertRedirect(route('products.index'));
+
+    $product = Product::query()->where('name_ca', 'Carregador')->firstOrFail();
+    [$front, $back] = $product->images()->get()->all();
+    expect($front->position)->toBe(0)
+        ->and($back->position)->toBe(1)
+        ->and($back->large_path)->toBe(ProductImage::variantPath($back->path, 'large'))
+        ->not->toBe($back->path)
+        ->and(getimagesizefromstring(Storage::disk('public')->get($front->small_path))[0])->toBe(480)
+        ->and(getimagesizefromstring(Storage::disk('public')->get($front->large_path))[0])->toBe(1024);
+
+    $this->put(route('products.update', $product), endpointProductPayload($section->id, [
+        'is_visible' => 'on',
+        'image_positions' => [$front->id => '1', $back->id => '1'],
+    ]))->assertSessionHasNoErrors();
+
+    expect($product->images()->pluck('id')->all())->toBe([$back->id, $front->id]);
+    $this->get(route('catalog.product', $product))
+        ->assertOk()
+        ->assertSeeInOrder([
+            'src="'.Storage::disk('public')->url($back->large_path).'"',
+            'src="'.Storage::disk('public')->url($back->small_path).'"',
+            'src="'.Storage::disk('public')->url($front->small_path).'"',
+        ], false);
+});
+
+test('products reject more than five images and other products images', function () {
+    Storage::fake('public');
+    $section = endpointSection();
+    $product = endpointProduct($section);
+    foreach (range(0, 3) as $position) {
+        endpointImage($product, "existing-{$position}.png", $position);
+    }
+    $foreign = endpointImage(endpointProduct($section), 'foreign.png');
+    $this->actingAs(endpointAdmin());
+
+    $this->put(route('products.update', $product), endpointProductPayload($section->id, ['images' => [
+        UploadedFile::fake()->image('one.png'),
+        UploadedFile::fake()->image('two.png'),
+    ]]))->assertSessionHasErrors('images');
+    $this->putJson(route('products.store'), endpointProductPayload($section->id, [
+        'images' => array_map(fn (int $number) => UploadedFile::fake()->image("{$number}.png"), range(1, 6)),
+    ]))->assertJsonValidationErrors('images');
+    $this->putJson(route('products.update', $product), endpointProductPayload($section->id, [
+        'remove_images' => [$foreign->id],
+    ]))->assertJsonValidationErrors('remove_images.0');
+
+    expect($product->images()->count())->toBe(4)
+        ->and($foreign->fresh())->not->toBeNull()
+        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+});
+
+test('a rejected malware scan removes the image and its variants', function () {
+    Storage::fake('public');
+    $product = endpointProduct(endpointSection());
+    $image = endpointImage($product, 'infected.png');
+    Storage::disk('public')->put('infected.png', 'payload');
+    Storage::disk('public')->put(ProductImage::variantPath('infected.png', 'small'), 'variant');
+    $scanner = Mockery::mock(ClamAvScanner::class);
+    $scanner->shouldReceive('scan')->once()->andReturnFalse();
+
+    (new ScanUploadedImage('infected.png'))->handle($scanner);
+
+    expect($image->fresh())->toBeNull()
+        ->and(Storage::disk('public')->allFiles())->toBeEmpty();
 });
 
 test('inventory endpoint only accepts nonnegative quantities for products in that store', function () {
@@ -1413,7 +1504,8 @@ test('product detail uses a placeholder when no image is assigned', function () 
 
 test('product views use the placeholder when an assigned image file is missing', function () {
     Storage::fake('public');
-    $product = endpointProduct(endpointSection(), ['image' => 'missing/photo.webp']);
+    $product = endpointProduct(endpointSection());
+    endpointImage($product, 'missing/photo.webp');
     $placeholder = 'src="'.asset('images/product-placeholder.svg').'"';
 
     $this->get(route('catalog.product', $product))
@@ -1429,7 +1521,8 @@ test('product images use the configured storage url on detail and catalog and th
     config(['filesystems.disks.public.url' => 'https://media.example.com/uploads']);
     Storage::fake('public', ['url' => 'https://media.example.com/uploads']);
     Storage::disk('public')->put('photo.png', 'test image');
-    $product = endpointProduct(endpointSection(), ['image' => 'photo.png']);
+    $product = endpointProduct(endpointSection());
+    endpointImage($product, 'photo.png');
 
     $response = $this->get(route('catalog.product', $product))
         ->assertOk()
