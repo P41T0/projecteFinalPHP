@@ -8,6 +8,8 @@ return [
     'buy' => 'Buy',
     'no_sections' => 'There are no sections',
     'price' => 'Price',
+    'product_images' => 'Product images',
+    'show_image' => 'Show image :number',
     'add_to_cart' => 'Add to shopping list',
     'unavailable_to_order' => 'This product cannot be added to an order at this time',
     'available_stores' => 'The product is available at these stores:',

@@ -43,11 +43,7 @@
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.product_description') }} ({{ __('admin.english') }}):
                     <input class=" w-full rounded-lg" type="text" name="description_en" value="{{ $product->description_en }}">
             </label>
-            <label class="block py-2">
-                <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.image') }}
-                    
-                    <input type="file" accept="image/png,image/gif,image/jpeg,image/webp" name="image" id="" data-defaultvalue="{{ $product->image ? Storage::disk('public')->url($product->image) : '' }}">
-            </label>
+            <x-product-image-fields :images="$product->images" />
             <label class="block py-2">
                 <span class="text-gray-700 dark:text-zinc-200">{{ __('admin.price') }}
                     <input class=" rounded-lg" type="number" name="price" step="0.01" min="0" id="" value={{$product->price}}>

@@ -2,8 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Products\ProductImageManager;
+use App\Models\Product;
 use Closure;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use RuntimeException;
 
 class ProductRequest extends AdminRequest
@@ -20,10 +24,23 @@ class ProductRequest extends AdminRequest
             'description_ca' => 'required|string|max:255',
             'description_es' => 'required|string|max:255',
             'description_en' => 'required|string|max:255',
-            'image' => $this->imageRules(),
+            'images' => ['nullable', 'array', 'max:'.ProductImageManager::MAX_PER_PRODUCT],
+            'images.*' => $this->imageRules(),
+            'remove_images' => ['nullable', 'array'],
+            'remove_images.*' => ['uuid', 'distinct', $this->ownImageRule()],
+            'image_positions' => ['nullable', 'array'],
+            'image_positions.*' => ['integer', 'between:1,99'],
             'price' => ['required', 'numeric', 'gte:0', 'lte:1000000', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'section_id' => 'required|uuid|exists:sections,id',
         ];
+    }
+
+    private function ownImageRule(): Exists
+    {
+        $product = $this->route('product');
+
+        return Rule::exists('product_images', 'id')
+            ->where('product_id', $product instanceof Product ? $product->id : '');
     }
 
     /**
@@ -33,7 +50,7 @@ class ProductRequest extends AdminRequest
     {
         return [
             'bail',
-            'nullable',
+            'required',
             'image',
             'mimes:jpeg,png,jpg,gif,webp',
             'max:2048',

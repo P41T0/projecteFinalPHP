@@ -38,13 +38,13 @@ Laravel follows its standard default and discards deprecation logs when `LOG_DEP
 
 ## Product images
 
-Administrators can optionally upload an image when creating or editing a product. The server accepts JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 × 4096 pixels, checks the detected type and dimensions, and attempts to decode the image with GD. Files are stored on Laravel's public disk under generated names and content-derived extensions.
+Administrators can attach up to five images to a product when creating or editing it. On the edit form, each image has a position (position 1 is the main image shown in the catalog) and a remove option; new uploads are appended. The server accepts JPEG, PNG, GIF, and WebP up to 2 MiB and 4096 × 4096 pixels each, checks the detected type and dimensions, and attempts to decode every image with GD. Files are stored on Laravel's public disk under generated names and content-derived extensions. PHP (`docker/php-uploads.ini`) and Nginx accept requests of up to 12 MiB so that five full-size images fit in one submission; non-Docker setups need a matching `post_max_size`.
 
-The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated. Replacing an image removes the previous file after the database transaction succeeds; a deletion failure is logged without rejecting the successful catalog update.
+The original file is retained without re-encoding or sanitizing its contents, including metadata and GIF animation. Existing uploads are not revalidated. A queued job generates WebP copies of each image (up to 480 and 1024 pixels on the longest edge) and records them in `product_images`; pages use the original until a copy is available. Removing an image deletes its files after the database transaction succeeds; a deletion failure is logged without rejecting the successful catalog update.
 
 Image URLs come from the public disk: `APP_URL` followed by `/storage`, unless `PUBLIC_STORAGE_URL` sets another base URL. The Content Security Policy allows images from that origin. A local installation needs `php artisan storage:link` to expose the public disk; the Docker image already includes the link.
 
-The catalog and product detail pages show a bundled placeholder when a product has no image assigned or its stored image file is unavailable.
+The product page shows a thumbnail gallery when a product has several images. The catalog and product pages show a bundled placeholder when a product has no image or its stored files are unavailable.
 
 **Existing installations that served images from another path** (the product page previously used `https://www.p41t.com/storage/app/public`) must set `PUBLIC_STORAGE_URL` to that base URL before deploying, or expose the files at `/storage`.
 

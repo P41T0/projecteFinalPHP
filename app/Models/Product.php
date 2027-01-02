@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property string $name_ca
@@ -15,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $description_es
  * @property string $description_en
  * @property numeric-string $price
- * @property string|null $image
  * @property string $section_id
  * @property bool|int $is_visible
  * @property-read StoreInventory|OrderLine $pivot
@@ -34,7 +34,6 @@ class Product extends Model
         'description_es',
         'description_en',
         'price',
-        'image',
         'section_id',
         'is_visible',
     ];
@@ -44,6 +43,16 @@ class Product extends Model
         return [
             'price' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Gallery images, main image first.
+     *
+     * @return HasMany<ProductImage, $this>
+     */
+    public function images(): HasMany
+    {
+        return $this->hasMany(ProductImage::class)->orderBy('position')->orderBy('id');
     }
 
     /**

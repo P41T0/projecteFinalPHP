@@ -2,8 +2,9 @@
 
 namespace App\Jobs;
 
-use App\Models\Product;
+use App\Models\ProductImage;
 use App\Support\ClamAvScanner;
+use App\Support\StorefrontCatalogCache;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -26,8 +27,13 @@ class ScanUploadedImage implements ShouldQueue
             return;
         }
 
-        Storage::disk('public')->delete($this->path);
-        Product::query()->where('image', $this->path)->update(['image' => null]);
+        $files = [$this->path];
+        foreach (array_keys(GenerateProductImageVariant::SIZES) as $size) {
+            $files[] = ProductImage::variantPath($this->path, $size);
+        }
+        Storage::disk('public')->delete($files);
+        ProductImage::query()->where('path', $this->path)->delete();
+        StorefrontCatalogCache::invalidate();
         Log::warning('A malware scan rejected a product image.', ['path' => $this->path]);
     }
 }

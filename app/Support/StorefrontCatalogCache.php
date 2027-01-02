@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 
 final class StorefrontCatalogCache
 {
-    private const string KEY = 'storefront.home_catalog.v2';
+    private const string KEY = 'storefront.home_catalog.v3';
 
     private const int TTL_SECONDS = 60;
 
@@ -33,7 +33,7 @@ final class StorefrontCatalogCache
 
             $catalog = Section::query()
                 ->where('is_visible', true)
-                ->with(['products' => fn ($query) => $query->where('is_visible', true)])
+                ->with(['products' => fn ($query) => $query->where('is_visible', true)->with('images')])
                 ->get()
                 ->map(static function (Section $section): array {
                     $payload = $section->toArray();
@@ -42,7 +42,8 @@ final class StorefrontCatalogCache
                         foreach ($products as $index => $product) {
                             if (is_array($product)) {
                                 /** @var array<string, mixed> $product */
-                                $product['image_url'] = ProductImageUrl::forProduct($product);
+                                $product['image_url'] = ProductImageUrl::forProduct($product, 'small');
+                                unset($product['images']);
                                 $products[$index] = $product;
                             }
                         }

@@ -1,0 +1,26 @@
+@props(['product', 'name'])
+
+@php($images = $product->images)
+
+<div {{ $attributes->class('mx-auto w-full max-w-xl') }} x-data="productGallery">
+    <img x-ref="main" class="h-auto w-full"
+        src="{{ \App\Support\ProductImageUrl::forImage($images->first()) }}"
+        alt="{{ $name }}" width="576" height="576" decoding="async">
+
+    @if ($images->count() > 1)
+        <ul class="mt-3 flex justify-center gap-2 overflow-x-auto" aria-label="{{ __('storefront.product_images') }}">
+            @foreach ($images as $image)
+                <li class="shrink-0">
+                    {{-- Without JavaScript the thumbnail opens the full image. --}}
+                    <a href="{{ \App\Support\ProductImageUrl::forImage($image) }}" x-on:click.prevent="show"
+                        aria-current="{{ $loop->first ? 'true' : 'false' }}"
+                        aria-label="{{ __('storefront.show_image', ['number' => $loop->iteration]) }}"
+                        class="block rounded-lg border-2 border-transparent p-1 aria-[current=true]:border-green-600">
+                        <img class="size-16 object-contain" src="{{ \App\Support\ProductImageUrl::forImage($image, 'small') }}"
+                            alt="" width="64" height="64" loading="lazy" decoding="async">
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
+</div>

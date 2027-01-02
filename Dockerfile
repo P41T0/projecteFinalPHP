@@ -12,6 +12,8 @@ RUN apt-get update \
     && docker-php-ext-install redis \
     && rm -rf /var/lib/apt/lists/*
 
+COPY docker/php-uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+
 WORKDIR /var/www/html
 
 FROM php-base AS app-build

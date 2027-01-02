@@ -77,3 +77,18 @@ retain supporting indexes on `store_id` and `product_id`. The rollback creates
 those indexes before dropping `store_inventory_store_product_unique`. Verify
 the migration and foreign-key indexes on a disposable MySQL database before
 rolling back an existing installation.
+
+## Product image galleries
+
+The `2027_01_03_000000_create_product_images_table` migration creates
+`product_images`, copies each existing `products.image` value into it as the
+main image (reusing an existing resized AVIF or WebP copy), and drops the
+`image` column. Back up the database before migrating and stop queue workers so
+that queued image jobs from the previous release do not run against the new
+schema. Rolling back is refused while any product has more than one image,
+because the old column can only hold one.
+
+Product forms now submit `images[]`, `remove_images[]`, and
+`image_positions[<image id>]` instead of `image`; update external clients. The
+application image raises PHP's `post_max_size` and Nginx's
+`client_max_body_size` to 12 MiB, so rebuild both images together.
