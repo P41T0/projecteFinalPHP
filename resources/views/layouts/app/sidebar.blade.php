@@ -17,7 +17,7 @@
                         {{ __('storefront.catalog') }}
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="shopping-cart" :href="route('cart.show')" :current="request()->routeIs('cart.*')" wire:navigate>
-                        {{ __('cart.navigation') }}
+                        <span class="flex items-center justify-between gap-2">{{ __('cart.navigation') }} <livewire:storefront.cart-count key="sidebar-cart-count" /></span>
                     </flux:sidebar.item>
                     @auth
                         <flux:sidebar.item icon="clock" :href="route('orders.history')" :current="request()->routeIs('orders.*')" wire:navigate>
@@ -117,6 +117,7 @@
         {{ $slot }}
 
         <x-bottom-navigation />
+        <x-toasts />
 
         @fluxScripts(['nonce' => request()->attributes->get('csp_nonce')])
     </body>

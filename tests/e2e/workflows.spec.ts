@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Page, type Response } from '@playwright/test';
 
 const testPassword = 'Browser-Test-2026!';
 const adminEmail = 'pau.tort@uvic.cat';
@@ -15,6 +15,28 @@ type MailpitMessage = {
 async function selectEnglish(page: Page) {
     await page.goto('/lang/en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+}
+
+function isLivewireUpdate(response: Response) {
+    return response.request().method() === 'POST' && /livewire[^/]*\/update/.test(response.url());
+}
+
+async function addToShoppingList(page: Page) {
+    await page.getByRole('button', { name: 'Add to shopping list' }).click();
+    await expect(page.locator('[data-test="toast"]').first()).toBeVisible();
+}
+
+async function selectPickupStore(page: Page, town: string) {
+    const select = page.locator('select[name="store_id"]');
+    await expect(select).toBeVisible();
+    if (await select.locator('option:checked').innerText() !== town) {
+        await Promise.all([page.waitForResponse(isLivewireUpdate), select.selectOption({ label: town })]);
+    }
+}
+
+async function confirmOrder(page: Page) {
+    await page.getByRole('button', { name: 'Confirm order', exact: true }).click();
+    await page.locator('[data-test="confirm-order-button"]').click();
 }
 
 async function waitForVerificationUrl(email: string) {
@@ -110,14 +132,14 @@ test.describe('browser workflows', () => {
         const product = page.locator('div').filter({ has: page.getByText('IPhone 15', { exact: true }) })
             .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
         await product.getByRole('link', { name: 'Buy', exact: true }).click();
-        await page.getByRole('button', { name: 'Add to shopping list' }).click();
+        await addToShoppingList(page);
         await page.goto('/');
+        await expect(page.locator('[data-test="cart-count"]:visible').first()).toHaveText('1');
         await page.getByRole('link', { name: 'Shopping list', exact: true }).click();
         await expect(page).toHaveURL(/\/cart$/);
         await page.getByRole('button', { name: 'Remove IPhone 15 from the shopping list' }).click();
-        await expect(page).toHaveURL(/\/$/);
-        await page.getByRole('link', { name: 'Shopping list', exact: true }).click();
         await expect(page.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
+        await expect(page.locator('[data-test="cart-count"]:visible')).toHaveCount(0);
     });
 
     test('customer and administrator can track collection of a confirmed order', async ({ page, adminPage }) => {
@@ -127,18 +149,17 @@ test.describe('browser workflows', () => {
         const product = page.locator('div').filter({ has: page.getByText('Chromebook', { exact: true }) })
             .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
         await product.getByRole('link', { name: 'Buy', exact: true }).click();
-        await page.getByRole('button', { name: 'Add to shopping list' }).click();
-        await page.locator('select[name="store_id"]').selectOption({ label: 'Vic' });
-        await page.getByRole('button', { name: 'Save changes' }).click();
-        page.once('dialog', (dialog) => dialog.accept());
-        await page.getByRole('button', { name: 'Confirm order' }).click();
+        await addToShoppingList(page);
+        await page.goto('/cart');
+        await selectPickupStore(page, 'Vic');
+        await confirmOrder(page);
         await expect(page).toHaveURL(/\/orders\/[^/]+$/);
         const orderId = new URL(page.url()).pathname.split('/').pop();
         if (!orderId) {
             throw new Error('The confirmed order has no identifier');
         }
 
-        await page.getByRole('link', { name: 'Purchase history' }).click();
+        await page.locator('#main-content').getByRole('link', { name: 'Purchase history' }).click();
         await expect(page.locator('article').filter({ hasText: orderId })).toContainText('Awaiting collection');
         await adminPage.goto('/dashboard');
         await adminPage.getByRole('link', { name: 'Pending collections' }).click();
@@ -160,22 +181,23 @@ test.describe('browser workflows', () => {
             .filter({ has: page.getByRole('link', { name: 'Buy', exact: true }) }).last();
         await product.getByRole('link', { name: 'Buy', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'IPhone 15' })).toBeVisible();
-        await page.getByRole('button', { name: 'Add to shopping list' }).click();
+        await addToShoppingList(page);
+        await page.getByRole('link', { name: 'Shopping list', exact: true }).click();
         await expect(page).toHaveURL(/\/cart$/);
 
-        const row = page.getByRole('row').filter({ hasText: 'IPhone 15' });
+        const row = page.locator('[data-test="cart-line"]').filter({ hasText: 'IPhone 15' });
         await expect(row.getByRole('spinbutton')).toHaveValue('1');
-        await row.getByRole('spinbutton').fill('2');
+        await row.getByRole('button', { name: 'Increase quantity of IPhone 15' }).click();
+        await expect(row.getByRole('spinbutton')).toHaveValue('2');
         await expect(page.locator('select[name="store_id"] option:checked')).not.toHaveText('Roda de Ter');
-        await page.locator('select[name="store_id"]').selectOption({ label: 'Roda de Ter' });
-        await page.getByRole('button', { name: 'Save changes' }).click();
+        await selectPickupStore(page, 'Roda de Ter');
 
-        await expect(page.getByRole('row').filter({ hasText: 'IPhone 15' }).getByRole('spinbutton')).toHaveValue('2');
+        await page.reload();
+        await expect(row.getByRole('spinbutton')).toHaveValue('2');
         await expect(page.locator('select[name="store_id"] option:checked')).toHaveText('Roda de Ter');
         await expect(page.getByText('Shopping list total: 2999.98€')).toBeVisible();
 
-        page.once('dialog', (dialog) => dialog.accept());
-        await page.getByRole('button', { name: 'Confirm order' }).click();
+        await confirmOrder(page);
         await expect(page).toHaveURL(/\/orders\/[^/]+$/);
         await expect(page.getByRole('heading', { name: 'Purchase confirmed' })).toBeVisible();
         const confirmedRow = page.getByRole('row').filter({ hasText: 'IPhone 15' });
@@ -217,7 +239,7 @@ test.describe('browser workflows', () => {
         await expect(page).toHaveURL(/\/dashboard\/products$/);
         await expect(page.getByRole('link').filter({ hasText: name })).toContainText('(currently hidden)');
 
-        await page.goto('/');
+        await page.goto(`/?q=${encodeURIComponent(name)}`);
         await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 
         await page.goto('/dashboard/products');
@@ -226,7 +248,7 @@ test.describe('browser workflows', () => {
         await page.getByRole('button', { name: /Save/ }).click();
         await expect(page.getByRole('link').filter({ hasText: name })).toContainText('(currently visible)');
 
-        await page.goto('/');
+        await page.goto(`/?q=${encodeURIComponent(name)}`);
         await expect(page.getByText(name, { exact: true })).toBeVisible();
     });
 
@@ -248,12 +270,13 @@ test.describe('browser workflows', () => {
         await page.getByRole('button', { name: /Save/ }).click();
         await selectEnglish(customer);
         await registerCustomer(customer);
-        await customer.goto('/');
+        await customer.goto(`/?q=${encodeURIComponent(name)}`);
         const product = customer.locator('div').filter({ has: customer.getByText(name, { exact: true }) })
             .filter({ has: customer.getByRole('link', { name: 'Buy', exact: true }) }).last();
         await product.getByRole('link', { name: 'Buy', exact: true }).click();
-        await customer.getByRole('button', { name: 'Add to shopping list' }).click();
-        await expect(customer.getByRole('row').filter({ hasText: name })).toBeVisible();
+        await addToShoppingList(customer);
+        await customer.goto('/cart');
+        await expect(customer.locator('[data-test="cart-line"]').filter({ hasText: name })).toBeVisible();
         await page.goto(editUrl);
         await page.locator('input[name="is_visible"]').uncheck();
         await page.getByRole('button', { name: /Save/ }).click();
@@ -295,60 +318,29 @@ test.describe('browser workflows', () => {
             const customer = await customerContext.newPage();
             await selectEnglish(customer);
             await registerCustomer(customer);
-            for (let i = 0; i < 5; i++) {
-                await page.goto(editUrl);
+            for (const hideUrl of [editUrl, sectionEditUrl]) {
+                const listed = page.getByRole('link').filter({ hasText: hideUrl === editUrl ? name : sectionName });
+                for (let i = 0; i < 5; i++) {
+                    await page.goto(hideUrl);
+                    await page.locator('input[name="is_visible"]').check();
+                    await page.getByRole('button', { name: /Save/ }).click();
+                    await expect(listed).toBeVisible();
+                    await customer.goto(`/products/${productId}`);
+                    await page.goto(hideUrl);
+                    await page.locator('input[name="is_visible"]').uncheck();
+                    await Promise.all([
+                        customer.waitForResponse(isLivewireUpdate),
+                        customer.getByRole('button', { name: 'Add to shopping list' }).click(),
+                        page.getByRole('button', { name: /Save/ }).click(),
+                    ]);
+                    await expect(listed).toBeVisible();
+                    await customer.goto('/cart');
+                    await expect(customer.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
+                }
+                await page.goto(hideUrl);
                 await page.locator('input[name="is_visible"]').check();
                 await page.getByRole('button', { name: /Save/ }).click();
-                await page.goto(editUrl);
-                const form = page.locator(`form[action$="/dashboard/products/${productId}"]`);
-                const action = await form.getAttribute('action');
-                if (!action) {
-                    throw new Error('The product form has no action');
-                }
-                const data: Record<string, string> = {};
-                for (const field of ['_token', '_method', 'name_ca', 'name_es', 'name_en', 'description_ca', 'description_es', 'description_en', 'price', 'section_id']) {
-                    data[field] = await form.locator(`[name="${field}"]`).inputValue();
-                }
-                await customer.goto(`/products/${productId}`);
-                const addForm = customer.locator(`form[action$="/cart/products/${productId}"]`);
-                const token = await addForm.locator('[name="_token"]').inputValue();
-                const [hide, add] = await Promise.all([
-                    page.request.post(action, { form: data, maxRedirects: 0 }),
-                    customer.request.post(`/cart/products/${productId}`, { form: { _token: token }, maxRedirects: 0 }),
-                ]);
-                expect(hide.status()).toBe(302);
-                expect([302, 404]).toContain(add.status());
-                await customer.goto('/cart');
-                await expect(customer.getByRole('row').filter({ hasText: name })).toHaveCount(0);
-            }
-            await page.goto(editUrl);
-            await page.locator('input[name="is_visible"]').check();
-            await page.getByRole('button', { name: /Save/ }).click();
-            for (let i = 0; i < 5; i++) {
-                await page.goto(sectionEditUrl);
-                await page.locator('input[name="is_visible"]').check();
-                await page.getByRole('button', { name: /Save/ }).click();
-                await page.goto(sectionEditUrl);
-                const form = page.locator('form[action*="/dashboard/sections/"]');
-                const action = await form.getAttribute('action');
-                if (!action) {
-                    throw new Error('The section form has no action');
-                }
-                const data: Record<string, string> = {};
-                for (const field of ['_token', '_method', 'name_ca', 'name_es', 'name_en', 'description_ca', 'description_es', 'description_en']) {
-                    data[field] = await form.locator(`[name="${field}"]`).inputValue();
-                }
-                await customer.goto(`/products/${productId}`);
-                const addForm = customer.locator(`form[action$="/cart/products/${productId}"]`);
-                const token = await addForm.locator('[name="_token"]').inputValue();
-                const [hide, add] = await Promise.all([
-                    page.request.post(action, { form: data, maxRedirects: 0 }),
-                    customer.request.post(`/cart/products/${productId}`, { form: { _token: token }, maxRedirects: 0 }),
-                ]);
-                expect(hide.status()).toBe(302);
-                expect([302, 404]).toContain(add.status());
-                await customer.goto('/cart');
-                await expect(customer.getByRole('row').filter({ hasText: name })).toHaveCount(0);
+                await expect(listed).toBeVisible();
             }
         } finally {
             await customerContext.close();
@@ -378,43 +370,22 @@ test.describe('browser workflows', () => {
                 await page.locator('input[name="is_visible"]').check();
                 await page.getByRole('button', { name: /Save/ }).click();
                 await customer.goto(productUrl);
-                await customer.getByRole('button', { name: 'Add to shopping list' }).click();
-                await customer.locator('select[name="store_id"]').selectOption({ label: 'Vic' });
-                await customer.getByRole('button', { name: 'Save changes' }).click();
-                const confirmation = customer.locator('form[action*="/orders/"]');
-                const confirmUrl = await confirmation.getAttribute('action');
-                const confirmToken = await confirmation.locator('[name="_token"]').inputValue();
-                if (!confirmUrl) {
-                    throw new Error('The confirmation form has no action');
-                }
+                await addToShoppingList(customer);
+                await customer.goto('/cart');
+                await selectPickupStore(customer, 'Vic');
                 await page.goto(editUrl);
-                const form = page.locator(`form[action$="/dashboard/products/${productId}"]`);
-                const action = await form.getAttribute('action');
-                if (!action) {
-                    throw new Error('The product form has no action');
-                }
-                const data: Record<string, string> = {};
-                for (const field of ['_token', '_method', 'name_ca', 'name_es', 'name_en', 'description_ca', 'description_es', 'description_en', 'price', 'section_id']) {
-                    data[field] = await form.locator(`[name="${field}"]`).inputValue();
-                }
-                const [hide, confirm] = await Promise.all([
-                    page.request.post(action, { form: data, maxRedirects: 0 }),
-                    customer.request.post(confirmUrl, { form: { _token: confirmToken }, maxRedirects: 0 }),
+                await page.locator('input[name="is_visible"]').uncheck();
+                await customer.getByRole('button', { name: 'Confirm order', exact: true }).click();
+                await Promise.all([
+                    customer.waitForResponse(isLivewireUpdate),
+                    customer.locator('[data-test="confirm-order-button"]').click(),
+                    page.getByRole('button', { name: /Save/ }).click(),
                 ]);
-                expect(hide.status()).toBe(302);
-                expect(confirm.status()).toBe(302);
-                const destination = confirm.headers().location;
-                if (!destination) {
-                    throw new Error('The confirmation has no redirect');
-                }
-                const destinationPath = new URL(destination, customer.url()).pathname;
-                await customer.goto(destination);
-                if (destinationPath === new URL(confirmUrl, customer.url()).pathname) {
-                    await expect(customer.getByRole('row').filter({ hasText: 'IPhone 15' })).toBeVisible();
-                } else {
-                    expect(destinationPath).toBe('/cart');
-                    await expect(customer.getByText('There are no products in your shopping list at the moment.')).toBeVisible();
-                }
+
+                const confirmed = customer.getByRole('row').filter({ hasText: 'IPhone 15' });
+                const emptied = customer.getByText('There are no products in your shopping list at the moment.');
+                await expect(confirmed.or(emptied)).toBeVisible();
+                await expect(customer).toHaveURL(await confirmed.isVisible() ? /\/orders\/[^/]+$/ : /\/cart$/);
             }
         } finally {
             await customerContext.close();

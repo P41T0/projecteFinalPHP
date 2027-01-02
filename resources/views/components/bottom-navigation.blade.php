@@ -16,7 +16,14 @@
             <li>
                 <a href="{{ route($item['route']) }}" wire:navigate @if ($current) aria-current="page" @endif
                     class="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center text-[0.6875rem] leading-tight text-zinc-600 aria-[current=page]:text-green-700 dark:text-zinc-400 dark:aria-[current=page]:text-green-400">
-                    <flux:icon :name="$item['icon']" class="size-5" />
+                    <span class="relative">
+                        <flux:icon :name="$item['icon']" class="size-5" />
+                        @if ($item['route'] === 'cart.show')
+                            <span class="absolute -top-2 left-3">
+                                <livewire:storefront.cart-count key="mobile-cart-count" />
+                            </span>
+                        @endif
+                    </span>
                     <span class="line-clamp-1">{{ $item['label'] }}</span>
                 </a>
             </li>

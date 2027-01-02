@@ -1,11 +1,13 @@
 <?php
 
+use App\Livewire\Storefront\Cart;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Section;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Livewire\Livewire;
 
 function historyStore(): Store
 {
@@ -146,9 +148,10 @@ test('confirmed orders enter the collection queue without changing stock again o
     $admin = User::factory()->create();
     $admin->forceFill(['admin' => true])->save();
 
-    $this->actingAs($customer)->post(route('cart.add', $product))->assertRedirect(route('cart.show'));
+    $this->actingAs($customer);
+    addToCart($product)->assertHasNoErrors();
     $order = $customer->orders()->where('is_open', true)->firstOrFail();
-    $this->post(route('orders.confirm', $order))->assertRedirect(route('orders.show', $order));
+    Livewire::test(Cart::class)->call('confirm')->assertRedirect(route('orders.show', $order));
     $this->get(route('orders.history'))->assertSee($order->id)->assertSee(__('cart.awaiting_collection'));
     $this->actingAs($admin)->get(route('admin.orders.pending'))->assertSee($order->id);
     $this->post(route('admin.orders.collect', $order))->assertRedirect(route('admin.orders.pending'));

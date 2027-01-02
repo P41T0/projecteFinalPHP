@@ -1,46 +1,40 @@
 <?php
 
 use App\Http\Controllers\HealthController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocalizationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\StoreController;
+use App\Livewire\Storefront\Cart;
+use App\Livewire\Storefront\Catalog;
+use App\Livewire\Storefront\Contact;
+use App\Livewire\Storefront\OrderConfirmation;
+use App\Livewire\Storefront\OrderHistory;
+use App\Livewire\Storefront\ProductDetail;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health/live', [HealthController::class, 'live'])->name('health.live');
 Route::get('/health/ready', [HealthController::class, 'ready'])->name('health.ready');
 
 // Public catalog
-Route::get('/', [HomeController::class, 'index'])->name('home');
-Route::get('/products/{product}', [HomeController::class, 'showProduct'])->name('catalog.product');
+Route::livewire('/', Catalog::class)->name('home');
+Route::livewire('/products/{product}', ProductDetail::class)->name('catalog.product');
 
 Route::get('/lang/{locale}', [LocalizationController::class, 'index'])
     ->where('locale', 'ca|en|es')
     ->name('localization');
 
-Route::get('/dashboard', [HomeController::class, 'index'])
+Route::livewire('/dashboard', Catalog::class)
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
-// GET routes only read; POST routes change the order and are CSRF protected.
+// Orders are changed only through Livewire actions, which are CSRF protected and rate limited.
 Route::middleware('auth')->group(function () {
-    Route::get('/contact', [HomeController::class, 'contact'])->name('contact');
-
-    Route::get('/cart', [OrderController::class, 'index'])->name('cart.show');
-    Route::post('/cart/products/{product}', [OrderController::class, 'add'])
-        ->middleware('throttle:30,1')
-        ->name('cart.add');
-    Route::post('/cart/{order}', [OrderController::class, 'updateCart'])
-        ->middleware('throttle:30,1')
-        ->name('cart.update');
-
-    Route::get('/orders', [OrderController::class, 'history'])->name('orders.history');
-    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-    Route::post('/orders/{order}', [OrderController::class, 'confirm'])
-        ->middleware('throttle:60,1')
-        ->name('orders.confirm');
+    Route::livewire('/contact', Contact::class)->name('contact');
+    Route::livewire('/cart', Cart::class)->name('cart.show');
+    Route::livewire('/orders', OrderHistory::class)->name('orders.history');
+    Route::livewire('/orders/{order}', OrderConfirmation::class)->name('orders.show');
 });
 
 // Administration

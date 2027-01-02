@@ -1,6 +1,9 @@
 <?php
 
 use App\Jobs\ScanUploadedImage;
+use App\Livewire\Storefront\Cart;
+use App\Livewire\Storefront\OrderConfirmation;
+use App\Livewire\Storefront\ProductDetail;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductImage;
@@ -15,6 +18,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 function endpointSection(array $overrides = []): Section
@@ -142,10 +147,10 @@ test('store forms submit English field names and reject the previous names', fun
     expect((bool) $product->fresh()->is_visible)->toBeTrue()
         ->and((bool) $section->fresh()->is_visible)->toBeTrue();
 
-    $this->post(route('cart.add', $product))->assertRedirect(route('cart.show'));
+    addToCart($product)->assertHasNoErrors();
     $this->get(route('cart.show'))
         ->assertOk()
-        ->assertSee('name="products['.$product->id.']"', false)
+        ->assertSee('wire:model.live.blur="quantities.'.$product->id.'"', false)
         ->assertSee('name="store_id"', false);
 });
 
@@ -155,10 +160,7 @@ test('store routes use English URLs and old URLs are unavailable', function () {
         ['catalog.product', $id, "/products/{$id}"],
         ['contact', [], '/contact'],
         ['cart.show', [], '/cart'],
-        ['cart.add', $id, "/cart/products/{$id}"],
-        ['cart.update', $id, "/cart/{$id}"],
         ['orders.show', $id, "/orders/{$id}"],
-        ['orders.confirm', $id, "/orders/{$id}"],
         ['stores.index', [], '/dashboard/stores'],
         ['stores.edit', $id, "/dashboard/stores/{$id}/edit"],
         ['stores.update', $id, "/dashboard/stores/{$id}"],
@@ -248,27 +250,31 @@ test('cart counts, order messages and validation follow the selected locale', fu
     $user = User::factory()->create();
 
     $this->actingAs($user)->withSession(['locale' => $locale]);
+    app()->setLocale($locale);
 
-    $this->followingRedirects()->post(route('cart.add', $product))->assertOk()->assertSee($single);
-    $this->followingRedirects()->post(route('cart.add', $second))->assertOk()->assertSee($plural);
+    addToCart($product);
+    Livewire::test(Cart::class)->assertSee($single);
+    addToCart($second);
 
     $order = $user->orders()->where('is_open', true)->firstOrFail();
-    $this->postJson(route('cart.update', $order), [
-        'store_id' => $store->id,
-        'products' => [$other->id => 1],
-    ])->assertUnprocessable()->assertJsonPath('errors.products.0', $error);
+    Livewire::test(Cart::class)
+        ->assertSee($plural)
+        ->set("quantities.{$other->id}", 1)
+        ->assertHasErrors('products')
+        ->assertSee($error);
 
     $store->products()->attach($product->id, ['quantity' => 1]);
     $store->products()->attach($second->id, ['quantity' => 1]);
-    $this->followingRedirects()->post(route('orders.confirm', $order))
+    Livewire::test(Cart::class)->call('confirm')->assertRedirect(route('orders.show', $order));
+    $this->get(route('orders.show', $order))
         ->assertOk()
         ->assertSee($confirmed)
         ->assertSee('200')
         ->assertSee('Vic');
 })->with([
-    ['ca', 'Tens 1 producte afegit', 'Tens 2 productes afegits', 'Comanda tancada.', 'Un o més productes no pertanyen a aquesta comanda.'],
-    ['es', 'Tienes 1 producto añadido', 'Tienes 2 productos añadidos', 'Pedido cerrado.', 'Uno o más productos no pertenecen a este pedido.'],
-    ['en', 'You have 1 product in this order', 'You have 2 products in this order', 'Order closed.', 'One or more products do not belong to this order.'],
+    ['ca', 'Tens 1 producte afegit', 'Tens 2 productes afegits', 'Comanda tancada.', 'La llista de la compra ha canviat.'],
+    ['es', 'Tienes 1 producto añadido', 'Tienes 2 productos añadidos', 'Pedido cerrado.', 'La lista de la compra ha cambiado.'],
+    ['en', 'You have 1 product in this order', 'You have 2 products in this order', 'Order closed.', 'Your shopping list has changed.'],
 ]);
 
 test('storefront stock and contact text follow the selected locale', function (string $locale, string $one, string $many, string $contact) {
@@ -411,10 +417,7 @@ test('order confirmation checks live inventory after the storefront catalog has 
 
     $store->products()->updateExistingPivot($product->id, ['quantity' => 1]);
 
-    $this->from(route('cart.show'))
-        ->post(route('orders.confirm', $order))
-        ->assertRedirect(route('cart.show'))
-        ->assertSessionHasErrors('stock');
+    Livewire::test(Cart::class)->call('confirm')->assertHasErrors('stock');
 
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => true]);
     $this->assertDatabaseHas('store_inventory', [
@@ -438,13 +441,15 @@ test('the cart looks up an open order without loading closed orders', function (
         $order->save();
     }
 
+    $this->actingAs($user);
+    $component = Livewire::test(ProductDetail::class, ['product' => $product]);
+
     DB::enableQueryLog();
     DB::flushQueryLog();
-    $response = $this->actingAs($user)->post(route('cart.add', $product));
+    $component->call('add')->assertHasNoErrors();
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    $response->assertRedirect(route('cart.show'));
     $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $product->id]);
     $orderQueries = collect($queries)->filter(
         fn (array $query) => preg_match('/\bfrom\s+[`"]?orders[`"]?/i', $query['query'])
@@ -924,32 +929,28 @@ test('cart writes require authentication and reject invalid input without changi
     $order->store_id = $store->id;
     $order->save();
     $order->products()->attach($product->id, ['quantity' => 3]);
-    $url = route('cart.update', $order);
-    $valid = ['products' => [$product->id => 5], 'store_id' => $store->id];
 
-    $this->postJson($url, $valid)->assertUnauthorized();
+    Livewire::test(Cart::class)->assertForbidden();
+    $this->get(route('cart.show'))->assertRedirect(route('login'));
     $this->get(route('orders.show', $order))->assertRedirect(route('login'));
     $this->actingAs($owner);
 
-    foreach ([null, 'invalid', []] as $products) {
-        $this->postJson($url, ['products' => $products, 'store_id' => $store->id])
-            ->assertUnprocessable()->assertJsonValidationErrors('products');
-    }
+    Livewire::test(Cart::class)->set('quantities', [])->assertHasErrors('quantities');
     foreach ([-1, 11, '1.5', ['invalid']] as $quantity) {
-        $this->postJson($url, ['products' => [$product->id => $quantity], 'store_id' => $store->id])
-            ->assertUnprocessable()->assertJsonValidationErrors("products.{$product->id}");
+        Livewire::test(Cart::class)
+            ->set("quantities.{$product->id}", $quantity)
+            ->assertHasErrors("quantities.{$product->id}");
     }
-    foreach (['not-a-uuid', (string) Str::uuid7(), ['invalid']] as $storeId) {
-        $this->postJson($url, ['products' => [$product->id => 5], 'store_id' => $storeId])
-            ->assertUnprocessable()->assertJsonValidationErrors('store_id');
+    foreach (['not-a-uuid', (string) Str::uuid7()] as $storeId) {
+        Livewire::test(Cart::class)->set('storeId', $storeId)->assertHasErrors('storeId');
     }
-    $this->postJson($url, [
-        'products' => [$product->id => 5, $otherProduct->id => 1],
-        'store_id' => $store->id,
-    ])->assertUnprocessable()->assertJsonValidationErrors('products');
+    Livewire::test(Cart::class)
+        ->set("quantities.{$otherProduct->id}", 1)
+        ->assertHasErrors('products');
 
-    $this->actingAs(User::factory()->create())
-        ->postJson($url, $valid)->assertForbidden();
+    $ownerCart = Livewire::test(Cart::class);
+    $this->actingAs(User::factory()->create());
+    $ownerCart->call('remove', $product->id);
     $this->get(route('orders.show', $order))->assertForbidden();
 
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'store_id' => $store->id, 'is_open' => true]);
@@ -969,24 +970,18 @@ test('cart quantities accept the maximum and a closed order cannot be modified',
     $order->products()->attach($product->id, ['quantity' => 1]);
     $this->actingAs($owner);
 
-    $this->postJson(route('cart.update', $order), [
-        'products' => [$product->id => '10'],
-        'store_id' => $store->id,
-    ])->assertRedirect(route('cart.show'));
+    Livewire::test(Cart::class)->set("quantities.{$product->id}", '10')->assertHasNoErrors();
     $this->assertDatabaseHas('order_lines', [
         'order_id' => $order->id,
         'product_id' => $product->id,
         'quantity' => 10,
     ]);
 
+    $component = Livewire::test(Cart::class);
     $order->is_open = false;
     $order->save();
-    $this->postJson(route('cart.update', $order), [
-        'products' => [$product->id => 0],
-        'store_id' => $store->id,
-    ])->assertRedirect(route('orders.show', $order->id));
-    $this->postJson(route('cart.update', $order), [])
-        ->assertRedirect(route('orders.show', $order->id));
+    $component->set("quantities.{$product->id}", 0)->assertRedirect(route('orders.show', $order->id));
+    $component->call('save')->assertRedirect(route('orders.show', $order->id));
     $this->assertDatabaseHas('order_lines', [
         'order_id' => $order->id,
         'product_id' => $product->id,
@@ -994,23 +989,20 @@ test('cart quantities accept the maximum and a closed order cannot be modified',
     ]);
 });
 
-test('cart endpoints require authentication, enforce ownership, and validate quantities', function () {
+test('cart actions require authentication, enforce ownership, and validate quantities', function () {
     $section = endpointSection();
     $product = endpointProduct($section);
     $store = endpointStore();
     $owner = User::factory()->create();
 
-    $this->get(route('cart.add', $product))->assertMethodNotAllowed();
-    $this->post(route('cart.add', $product))
-        ->assertRedirect(route('login'));
-    $this->post(route('orders.confirm', (string) Str::uuid7()))
-        ->assertRedirect(route('login'));
+    addToCart($product)->assertRedirect(route('login'));
+    expect(session('url.intended'))->toBe(route('catalog.product', $product));
+    $this->assertDatabaseCount('orders', 0);
+    $this->get(route('cart.show'))->assertRedirect(route('login'));
 
-    $this->actingAs($owner)
-        ->followingRedirects()
-        ->post(route('cart.add', $product))
-        ->assertOk()
-        ->assertSee($product->name_en);
+    $this->actingAs($owner);
+    addToCart($product)->assertDispatched('cart-updated')->assertDispatched('toast');
+    $this->get(route('cart.show'))->assertOk()->assertSee($product->name_en);
 
     $order = $owner->orders()->firstOrFail();
     $this->assertDatabaseHas('order_lines', [
@@ -1019,26 +1011,21 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
         'quantity' => 1,
     ]);
 
-    $this->postJson(route('cart.update', $order), [
-        'products' => [$product->id => 4],
-        'store_id' => $store->id,
-    ])->assertRedirect(route('cart.show'));
+    $otherProduct = endpointProduct($section, ['name_ca' => 'Accessori addicional']);
+    $order->products()->attach($otherProduct->id, ['quantity' => 2]);
+
+    Livewire::test(Cart::class)
+        ->set("quantities.{$product->id}", 4)
+        ->assertHasNoErrors()
+        ->set("quantities.{$product->id}", 11)
+        ->assertHasErrors("quantities.{$product->id}");
     $this->assertDatabaseHas('order_lines', [
         'order_id' => $order->id,
         'product_id' => $product->id,
         'quantity' => 4,
     ]);
 
-    $otherProduct = endpointProduct($section, ['name_ca' => 'Accessori addicional']);
-    $order->products()->attach($otherProduct->id, ['quantity' => 2]);
-
-    $this->postJson(route('cart.update', $order), [
-        'products' => [
-            $product->id => '0',
-            $otherProduct->id => 2,
-        ],
-        'store_id' => $store->id,
-    ])->assertRedirect(route('cart.show'));
+    Livewire::test(Cart::class)->set("quantities.{$product->id}", '0')->assertHasNoErrors();
     $this->assertDatabaseMissing('order_lines', [
         'order_id' => $order->id,
         'product_id' => $product->id,
@@ -1049,12 +1036,6 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
         'quantity' => 2,
     ]);
 
-    $this->postJson(route('cart.update', $order), [
-        'products' => [$product->id => 11],
-        'store_id' => $store->id,
-    ])->assertUnprocessable()
-        ->assertJsonValidationErrors(["products.{$product->id}"]);
-
     $otherUser = User::factory()->create();
     $otherOrder = new Order;
     $otherOrder->user_id = $otherUser->id;
@@ -1062,13 +1043,10 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     $otherOrder->save();
     $otherOrder->products()->attach($product->id, ['quantity' => 1]);
 
-    $this->postJson(route('cart.update', $otherOrder), [
-        'products' => [$product->id => 2],
-        'store_id' => $store->id,
-    ])->assertForbidden();
-
+    expect(fn () => Livewire::test(Cart::class)->set('orderId', $otherOrder->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
     $this->get(route('orders.show', $otherOrder))->assertForbidden();
-    $this->post(route('orders.confirm', $otherOrder))->assertForbidden();
+    Livewire::test(OrderConfirmation::class, ['order' => $otherOrder])->assertForbidden();
     $this->assertDatabaseHas('orders', ['id' => $otherOrder->id, 'is_open' => true]);
 
     // Following a link must never confirm an order.
@@ -1076,9 +1054,32 @@ test('cart endpoints require authentication, enforce ownership, and validate qua
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => true]);
 
     $store->products()->attach($otherProduct->id, ['quantity' => 2]);
-    $this->post(route('orders.confirm', $order))->assertRedirect(route('orders.show', $order));
+    Livewire::test(Cart::class)->call('confirm')->assertRedirect(route('orders.show', $order));
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => false]);
     $this->get(route('orders.show', $order))->assertOk();
+});
+
+test('confirming after the list changed elsewhere asks the customer to review it', function () {
+    $section = endpointSection();
+    $first = endpointProduct($section);
+    $second = endpointProduct($section);
+    $store = endpointStore();
+    $store->products()->attach([$first->id => ['quantity' => 5], $second->id => ['quantity' => 5]]);
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    addToCart($first);
+    $component = Livewire::test(Cart::class);
+    addToCart($second);
+
+    $component->call('confirm')
+        ->assertHasErrors('products')
+        ->assertNoRedirect()
+        ->assertSee(__('cart.changed'))
+        ->assertSee($second->name_en);
+    $this->assertDatabaseHas('orders', ['user_id' => $user->id, 'is_open' => true]);
+
+    $component->call('confirm')->assertHasNoErrors();
+    $this->assertDatabaseHas('orders', ['user_id' => $user->id, 'is_open' => false]);
 });
 
 test('viewing the cart does not create an order', function () {
@@ -1090,50 +1091,47 @@ test('viewing the cart does not create an order', function () {
     $this->assertDatabaseCount('orders', 0);
 });
 
-test('cart remove forms submit only the selected product and retain the saved store', function () {
+test('removing a cart line keeps the saved store and discards invalid pending input', function () {
     $section = endpointSection();
     $first = endpointProduct($section);
     $second = endpointProduct($section, ['name_en' => 'Second phone']);
     $store = endpointStore();
     $user = User::factory()->create();
     $this->actingAs($user);
-    $this->post(route('cart.add', $first));
-    $this->post(route('cart.add', $second));
+    addToCart($first);
+    addToCart($second);
     $order = $user->orders()->where('is_open', true)->firstOrFail();
     $order->products()->updateExistingPivot($second->id, ['quantity' => 3]);
 
-    $response = $this->get(route('cart.show'))->assertOk()
-        ->assertSee(__('cart.remove_unsaved_changes'));
-    $previous = libxml_use_internal_errors(true);
-    try {
-        $document = new DOMDocument;
-        $document->loadHTML($response->getContent());
-        $xpath = new DOMXPath($document);
+    Livewire::test(Cart::class)
+        ->assertSee(__('cart.remove_product', ['product' => $first->name_en]))
+        ->assertSee(__('cart.remove_product', ['product' => $second->name_en]))
+        ->set("quantities.{$second->id}", 99)
+        ->assertHasErrors("quantities.{$second->id}")
+        ->call('remove', $first->id)
+        ->assertHasNoErrors()
+        ->assertSet("quantities.{$second->id}", 3);
 
-        foreach ([$first, $second] as $product) {
-            $id = 'remove-product-'.$product->id;
-            $buttons = $xpath->query("//button[@form='{$id}' and @type='submit']");
-            $forms = $xpath->query("//form[@id='{$id}' and @method='POST']");
-            $this->assertCount(1, $buttons);
-            $this->assertCount(1, $forms);
-            $this->assertSame(__('cart.remove_product', ['product' => $product->name_en]), $buttons->item(0)->getAttribute('aria-label'));
-            $this->assertSame(route('cart.update', $order), $forms->item(0)->getAttribute('action'));
-            $this->assertCount(1, $xpath->query(".//input[@name='products[{$product->id}]' and @value='0']", $forms->item(0)));
-            $this->assertCount(1, $xpath->query(".//input[@name='store_id' and @value='{$store->id}']", $forms->item(0)));
-            $this->assertCount(1, $xpath->query(".//input[@name='_token']", $forms->item(0)));
-        }
-    } finally {
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-    }
-
-    $this->post(route('cart.update', $order), [
-        'products' => [$first->id => '0'],
-        'store_id' => $store->id,
-    ])->assertRedirect(route('cart.show'));
     $this->assertDatabaseMissing('order_lines', ['order_id' => $order->id, 'product_id' => $first->id]);
     $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $second->id, 'quantity' => 3]);
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'store_id' => $store->id, 'is_open' => true]);
+});
+
+test('cart stepper buttons stay within the allowed quantity range', function () {
+    $product = endpointProduct(endpointSection());
+    endpointStore();
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    addToCart($product);
+
+    $component = Livewire::test(Cart::class)->call('decrement', $product->id);
+    $this->assertDatabaseHas('order_lines', ['product_id' => $product->id, 'quantity' => 1]);
+
+    $component->set("quantities.{$product->id}", 10)->call('increment', $product->id);
+    $this->assertDatabaseHas('order_lines', ['product_id' => $product->id, 'quantity' => 10]);
+
+    $component->call('decrement', $product->id);
+    $this->assertDatabaseHas('order_lines', ['product_id' => $product->id, 'quantity' => 9]);
 });
 
 test('confirmation saves server prices exactly and later catalog changes do not alter the order', function () {
@@ -1144,23 +1142,19 @@ test('confirmation saves server prices exactly and later catalog changes do not 
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    $this->post(route('cart.add', $first))->assertRedirect(route('cart.show'));
-    $this->post(route('cart.add', $second))->assertRedirect(route('cart.show'));
+    addToCart($first)->assertHasNoErrors();
+    addToCart($second)->assertHasNoErrors();
     $order = $user->orders()->where('is_open', true)->firstOrFail();
-    $this->post(route('cart.update', $order), [
-        'products' => [$first->id => 1, $second->id => 3],
-        'store_id' => $store->id,
-    ])->assertRedirect(route('cart.show'));
+    Livewire::test(Cart::class)
+        ->set("quantities.{$second->id}", 3)
+        ->set('storeId', $store->id)
+        ->assertHasNoErrors();
 
     $store->products()->attach($first->id, ['quantity' => 1]);
     $store->products()->attach($second->id, ['quantity' => 3]);
     $second->price = '0.10';
     $second->save();
-    $this->post(route('orders.confirm', $order), [
-        'price' => '0.00',
-        'unit_price' => '0.00',
-        'total' => '0.00',
-    ])->assertRedirect(route('orders.show', $order));
+    Livewire::test(Cart::class)->call('confirm')->assertRedirect(route('orders.show', $order));
 
     expect($order->products()->whereKey($first->id)->firstOrFail()->pivot->unit_price)->toBe('999999.99')
         ->and($order->products()->whereKey($second->id)->firstOrFail()->pivot->unit_price)->toBe('0.10');
@@ -1191,7 +1185,8 @@ test('confirmation decrements only the selected store inventory once', function 
     $otherStore->products()->attach($product->id, ['quantity' => 9]);
     $this->actingAs($user);
 
-    $this->post(route('orders.confirm', $order))
+    $component = Livewire::test(Cart::class)
+        ->call('confirm')
         ->assertRedirect(route('orders.show', $order));
 
     $this->assertDatabaseHas('store_inventory', [
@@ -1207,8 +1202,7 @@ test('confirmation decrements only the selected store inventory once', function 
     expect($order->fresh()->is_open)->toBe(0)
         ->and($order->products()->firstOrFail()->pivot->unit_price)->toBe('12.50');
 
-    $this->post(route('orders.confirm', $order))
-        ->assertRedirect(route('orders.show', $order));
+    $component->call('confirm')->assertRedirect(route('orders.show', $order));
 
     $this->assertDatabaseHas('store_inventory', [
         'store_id' => $store->id,
@@ -1234,14 +1228,11 @@ test('confirmation rejects insufficient stock without changing any order or inve
     $store->products()->attach($availableProduct->id, ['quantity' => 5]);
     $store->products()->attach($unavailableProduct->id, ['quantity' => 1]);
     $this->actingAs($user)->withSession(['locale' => $locale]);
+    app()->setLocale($locale);
 
-    $this->from(route('cart.show'))
-        ->post(route('orders.confirm', $order))
-        ->assertRedirect(route('cart.show'))
-        ->assertSessionHasErrors('stock');
-
-    $this->get(route('cart.show'))
-        ->assertOk()
+    Livewire::test(Cart::class)
+        ->call('confirm')
+        ->assertHasErrors('stock')
         ->assertSee($message);
 
     $this->assertDatabaseHas('orders', ['id' => $order->id, 'is_open' => true]);
@@ -1275,22 +1266,23 @@ test('a cart update does not modify an order closed after request validation', f
     $product = endpointProduct($section);
     $store = endpointStore();
     $user = User::factory()->create();
-    $this->actingAs($user)->post(route('cart.add', $product));
+    $this->actingAs($user);
+    addToCart($product);
     $order = $user->orders()->where('is_open', true)->firstOrFail();
+    $component = Livewire::test(Cart::class);
 
+    // Close the order between the open-order check and the locked write.
     $closeOnce = true;
     DB::listen(function (QueryExecuted $query) use (&$closeOnce, $order): void {
-        if ($closeOnce && preg_match('/select .* from [`"]?users[`"]?/i', $query->sql)) {
+        if ($closeOnce && preg_match('/count\(\*\).* from [`"]?stores/i', $query->sql)) {
             $closeOnce = false;
             DB::table('orders')->where('id', $order->id)->update(['is_open' => false]);
         }
     });
 
-    $this->post(route('cart.update', $order), [
-        'products' => [$product->id => 3],
-        'store_id' => $store->id,
-    ])->assertRedirect(route('orders.show', $order));
+    $component->set("quantities.{$product->id}", 3)->assertRedirect(route('orders.show', $order));
 
+    expect($closeOnce)->toBeFalse();
     $this->assertDatabaseHas('order_lines', ['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 1]);
 });
 
@@ -1308,9 +1300,8 @@ test('hidden products cannot be added to the cart', function (bool $productVisib
     $product = endpointProduct(endpointSection(['is_visible' => $sectionVisible]), ['is_visible' => $productVisible]);
     endpointStore();
 
-    $this->actingAs(User::factory()->create())
-        ->post(route('cart.add', $product))
-        ->assertNotFound();
+    $this->actingAs(User::factory()->create());
+    addToCart($product)->assertNotFound();
 
     $this->assertDatabaseCount('orders', 0);
     $this->assertDatabaseCount('order_lines', 0);
@@ -1351,9 +1342,9 @@ test('hiding a product removes it from all open carts but preserves confirmed or
     }
     $this->assertDatabaseHas('order_lines', ['order_id' => $orders[2]->id, 'product_id' => $product->id, 'quantity' => 2, 'unit_price' => '10.00']);
     $this->actingAs($users[0])->get(route('cart.show'))->assertDontSee($product->id)->assertSee($other->id);
-    $this->postJson(route('cart.update', $orders[0]), [
-        'products' => [$product->id => 1], 'store_id' => $store->id,
-    ])->assertUnprocessable()->assertJsonValidationErrors('products');
+    Livewire::test(Cart::class)
+        ->set("quantities.{$product->id}", 1)
+        ->assertHasErrors('products');
 });
 
 test('hiding a section removes all its products only from open carts', function () {
@@ -1405,13 +1396,15 @@ test('moving a visible product to a hidden section removes it from open carts', 
     $hidden = endpointSection(['is_visible' => false]);
     $store = endpointStore();
     $user = User::factory()->create();
-    $this->actingAs($user)->post(route('cart.add', $product))->assertRedirect(route('cart.show'));
+    $this->actingAs($user);
+    addToCart($product)->assertHasNoErrors();
     $order = $user->orders()->where('is_open', true)->firstOrFail();
 
     $this->actingAs(endpointAdmin())->put(route('products.update', $product), endpointProductPayload($hidden->id, ['is_visible' => 'on']))
         ->assertRedirect(route('products.index'));
     $this->assertDatabaseMissing('order_lines', ['order_id' => $order->id, 'product_id' => $product->id]);
-    $this->actingAs($user)->post(route('cart.add', $product))->assertNotFound();
+    $this->actingAs($user);
+    addToCart($product)->assertNotFound();
 });
 
 test('hiding a product removes lines across multiple batches of open carts', function () {
@@ -1439,9 +1432,11 @@ test('cart addition rechecks visibility after the route product was loaded', fun
     $section = endpointSection();
     $product = endpointProduct($section);
     endpointStore();
+    $this->actingAs(User::factory()->create());
+    $component = Livewire::test(ProductDetail::class, ['product' => $product]);
     $changed = false;
     DB::listen(function (QueryExecuted $query) use (&$changed, $hideSection, $section, $product): void {
-        if (! $changed && preg_match('/select .* from [`"]?users[`"]?/i', $query->sql)) {
+        if (! $changed && preg_match('/select .* from [`"]?products[`"]?/i', $query->sql)) {
             $changed = true;
             DB::table($hideSection ? 'sections' : 'products')
                 ->where('id', $hideSection ? $section->id : $product->id)
@@ -1449,7 +1444,7 @@ test('cart addition rechecks visibility after the route product was loaded', fun
         }
     });
 
-    $this->actingAs(User::factory()->create())->post(route('cart.add', $product))->assertNotFound();
+    $component->call('add')->assertNotFound();
     expect($changed)->toBeTrue();
     $this->assertDatabaseCount('order_lines', 0);
 })->with([
@@ -1462,7 +1457,8 @@ test('visibility updates roll back if removing an open cart line fails', functio
     $product = endpointProduct($section);
     endpointStore();
     $user = User::factory()->create();
-    $this->actingAs($user)->post(route('cart.add', $product));
+    $this->actingAs($user);
+    addToCart($product);
     $order = $user->orders()->where('is_open', true)->firstOrFail();
     $this->actingAs(endpointAdmin())->withoutExceptionHandling();
     DB::listen(function (QueryExecuted $query): void {

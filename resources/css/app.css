@@ -112,6 +112,14 @@
   @apply !mb-0 !leading-tight;
 }
 
+/* Flux draws the select arrow with a data: URI, which the img-src policy blocks. */
+select[data-flux-select-native],
+select[data-flux-select-native]:hover:not(:disabled),
+.dark select[data-flux-select-native],
+.dark select[data-flux-select-native]:hover:not(:disabled) {
+  background-image: url("/images/select-chevron.svg");
+}
+
 input:focus[data-flux-control],
 textarea:focus[data-flux-control],
 select:focus[data-flux-control] {
