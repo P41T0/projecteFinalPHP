@@ -16,6 +16,10 @@ Redis uses a 512 MiB memory limit with `noeviction` so cache growth cannot
 silently remove queued work or session keys. Administrators and inventory
 pages use paginated collections instead of loading all catalog records.
 
+Collection and account-deletion actions emit redacted audit log entries that
+contain resource identifiers but not passwords, credentials, or personal form
+data.
+
 The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry points declared in `vite.config.js`; `resources/js/passkeys.js` integrates the WebAuthn client. Product and section views select text columns according to the active locale.
 
 ## Catalog and administration

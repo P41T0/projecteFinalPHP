@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
@@ -42,6 +43,7 @@ new class extends Component {
             $user->delete();
         }, 3);
 
+        Log::info('User account deleted.', ['user_id' => $user->id]);
         $logout();
 
         $this->redirect('/', navigate: true);

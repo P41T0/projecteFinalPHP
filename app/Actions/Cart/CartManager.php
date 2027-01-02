@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class CartManager
@@ -147,6 +148,7 @@ class CartManager
 
             $order->collected_at = now();
             $order->save();
+            Log::info('Order collection recorded.', ['order_id' => $order->id]);
 
             return true;
         }, 3);

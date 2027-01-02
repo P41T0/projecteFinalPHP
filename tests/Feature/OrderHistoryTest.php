@@ -5,6 +5,7 @@ use App\Models\Product;
 use App\Models\Section;
 use App\Models\Store;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 
 function historyStore(): Store
 {
@@ -110,9 +111,12 @@ test('only administrators can review and mark confirmed orders as collected', fu
         ->assertSee(route('admin.orders.collect', $pending));
     $this->get(route('admin.orders.collect', $pending))->assertMethodNotAllowed();
     $this->post(route('admin.orders.collect', $cart))->assertNotFound();
+    Log::spy();
     $this->post(route('admin.orders.collect', $pending))
         ->assertRedirect(route('admin.orders.pending'))
         ->assertSessionHas('status', __('cart.collection_saved'));
+    Log::shouldHaveReceived('info')
+        ->with('Order collection recorded.', ['order_id' => $pending->id]);
 
     $timestamp = $pending->fresh()->collected_at;
     expect($timestamp)->not->toBeNull();
