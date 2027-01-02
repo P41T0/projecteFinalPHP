@@ -34,6 +34,8 @@ HTTP request
 
 `AppServiceProvider` registers the passkey model, immutable dates, password defaults, and production destructive-command protection. `FortifyServiceProvider` registers authentication actions and selects the Blade authentication views.
 
+Production containers use Nginx and PHP-FPM; local development retains Apache.
+
 ## Routes and middleware
 
 The main route files are:

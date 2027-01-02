@@ -40,3 +40,11 @@ jobs:
         run: |
           docker compose -f compose.yaml config --quiet
           docker compose -f compose.prod.yaml config --quiet
+
+      - name: Lint Dockerfile
+        run: |
+          docker run --rm -i hadolint/hadolint hadolint --ignore DL3008 --ignore DL4006 - < Dockerfile
+
+      - name: Lint GitHub Actions workflows
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.9

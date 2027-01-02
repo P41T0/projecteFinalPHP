@@ -1,5 +1,7 @@
 FROM php:8.6-apache AS php-base
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libonig-dev libpng-dev libwebp-dev libxml2-dev libzip-dev unzip \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
@@ -94,3 +96,8 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framewor
     storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && ln -s /var/www/html/storage/app/public public/storage
+
+FROM nginx:1.29-alpine AS nginx-prod
+
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY --from=frontend-build --chown=nginx:nginx /app/public /var/www/html/public

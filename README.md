@@ -130,6 +130,8 @@ Requests for hosts other than the `APP_URL` host and its subdomains are rejected
 
 The storefront, order history, pending collections, and inventory lookups use composite database indexes. The dedicated Compose migration service applies future migrations before application containers and queue workers start.
 
+Operational outage procedures are collected in [docs/runbooks.md](docs/runbooks.md).
+
 ## Testing
 
 ### Run PHP Tests
