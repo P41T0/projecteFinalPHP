@@ -71,3 +71,26 @@ RUN rm -f bootstrap/cache/*.php \
 COPY --from=frontend-build --chown=www-data:www-data /app/public/build /var/www/html/public/build
 
 CMD ["php", "artisan", "test"]
+
+FROM php:8.6-fpm AS php-fpm-base
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libjpeg62-turbo-dev libonig-dev libpng-dev libwebp-dev libxml2-dev libzip-dev unzip \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install bcmath gd mbstring pdo_mysql zip \
+    && mkdir -p /usr/src/php/ext/redis \
+    && curl -fsSL https://pecl.php.net/get/redis-6.4.0.tgz | tar -xz --strip-components=1 -C /usr/src/php/ext/redis \
+    && docker-php-ext-install redis \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /var/www/html
+
+FROM php-fpm-base AS app-fpm
+
+COPY --from=app-build --chown=www-data:www-data /var/www/html /var/www/html
+COPY --from=frontend-build --chown=www-data:www-data /app/public/build /var/www/html/public/build
+
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views \
+    storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && ln -s /var/www/html/storage/app/public public/storage

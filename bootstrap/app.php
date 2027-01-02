@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\RequestContext;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetSecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustHosts();
         $middleware->appendToGroup('web', SetLocale::class);
         $middleware->appendToGroup('web', SetSecurityHeaders::class);
+        $middleware->appendToGroup('web', RequestContext::class);
 
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,

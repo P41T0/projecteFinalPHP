@@ -3,13 +3,21 @@
 name: botiga-prod
 
 services:
+  nginx:
+    image: nginx:1.29-alpine
+    ports:
+      - "${APP_BIND:-127.0.0.1:8080}:80"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
   app:
     build:
       context: .
-      target: app
-    ports:
-      # Bound to loopback: publish it through a TLS-terminating reverse proxy.
-      - "${APP_BIND:-127.0.0.1:8080}:80"
+      target: app-fpm
     environment:
       APP_NAME: ${APP_NAME:-Electronics store}
       APP_ENV: production
@@ -20,6 +28,7 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       LOG_CHANNEL: stderr
       LOG_LEVEL: ${LOG_LEVEL:-warning}
+      LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
@@ -56,7 +65,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "php -r \"exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);\""]
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\",9000)===false?1:0);'"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -70,7 +79,7 @@ services:
   migrate:
     build:
       context: .
-      target: app
+      target: app-fpm
     environment:
       APP_ENV: production
       APP_KEY: ${APP_KEY:?APP_KEY is required}
@@ -90,7 +99,7 @@ services:
   worker:
     build:
       context: .
-      target: app
+      target: app-fpm
     environment:
       APP_ENV: production
       APP_KEY: ${APP_KEY:?APP_KEY is required}
@@ -123,8 +132,11 @@ services:
       MYSQL_USER: ${DB_USERNAME:?DB_USERNAME is required}
       MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      MYSQL_MIGRATION_USER: ${DB_MIGRATION_USERNAME:-${DB_USERNAME}}
+      MYSQL_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:-${DB_PASSWORD}}
     volumes:
       - db_data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} || exit 1"]
       interval: 5s

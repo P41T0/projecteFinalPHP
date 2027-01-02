@@ -8,6 +8,10 @@ This document describes the current implementation, not a specification of futur
 
 `/health/live` is a process-liveness endpoint. `/health/ready` verifies one database query and one cache read/write before returning success. Compose starts migration and queue-worker services separately from the application container. Redis cache, session, and queue roles use logical Redis databases 1, 2, and 3 respectively.
 
+Production uses Nginx in front of PHP-FPM. Apache remains the simple local
+development image. Every web response carries a bounded `X-Request-ID`;
+production stderr logs can use Monolog JSON formatting.
+
 The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry points declared in `vite.config.js`; `resources/js/passkeys.js` integrates the WebAuthn client. Product and section views select text columns according to the active locale.
 
 ## Catalog and administration

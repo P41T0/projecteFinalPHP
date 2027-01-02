@@ -98,7 +98,7 @@ docker compose cp ./uploads-backup/. app:/var/www/html/storage/app/public
 
 ## Production with Docker
 
-[`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads, MySQL, and Redis data in volumes, and publishes the application only on `127.0.0.1:8080`. Redis is password-protected and only reachable on the internal Compose network. Put a TLS-terminating reverse proxy in front of the application.
+[`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads, MySQL, and Redis data in volumes, and publishes Nginx only on `127.0.0.1:8080`. PHP-FPM is private to the Compose network, and Redis is password-protected and private. Put a TLS-terminating reverse proxy in front of Nginx.
 
 Create a `.env.production` file (ignored by Git and excluded from the image) with these values:
 

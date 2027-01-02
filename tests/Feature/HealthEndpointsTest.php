@@ -11,3 +11,17 @@ test('the readiness endpoint reports database and cache health', function () {
         ->assertOk()
         ->assertExactJson(['status' => 'ready']);
 });
+
+test('web requests include a bounded request identifier', function () {
+    $response = $this->withHeader('X-Request-ID', 'trace-123')
+        ->get('/health/live');
+
+    $response->assertOk()
+        ->assertHeader('X-Request-ID', 'trace-123');
+
+    $response = $this->withHeader('X-Request-ID', str_repeat('x', 129))
+        ->get('/health/live')
+        ->assertOk();
+
+    expect(strlen((string) $response->headers->get('X-Request-ID')))->toBe(32);
+});
