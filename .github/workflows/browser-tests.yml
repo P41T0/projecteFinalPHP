@@ -56,12 +56,12 @@ jobs:
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
           APP_URL: http://127.0.0.1:8080
-        run: docker compose up --build -d db app
+        run: docker compose up --build -d db redis migrate app
 
       - name: Wait for application
         run: |
           for attempt in $(seq 1 60); do
-            if curl --fail --silent --show-error http://127.0.0.1:8080/up >/dev/null; then
+            if curl --fail --silent --show-error http://127.0.0.1:8080/health/ready >/dev/null; then
               exit 0
             fi
             echo "Waiting for application (attempt $attempt/60)" >&2
