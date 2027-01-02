@@ -40,7 +40,7 @@ Collection and account-deletion actions emit redacted audit log entries that
 contain resource identifiers but not passwords, credentials, or personal form
 data.
 
-The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry points declared in `vite.config.js`; `resources/js/passkeys.js` integrates the WebAuthn client. Product and section views select text columns according to the active locale.
+The interface uses Blade, Flux components, and Tailwind. Vite compiles the entry points declared in `vite.config.js`; `resources/js/passkeys.js` integrates the WebAuthn client. Instrument Sans is bundled locally with Fontsource, so fonts do not require a third-party origin or a CSP exception. Product and section views select text columns according to the active locale.
 
 ## Catalog and administration
 

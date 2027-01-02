@@ -51,6 +51,47 @@ test('public and authentication pages render', async ({ page }) => {
     }
 });
 
+test('Instrument Sans loads locally under the content security policy', async ({ page }) => {
+    const fontResponses: Array<{ url: string; status: number }> = [];
+    const fontPolicyErrors: string[] = [];
+
+    page.on('response', (response) => {
+        if (response.request().resourceType() === 'font') {
+            fontResponses.push({ url: response.url(), status: response.status() });
+        }
+    });
+    page.on('console', (message) => {
+        if (message.type() === 'error' && /content security policy/i.test(message.text()) && /font/i.test(message.text())) {
+            fontPolicyErrors.push(message.text());
+        }
+    });
+
+    async function expectLocalFont() {
+        await page.waitForLoadState('networkidle');
+        const fontFamily = await page.locator('body').evaluate((body) => getComputedStyle(body).fontFamily);
+        expect(fontFamily).toContain('Instrument Sans Variable');
+
+        const loadedWeights = await page.evaluate(async () => {
+            const results = await Promise.all([400, 500, 600].map((weight) =>
+                document.fonts.load(`${weight} 16px "Instrument Sans Variable"`, 'ÀéÏòú')
+            ));
+            return results.map((fonts) => fonts.length > 0 && fonts.every((font) => font.status === 'loaded'));
+        });
+
+        expect(loadedWeights).toEqual([true, true, true]);
+        await expect(page.locator('link[href*="fonts.bunny.net"]')).toHaveCount(0);
+    }
+
+    await page.goto('/login');
+    await expectLocalFont();
+    await login(page);
+    await expectLocalFont();
+
+    expect(fontResponses.length).toBeGreaterThan(0);
+    expect(fontResponses.every((font) => new URL(font.url).origin === new URL(page.url()).origin && font.status >= 200 && font.status < 400)).toBe(true);
+    expect(fontPolicyErrors).toEqual([]);
+});
+
 test('appearance mode controls the root theme', async ({ page }) => {
     await page.goto('/');
 
