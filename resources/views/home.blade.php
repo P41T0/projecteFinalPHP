@@ -1,45 +1,45 @@
+@php($visibleSections = array_filter($sections, fn (array $section): bool => (bool) $section['is_visible']))
+
 <x-layouts::app>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight dark:text-zinc-100">
-            {{ __('storefront.home') }}
-        </h2>
-    </x-slot>
+    <x-page-header :title="__('storefront.catalog')" />
 
-    <div class="w-fit mx-auto sm:px-6 lg:px-8">
-        <div class="p-6 text-gray-900 dark:text-zinc-100">
-            @forelse ($sections as $section)
-                @if ($section['is_visible'])
-                    <div class="m-2 rounded-md border border-green-600 bg-green-500 p-2 dark:border-green-800 dark:bg-zinc-900">
-                        <h2 class="text-center font-bold text-2xl">{{ \App\Support\LocalizedCatalogText::name($section) }}</h2>
-                        <p class="text-center m-2">{{ \App\Support\LocalizedCatalogText::description($section) }}</p>
-                        <div class="flex flex-wrap text-center max-w-64 justify-center">
-                            @foreach ($section['products'] as $product)
-                                @if ($product['is_visible'])
-                                    <div class="m-2 max-w-72 rounded-md border border-green-300 bg-green-100 p-2 dark:border-zinc-700 dark:bg-zinc-800">
-                                        <img class="mb-3 h-40 w-full object-contain"
-                                            src="{{ $product['image_url'] ?? \App\Support\ProductImageUrl::forProduct($product) }}"
-                                            alt="{{ \App\Support\LocalizedCatalogText::name($product) }}"
-                                            width="288"
-                                            height="160"
-                                            loading="lazy"
-                                            decoding="async">
-                                        <p class="font-semibold text-lg">{{ \App\Support\LocalizedCatalogText::name($product) }}</p>
+    @if ($visibleSections !== [])
+        <nav class="sticky top-14 z-10 -mx-6 mb-6 overflow-x-auto bg-green-50/95 px-6 py-2 backdrop-blur lg:top-0 dark:bg-zinc-950/95"
+            aria-label="{{ __('storefront.sections_navigation') }}">
+            <ul class="flex w-max gap-2">
+                @foreach ($visibleSections as $section)
+                    <li>
+                        <a href="#section-{{ $section['id'] }}"
+                            class="block rounded-full border border-green-300 bg-white px-4 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-green-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800">
+                            {{ \App\Support\LocalizedCatalogText::name($section) }}
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </nav>
+    @endif
 
-                                       
-                                        <p>{{ $product['price'] }}€</p>
-                                        <p class="m-2">
-                                        <a class="m-4 rounded-sm bg-green-300 p-2 text-center hover:bg-green-400 dark:bg-green-900 dark:text-green-100 dark:hover:bg-green-800"
-                                            href="{{ route('catalog.product', $product['id']) }}">{{ __('storefront.buy') }}</a></p>
-                                    </div>
-                                @endif
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-            @empty
-                {{ __('storefront.no_sections') }}
-            @endforelse
-        </div>
-    </div>
+    <div class="space-y-10">
+        @forelse ($visibleSections as $section)
+            <section id="section-{{ $section['id'] }}" class="scroll-mt-28 lg:scroll-mt-16" aria-labelledby="section-title-{{ $section['id'] }}">
+                <h2 id="section-title-{{ $section['id'] }}" class="text-xl font-bold sm:text-2xl">{{ \App\Support\LocalizedCatalogText::name($section) }}</h2>
+                <p class="mt-1 mb-4 text-sm text-zinc-600 dark:text-zinc-400">{{ \App\Support\LocalizedCatalogText::description($section) }}</p>
+                <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                    @foreach ($section['products'] as $product)
+                        @if ($product['is_visible'])
+                            <li>
+                                <x-product-card
+                                    :name="\App\Support\LocalizedCatalogText::name($product)"
+                                    :price="$product['price']"
+                                    :image="$product['image_url'] ?? \App\Support\ProductImageUrl::forProduct($product)"
+                                    :href="route('catalog.product', $product['id'])" />
+                            </li>
+                        @endif
+                    @endforeach
+                </ul>
+            </section>
+        @empty
+            <x-empty-state :message="__('storefront.no_sections')" />
+        @endforelse
     </div>
 </x-layouts::app>
