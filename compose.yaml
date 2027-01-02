@@ -30,6 +30,17 @@ services:
       SESSION_DRIVER: redis
       CACHE_STORE: redis
       QUEUE_CONNECTION: redis
+      PUBLIC_FILESYSTEM_DISK: ${PUBLIC_FILESYSTEM_DISK:-local}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      AWS_BUCKET: ${AWS_BUCKET:-uploads}
+      AWS_URL: ${AWS_URL:-http://localhost:9000/uploads}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-http://rustfs:9000}
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     volumes:
       - uploads:/var/www/html/storage/app/public
     depends_on:
@@ -49,6 +60,94 @@ services:
       - sh
       - -c
       - chown -R www-data:www-data storage bootstrap/cache && su -s /bin/sh www-data -c 'php artisan optimize' && apache2-foreground
+    restart: unless-stopped
+
+  rustfs:
+    profiles: ["object-storage"]
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - rustfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 2 -O /dev/null http://127.0.0.1:9000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rustfs-init:
+    profiles: ["object-storage"]
+    image: amazon/aws-cli:2.27.1
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    entrypoint:
+      - sh
+      - -c
+      - aws --endpoint-url http://rustfs:9000 s3 mb s3://uploads || true; aws --endpoint-url http://rustfs:9000 s3api put-bucket-policy --bucket uploads --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::uploads/*"]}]}'
+    environment:
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      AWS_DEFAULT_REGION: us-east-1
+    restart: "no"
+
+  clamav:
+    profiles: ["security-tools"]
+    image: clamav/clamav:latest
+    volumes:
+      - clamav_data:/var/lib/clamav
+    restart: unless-stopped
+
+  otel-collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./docker/otel-collector.yaml:/etc/otel-collector.yaml:ro
+    depends_on:
+      jaeger:
+        condition: service_started
+    ports:
+      - "4318:4318"
+    restart: unless-stopped
+
+  jaeger:
+    profiles: ["observability"]
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+    restart: unless-stopped
+
+  k6:
+    profiles: ["load-test"]
+    image: grafana/k6:0.55.0
+    environment:
+      BASE_URL: http://app:80
+    volumes:
+      - ./tests/k6:/scripts:ro
+    command: ["run", "/scripts/public-routes.js"]
+
+  backup:
+    profiles: ["backup"]
+    image: mysql:26.10
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-laravel}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_HOST: db
+    volumes:
+      - backup_data:/backups
+    command:
+      - sh
+      - -c
+      - 'while true; do mysqldump -h db -uroot -p"$$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --set-gtid-purged=OFF "$$MYSQL_DATABASE" > "/backups/mysql-$$(date +%Y%m%d-%H%M%S).sql"; find /backups -type f -mtime +7 -delete; sleep 86400; done'
     restart: unless-stopped
 
   migrate:
@@ -151,3 +250,6 @@ volumes:
   db_data:
   redis_data:
   uploads:
+  rustfs_data:
+  clamav_data:
+  backup_data:

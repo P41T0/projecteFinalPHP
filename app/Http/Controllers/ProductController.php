@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
+use App\Jobs\ScanUploadedImage;
 use App\Models\Product;
 use App\Models\Section;
 use App\Models\Store;
@@ -171,6 +172,10 @@ class ProductController extends Controller
         if ($path !== null && $previousPath !== null && $previousPath !== $path
             && ! Storage::disk('public')->delete($previousPath)) {
             Log::warning('Unable to remove the replaced product image.', ['path' => $previousPath]);
+        }
+
+        if ($path !== null && is_string(config('integrations.clamav.host')) && config('integrations.clamav.host') !== '') {
+            dispatch(new ScanUploadedImage($path));
         }
     }
 }

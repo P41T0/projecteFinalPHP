@@ -28,7 +28,7 @@ New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $backupFile = Join-Path $BackupDirectory "mysql-$timestamp.sql"
 
-docker compose -p $Project -f $ComposeFile exec -T db sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers "$MYSQL_DATABASE"' |
+docker compose -p $Project -f $ComposeFile exec -T db sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --set-gtid-purged=OFF "$MYSQL_DATABASE"' |
     Set-Content -LiteralPath $backupFile -Encoding utf8
 
 Write-Output "Backup: $backupFile"

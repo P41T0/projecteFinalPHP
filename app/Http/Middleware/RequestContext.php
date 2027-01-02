@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Jobs\SendHttpTrace;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -35,6 +36,18 @@ class RequestContext
             'duration_ms' => round($durationMilliseconds, 2),
             'response_bytes' => strlen((string) $response->getContent()),
         ]);
+
+        $otelEndpoint = config('integrations.otel.endpoint');
+        if (is_string($otelEndpoint) && $otelEndpoint !== '') {
+            dispatch(new SendHttpTrace(
+                $requestId,
+                $request->method(),
+                '/'.ltrim($request->path(), '/'),
+                $response->getStatusCode(),
+                $durationMilliseconds,
+                strlen((string) $response->getContent()),
+            ));
+        }
 
         return $response;
     }

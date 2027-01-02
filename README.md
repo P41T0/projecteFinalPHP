@@ -96,6 +96,22 @@ docker compose cp ./uploads-backup/. app:/var/www/html/storage/app/public
 
 `compose.yaml` is for local development only: it seeds demonstration accounts with known passwords. It runs Redis for cache, sessions, and queues; Redis data is stored in the `redis_data` volume.
 
+Optional free Docker profiles add containerized infrastructure:
+
+```powershell
+docker compose --profile object-storage up -d rustfs rustfs-init
+docker compose --profile security-tools up -d clamav
+docker compose --profile observability up -d jaeger otel-collector
+docker compose --profile backup up -d backup
+docker compose --profile load-test run --rm k6
+```
+
+- RustFS provides S3-compatible product storage on ports 9000/9001.
+- ClamAV provides asynchronous TCP malware scanning on port 3310.
+- Jaeger is available at <http://127.0.0.1:16686> with OTLP collection on port 4318.
+- k6 runs public-route load tests with 10 VUs for 30 seconds.
+- The backup profile writes daily MySQL dumps to a Docker volume and retains seven days.
+
 ## Production with Docker
 
 [`compose.prod.yaml`](compose.prod.yaml) is a standalone configuration; do not merge it with `compose.yaml`. It disables debugging, never runs the seeder, requires secrets instead of providing defaults, keeps uploads, MySQL, and Redis data in volumes, and publishes Nginx only on `127.0.0.1:8080`. PHP-FPM is private to the Compose network, and Redis is password-protected and private. Put a TLS-terminating reverse proxy in front of Nginx.

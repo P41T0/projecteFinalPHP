@@ -23,6 +23,11 @@ contain the request ID, method, path, status, duration, and response size.
 Database queries lasting at least 500 milliseconds emit a warning with SQL text
 and connection name, but no query bindings or credentials.
 
+Free opt-in Docker profiles provide RustFS S3-compatible storage, ClamAV
+upload scanning, Jaeger/OpenTelemetry tracing, k6 load tests, and scheduled
+MySQL snapshots. These services remain disabled by default and use no external
+account or paid API.
+
 Collection and account-deletion actions emit redacted audit log entries that
 contain resource identifiers but not passwords, credentials, or personal form
 data.

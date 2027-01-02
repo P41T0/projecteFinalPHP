@@ -9,7 +9,7 @@ GitHub Actions workflows are defined in `.github/workflows/`. They run checks on
 | `lint.yml` | Pushes and pull requests targeting `develop` or `main` | Builds the `app-test` image and runs Pint, frontend formatting, Compose configuration checks, Hadolint, and actionlint. |
 | `tests.yml` | Pushes to `feature/docker-setup`, `develop`, or `main`; pull requests targeting `develop` or `main` | Selects Pest on PHP 8.5 and 8.6 and disposable MySQL tests based on changed files. Selected MySQL jobs build both application images. |
 | `codeql.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs CodeQL for GitHub Actions workflows. |
-| `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep security rules and Composer and pnpm dependency audits. |
+| `security.yml` | Pushes and pull requests targeting `develop` or `main`; every Monday at 04:23 UTC | Runs Semgrep, Composer/pnpm audits, an SPDX SBOM generator, and Trivy high/critical container scanning. |
 | `browser-tests.yml` | Pushes and pull requests targeting `develop` or `main` | For relevant changes, starts the application and MySQL with Docker Compose, installs Chromium, and runs Playwright. No external browser-test repository or token is required. |
 
 ## Test selection
